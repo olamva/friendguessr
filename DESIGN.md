@@ -82,12 +82,13 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 ## Store keys
 
-| Key                              | Type | Content                                   |
-| -------------------------------- | ---- | ----------------------------------------- |
-| `room:{code}`                    | JSON | Settings, players, rounds, turns, phase   |
-| `room:{code}:friends:{playerId}` | JSON | Friend list and family list of one player |
-| `room:{code}:votes:{turnId}`     | Hash | `voterId → playerId`                      |
-| `room:{code}:photos`             | Hash | `playerId → photoUrl`                     |
+| Key                          | Type | Content                                   |
+| ---------------------------- | ---- | ----------------------------------------- |
+| `room:{code}`                | JSON | Settings, players, rounds, turns, phase   |
+| `friends:me`                 | JSON | Host friend list for player search        |
+| `friends:player:{playerId}`  | JSON | Friend list and family list of one player |
+| `room:{code}:votes:{turnId}` | Hash | `voterId → playerId`                      |
+| `room:{code}:photos`         | Hash | `playerId → photoUrl`                     |
 
 Only the admin writes `room:{code}`. Phones write only the votes hash. The scraper writes the photos hash when a friend list arrives, because players get their photos from the friend lists of others. So there are no write conflicts.
 

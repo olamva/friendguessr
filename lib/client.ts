@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Friend, RoomView } from "./types";
+import type { Friend, MasterOverview, RoomView } from "./types";
 
 export const useRoom = (code: string, adminKey?: string | null) => {
   const [room, setRoom] = useState<RoomView>();
@@ -35,6 +35,41 @@ export const useRoom = (code: string, adminKey?: string | null) => {
     };
   }, [code, adminKey]);
   return { room, setRoom, error };
+};
+
+export const useMasterAdmin = (adminKey?: string | null, attempt = 0) => {
+  const [overview, setOverview] = useState<MasterOverview>();
+  const [error, setError] = useState<{ status?: number; message: string }>();
+  useEffect(() => {
+    if (adminKey === undefined) return;
+    let ws: WebSocket;
+    let timer: ReturnType<typeof setTimeout>;
+    const connect = () => {
+      ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/admin/ws`);
+      ws.onopen = () => ws.send(adminKey ?? "");
+      ws.onmessage = (event) => {
+        const body = JSON.parse(event.data);
+        if (body.error) [setOverview(undefined), setError({ status: body.status, message: body.error })];
+        else [setOverview(body as MasterOverview), setError(undefined)];
+      };
+      ws.onclose = () => [setError({ message: "Mistet forbindelsen. Prøver igjen." }), (timer = setTimeout(connect, 1000))];
+    };
+    const reconnect = () => {
+      if (document.visibilityState !== "visible") return;
+      ws.onclose = null;
+      ws.close();
+      connect();
+    };
+    connect();
+    document.addEventListener("visibilitychange", reconnect);
+    return () => {
+      document.removeEventListener("visibilitychange", reconnect);
+      clearTimeout(timer);
+      ws.onclose = null;
+      ws.close();
+    };
+  }, [adminKey, attempt]);
+  return { overview, error };
 };
 
 export const post = async <T = RoomView>(url: string, body: unknown, adminKey?: string): Promise<T> => {

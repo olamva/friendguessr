@@ -1,11 +1,10 @@
 "use client";
 
-import { LogOut, Monitor, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { LogOut, Monitor, SlidersHorizontal, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { cn } from "cn";
-import { saved } from "@/lib/client";
-import type { MasterGame, MasterImportedPlayer, MasterOverview, Phase, TurnStatus } from "@/lib/types";
+import { saved, useMasterAdmin } from "@/lib/client";
+import type { MasterGame, MasterImportedPlayer, Phase, TurnStatus } from "@/lib/types";
 import { Person } from "@/components/game";
 import {
   AlertDialog,
@@ -150,8 +149,7 @@ const ImportedTable = ({ players }: ImportedTableProps) => (
       <TableRow>
         <TableHead className="pl-0">Spiller</TableHead>
         <TableHead className="text-right">Venner</TableHead>
-        <TableHead className="text-right">Familie</TableHead>
-        <TableHead className="pr-0 text-right">Rom</TableHead>
+        <TableHead className="pr-0 text-right">Familie</TableHead>
       </TableRow>
     </TableHeader>
     <TableBody>
@@ -164,16 +162,7 @@ const ImportedTable = ({ players }: ImportedTableProps) => (
             </div>
           </TableCell>
           <TableCell className="text-right tabular-nums">{player.friendCount}</TableCell>
-          <TableCell className="text-right text-muted-foreground tabular-nums">{player.familyCount}</TableCell>
-          <TableCell className="pr-0 text-right">
-            <div className="inline-flex flex-wrap justify-end gap-1">
-              {player.rooms.map((code) => (
-                <Badge key={code} variant="secondary" className="font-mono">
-                  {code}
-                </Badge>
-              ))}
-            </div>
-          </TableCell>
+          <TableCell className="pr-0 text-right text-muted-foreground tabular-nums">{player.familyCount}</TableCell>
         </TableRow>
       ))}
     </TableBody>
@@ -182,11 +171,10 @@ const ImportedTable = ({ players }: ImportedTableProps) => (
 
 interface MasterKeyFormProps {
   error?: string;
-  busy: boolean;
   onSave: (key: string) => void;
 }
 
-const MasterKeyForm = ({ error, busy, onSave }: MasterKeyFormProps) => {
+const MasterKeyForm = ({ error, onSave }: MasterKeyFormProps) => {
   const [value, setValue] = useState("");
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-4">
@@ -200,7 +188,7 @@ const MasterKeyForm = ({ error, busy, onSave }: MasterKeyFormProps) => {
           onChange={(e) => setValue(e.target.value)}
           autoFocus
         />
-        <Button type="submit" size="xl" disabled={!value.trim() || busy}>
+        <Button type="submit" size="xl" disabled={!value.trim()}>
           Logg inn
         </Button>
       </form>
@@ -211,74 +199,27 @@ const MasterKeyForm = ({ error, busy, onSave }: MasterKeyFormProps) => {
 
 const MasterAdminPage = () => {
   const [masterKey, setMasterKey] = useState<string | null>();
-  const [overview, setOverview] = useState<MasterOverview>();
-  const [authNeeded, setAuthNeeded] = useState(false);
-  const [authError, setAuthError] = useState<string>();
-  const [serverError, setServerError] = useState<string>();
-  const [refreshing, setRefreshing] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [deletingCode, setDeletingCode] = useState<string>();
-
-  const load = useCallback(async (key: string | null, explicit = false) => {
-    setRefreshing(true);
-    try {
-      const res = await fetch("/api/admin", {
-        cache: "no-store",
-        headers: key ? { "x-admin-key": key } : undefined,
-      });
-      const json = await res.json();
-      if (res.status === 403) {
-        setOverview(undefined);
-        setAuthNeeded(true);
-        setAuthError(explicit || key ? json.error : undefined);
-        setServerError(undefined);
-        return;
-      }
-      if (!res.ok) {
-        setServerError(json.error ?? "Kunne ikke laste oversikten.");
-        return;
-      }
-      setOverview(json as MasterOverview);
-      setAuthNeeded(false);
-      setAuthError(undefined);
-      setServerError(undefined);
-    } catch {
-      setServerError("Kunne ikke kontakte serveren.");
-    } finally {
-      setRefreshing(false);
-    }
-  }, []);
 
   useEffect(() => {
     const fromLink = location.hash.slice(1);
     if (fromLink) [saved.set(STORAGE_KEY, fromLink), history.replaceState(null, "", location.pathname)];
-    const initial = saved.get(STORAGE_KEY);
-    setMasterKey(initial);
-    void load(initial);
-  }, [load]);
+    setMasterKey(saved.get(STORAGE_KEY));
+  }, []);
 
-  useEffect(() => {
-    if (!overview || masterKey === undefined) return;
-    const refresh = () => document.visibilityState === "visible" && void load(masterKey);
-    const timer = setInterval(refresh, 5000);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [overview, masterKey, load]);
+  const { overview, error } = useMasterAdmin(masterKey, attempt);
 
   const submitKey = (key: string) => {
     saved.set(STORAGE_KEY, key);
     setMasterKey(key);
-    void load(key, true);
+    setAttempt((n) => n + 1);
   };
 
   const logout = () => {
     saved.set(STORAGE_KEY, null);
-    setOverview(undefined);
-    setAuthNeeded(true);
-    setAuthError(undefined);
     setMasterKey(null);
+    setAttempt(0);
   };
 
   const removeRoom = async (code: string) => {
@@ -291,45 +232,29 @@ const MasterAdminPage = () => {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Kunne ikke slette rommet.");
       toast.success(`Rom ${code} slettet`);
-      await load(masterKey ?? null);
-    } catch (error) {
-      toast.error((error as Error).message);
+    } catch (e) {
+      toast.error((e as Error).message);
     } finally {
       setDeletingCode(undefined);
     }
   };
 
   if (masterKey === undefined) return null;
-  if (authNeeded) return <MasterKeyForm error={authError} busy={refreshing} onSave={submitKey} />;
-  if (serverError && !overview) {
-    return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
-        <p className="text-destructive">{serverError}</p>
-        <Button variant="secondary" onClick={() => void load(masterKey)} disabled={refreshing}>
-          Prøv igjen
-        </Button>
-      </main>
-    );
-  }
-  if (!overview) return <main className="grid min-h-dvh place-items-center text-muted-foreground">…</main>;
+  if (error?.status === 403) return <MasterKeyForm error={attempt > 0 || masterKey ? error.message : undefined} onSave={submitKey} />;
+  if (!overview) return <main className="grid min-h-dvh place-items-center text-muted-foreground">{error?.message ?? "…"}</main>;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-8 px-4 py-6">
       <header className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-bold">Admin</h1>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" aria-label="Oppdater" onClick={() => void load(masterKey)} disabled={refreshing}>
-            <RefreshCw className={cn(refreshing && "animate-spin")} />
+        {overview.authRequired && (
+          <Button variant="ghost" size="sm" onClick={logout}>
+            <LogOut /> Logg ut
           </Button>
-          {overview.authRequired && (
-            <Button variant="ghost" size="sm" onClick={logout}>
-              <LogOut /> Logg ut
-            </Button>
-          )}
-        </div>
+        )}
       </header>
 
-      {serverError && <p className="text-sm text-destructive">{serverError}</p>}
+      {error && <p className="text-sm text-destructive">{error.message}</p>}
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium text-muted-foreground">Spill ({overview.games.length})</h2>
