@@ -12,13 +12,13 @@ Two players argue on stage. A mystery person shows on the big screen. Each playe
 | Admin  | Phone (`/admin/CODE`)                     | Adds players, starts turns, closes votes, votes for a player who has no phone                                             |
 | Player | Phone (`/play/CODE`)                      | Picks their name, talks on stage, votes when not on stage                                                                 |
 
-The host QR code opens the admin page on the phone of the host and carries the admin key. Only the browser that created the room shows it. It hides while an admin page is open, because each admin poll marks the host as online for 5 seconds.
+The host QR code opens the admin page on the phone of the host and carries the admin key. Only the browser that created the room shows it. It hides while an admin page is open. The admin page sends the admin key on its WebSocket, and the server counts the open admin sockets.
 
 ## Stack
 
 - Next.js (App Router) and TypeScript on one Oracle VM. Use pnpm.
 - A SQLite key-value table (`node:sqlite`) holds all state. Each key expires 24 hours after the last write. Without `STORE_PATH`, the table is in memory.
-- Phones poll the room state every second. There are no WebSockets.
+- `server.ts` runs Next.js with a WebSocket at `/api/rooms/{code}/ws`. It sends the room state when a client connects and after each write to the room. Clients send actions and votes with HTTP POST. The app must run as one process.
 - A local Playwright script scrapes Facebook on the admin laptop.
 
 ## Friend data import
@@ -87,7 +87,6 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 | `room:{code}:friends:{playerId}` | JSON | Friend list and family list of one player |
 | `room:{code}:votes:{turnId}`     | Hash | `voterId → playerId`                      |
 | `room:{code}:photos`             | Hash | `playerId → photoUrl`                     |
-| `room:{code}:host`               | Text | Time of the last admin poll               |
 
 Only the admin writes `room:{code}`. Phones write only the votes hash. The scraper writes the photos hash when a friend list arrives, because players get their photos from the friend lists of others. So there are no write conflicts.
 

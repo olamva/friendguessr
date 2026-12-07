@@ -1,3 +1,4 @@
+import type { EventEmitter } from "node:events";
 import { DatabaseSync } from "node:sqlite";
 
 const TTL = 24 * 60 * 60 * 1000;
@@ -8,6 +9,7 @@ db.exec("CREATE TABLE IF NOT EXISTS kv (key TEXT, field TEXT, value TEXT, expire
 const write = (key: string, field: string, value: string) => {
   db.prepare("DELETE FROM kv WHERE expires < ?").run(Date.now());
   db.prepare("INSERT OR REPLACE INTO kv VALUES (?, ?, ?, ?)").run(key, field, value, Date.now() + TTL);
+  (globalThis as { roomChanges?: EventEmitter }).roomChanges?.emit("change", key);
 };
 
 const rows = (key: string) =>

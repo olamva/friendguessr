@@ -9,7 +9,6 @@ export const keys = {
   friends: (code: string, id: string) => `room:${code}:friends:${id}`,
   imports: (code: string) => `room:${code}:imports`,
   scraper: (code: string) => `room:${code}:scraper`,
-  host: (code: string) => `room:${code}:host`,
   photos: (code: string) => `room:${code}:photos`,
   votes: (code: string, turnId: string) => `room:${code}:votes:${turnId}`,
 };
@@ -63,11 +62,11 @@ export const currentVotes = async (room: Room) => {
 };
 
 export const view = async (room: Room): Promise<RoomView> => {
-  const [imports, votes, beat, host, photos] = await Promise.all([
+  const [imports, votes, beat, me, photos] = await Promise.all([
     store.hgetall(keys.imports(room.code)),
     currentVotes(room),
     store.get(keys.scraper(room.code)),
-    store.get(keys.host(room.code)),
+    store.get(keys.me(room.code)),
     store.hgetall(keys.photos(room.code)),
   ]);
   const scraper = beat ? (JSON.parse(beat) as { at: number; current?: string }) : undefined;
@@ -86,7 +85,8 @@ export const view = async (room: Room): Promise<RoomView> => {
       importStatus: (imports[p.id] as ImportStatus) ?? (scraperRunning && scraper?.current === p.id ? "importing" : "pending"),
     })),
     scraperRunning,
-    hostOnline: Date.now() - Number(host) < 5_000,
+    friendsVersion: me?.length ?? 0,
+    hostOnline: !!(globalThis as { roomHosts?: Map<string, number> }).roomHosts?.get(room.code),
     turn: turn && publicTurn(turn),
     turnNumber: turn && !turn.tiebreak ? roundTurns.indexOf(turn) + 1 : 0,
     turnsInRound: roundTurns.length,
