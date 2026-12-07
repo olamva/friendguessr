@@ -62,7 +62,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
           <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-16 [&_[data-slot=avatar-fallback]]:text-xl" />
           <div className="flex min-w-0 flex-col">
             <span className="text-xs text-muted-foreground">{roundLabel(room)}</span>
-            <h2 className="truncate text-xl font-extrabold tracking-tight">{turn.mystery.name}</h2>
+            {turn.mystery.name && <h2 className="truncate text-xl font-extrabold tracking-tight">{turn.mystery.name}</h2>}
           </div>
         </CardContent>
       </Card>

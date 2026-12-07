@@ -70,7 +70,8 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
     if (turn?.status !== "revealed") throw new Error("Reveal the answer first.");
     if (turn.tiebreak) {
       const winner = tiebreakWinner(turn);
-      for (const loser of winner ? turn.speakers.filter((id) => id !== winner) : []) room.tiebreakPoints[loser] = (room.tiebreakPoints[loser] ?? 0) - 1;
+      const left = tiedGroup(room.players.map((p) => p.id), scoreboard(room.turns), room.tiebreakPoints)?.length ?? 2;
+      for (const loser of winner ? turn.speakers.filter((id) => id !== winner) : []) room.tiebreakPoints[loser] = (room.tiebreakPoints[loser] ?? 0) - (left - 1);
       return startTiebreakOrFinish(room);
     }
     if (room.current < room.turns.length - 1) room.current += 1;

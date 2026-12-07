@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { rank, scoreboard, tiedGroup } from "./game";
+import { places, rank, scoreboard, tiedGroup } from "./game";
 import { store } from "./store";
 import type { FriendData, ImportStatus, Room, RoomView } from "./types";
 
@@ -58,12 +58,13 @@ export const view = async (room: Room): Promise<RoomView> => {
     phase: room.phase,
     round: room.round,
     players: room.players.map((p) => ({ ...p, importStatus: (imports[p.id] as ImportStatus) ?? "pending" })),
-    turn: turn && (turn.status === "revealed" ? { ...hidden, ownerId } : hidden),
+    turn: turn && (turn.status === "revealed" ? { ...hidden, ownerId } : { ...hidden, mystery: { photoUrl: turn.mystery.photoUrl } }),
     turnNumber: turn && !turn.tiebreak ? roundTurns.indexOf(turn) + 1 : 0,
     turnsInRound: roundTurns.length,
     voted: Object.keys(votes),
     points,
     ranking: rank(ids, points, room.tiebreakPoints),
+    places: places(ids, points, room.tiebreakPoints),
     tiedGroup: tiedGroup(ids, points, room.tiebreakPoints),
   };
 };

@@ -19,15 +19,15 @@ export const voteCounts = (votes: Record<string, string>) =>
   Object.values(votes).reduce<Record<string, number>>((acc, id) => ({ ...acc, [id]: (acc[id] ?? 0) + 1 }), {});
 
 interface PersonProps {
-  name: string;
+  name?: string;
   photoUrl?: string;
   className?: string;
 }
 
 export const Person = ({ name, photoUrl, className }: PersonProps) => (
   <Avatar className={className}>
-    <AvatarImage src={photoUrl} alt={name} referrerPolicy="no-referrer" />
-    <AvatarFallback className="font-semibold">{name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("")}</AvatarFallback>
+    <AvatarImage src={photoUrl} alt={name ?? "Mystery person"} referrerPolicy="no-referrer" />
+    <AvatarFallback className="font-semibold">{name ? name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("") : "?"}</AvatarFallback>
   </Avatar>
 );
 

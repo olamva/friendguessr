@@ -183,7 +183,7 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
         </CardHeader>
         <CardContent className="flex flex-col items-center gap-5">
           <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-28 [&_[data-slot=avatar-fallback]]:text-3xl" />
-          <h2 className="text-center text-2xl font-extrabold tracking-tight">{turn.mystery.name}</h2>
+          {turn.mystery.name && <h2 className="text-center text-2xl font-extrabold tracking-tight">{turn.mystery.name}</h2>}
           <div className="grid w-full grid-cols-2 gap-3">
             {turn.speakers.map((id, i) => {
               const owner = turn.status === "revealed" && id === turn.ownerId;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRound, buildTiebreak, pickMystery, scoreboard, tiebreakWinner, tiedGroup } from "./game";
+import { buildRound, buildTiebreak, pickMystery, places, scoreboard, tiebreakWinner, tiedGroup } from "./game";
 import type { Friend, FriendData, Player, Turn } from "./types";
 
 const player = (id: string, name: string): Player => ({ id, name, profileUrl: `https://www.facebook.com/${id}` });
@@ -34,6 +34,11 @@ describe("pickMystery", () => {
       per: data([friend("mutual", "Tor Lund")]),
     };
     expect(pickMystery("ola", ["kari"], [ola, kari, per], all, new Set(), () => 0)?.id).toBe("solo");
+  });
+
+  it("prefers people with a photo, because players see only the photo", () => {
+    const all = { ola: data([friend("blank", "Tor Lund"), { ...friend("pictured", "Liv Aas"), photoUrl: "https://cdn/liv.jpg" }]) };
+    expect(pickMystery("ola", ["kari"], [ola, kari], all, new Set(), () => 0)?.id).toBe("pictured");
   });
 
   it("falls back to a mutual friend when no other choice exists", () => {
@@ -124,6 +129,14 @@ describe("tiedGroup", () => {
     ["a tied player who lost a tiebreak", { a: 5, b: 5, c: 5 }, { b: -1 }, ["a", "c"]],
   ])("handles %s", (_, points, tb, expected) => {
     expect(tiedGroup(Object.keys(points), points, tb)).toEqual(expected);
+  });
+});
+
+describe("places", () => {
+  it("shares a place on equal points, and splits it after a tiebreak", () => {
+    const points = { a: 5, b: 5, c: 5, d: 1 };
+    expect(places(["a", "b", "c", "d"], points, {})).toEqual({ a: 1, b: 1, c: 1, d: 4 });
+    expect(places(["a", "b", "c", "d"], points, { b: -2, c: -1 })).toEqual({ a: 1, c: 2, b: 3, d: 4 });
   });
 });
 

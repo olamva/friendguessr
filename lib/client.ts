@@ -67,17 +67,5 @@ export const nameOf = (room: Pick<RoomView, "players">, id: string) => {
 
 export const voterIds = (room: RoomView) => room.players.map((p) => p.id).filter((id) => !room.turn?.speakers.includes(id));
 
-export const boardRows = (room: RoomView, ids: string[]) => {
-  const sorted = [...ids].sort((a, b) => (room.points[b] ?? 0) - (room.points[a] ?? 0));
-  return sorted.map((id) => ({
-    id,
-    name: nameOf(room, id),
-    points: room.points[id] ?? 0,
-    place: sorted.findIndex((other) => (room.points[other] ?? 0) === (room.points[id] ?? 0)) + 1,
-  }));
-};
-
 export const playerRows = (room: RoomView) =>
-  room.phase === "finished"
-    ? room.ranking.map((id, i) => ({ id, name: nameOf(room, id), points: room.points[id] ?? 0, place: i + 1 }))
-    : boardRows(room, room.ranking);
+  room.ranking.map((id) => ({ id, name: nameOf(room, id), points: room.points[id] ?? 0, place: room.places[id] }));

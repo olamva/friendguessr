@@ -45,7 +45,7 @@ export interface Room {
   usedMysteries?: string[];
 }
 
-export type PublicTurn = Omit<Turn, "ownerId" | "manualVotes"> & { ownerId?: string };
+export type PublicTurn = Omit<Turn, "ownerId" | "manualVotes" | "mystery"> & { ownerId?: string; mystery: Partial<Friend> };
 
 export interface RoomView {
   code: string;
@@ -58,5 +58,6 @@ export interface RoomView {
   voted: string[];
   points: Record<string, number>;
   ranking: string[];
+  places: Record<string, number>;
   tiedGroup?: string[];
 }

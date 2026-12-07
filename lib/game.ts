@@ -50,9 +50,11 @@ export const pickMystery = (
       !sharesSurname(owner.name, f.name) &&
       !rivalIds.some((r) => known.get(r)?.has(f.id)),
   );
+  const pictured = candidates.filter((f) => f.photoUrl);
+  const pool = pictured.length ? pictured : candidates;
   const others = players.filter((p) => p.id !== ownerId && !rivalIds.includes(p.id));
-  const fresh = candidates.filter((f) => !others.some((p) => known.get(p.id)?.has(f.id)));
-  return pickOne(fresh.length ? fresh : candidates, rand);
+  const fresh = pool.filter((f) => !others.some((p) => known.get(p.id)?.has(f.id)));
+  return pickOne(fresh.length ? fresh : pool, rand);
 };
 
 const newTurn = (round: number, tiebreak: boolean, speakers: string[], ownerId: string, mystery: Friend): Turn => ({
@@ -153,6 +155,9 @@ const compare = (points: Record<string, number>, tb: Record<string, number>) => 
 
 export const rank = (ids: string[], points: Record<string, number>, tb: Record<string, number>) =>
   [...ids].sort(compare(points, tb));
+
+export const places = (ids: string[], points: Record<string, number>, tb: Record<string, number>) =>
+  Object.fromEntries(ids.map((id) => [id, 1 + ids.filter((other) => compare(points, tb)(other, id) < 0).length]));
 
 export const tiedGroup = (ids: string[], points: Record<string, number>, tb: Record<string, number>) => {
   const [first] = rank(ids, points, tb);
