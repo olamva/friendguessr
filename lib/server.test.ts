@@ -110,11 +110,12 @@ describe("masterOverview and deleteRoom", () => {
     await track(
       makeRoom("R1", {
         players: [
-          { id: "ola", name: "Ola Nordmann", profileUrl: "https://fb/ola" },
+          { id: "ola", name: "Test ola", profileUrl: "https://fb/ola" },
           { id: "kari", name: "Kari Hansen", profileUrl: "https://fb/kari" },
         ],
       }),
     );
+    await store.set(keys.me("R1"), JSON.stringify([{ id: "ola", name: "Ola Nordmann" }]));
     await store.set(keys.friends("R1", "ola"), JSON.stringify({ friends: [{ id: "f1", name: "A" }], family: [] }));
     await store.hset(keys.imports("R1"), "ola", "imported");
     await store.hset(keys.imports("R1"), "kari", "hidden");
@@ -123,7 +124,7 @@ describe("masterOverview and deleteRoom", () => {
     vi.advanceTimersByTime(1000);
     await track(
       makeRoom("R2", {
-        players: [{ id: "ola", name: "Ola Nordmann", profileUrl: "https://fb/ola" }],
+        players: [{ id: "ola", name: "Test ola", profileUrl: "https://fb/ola" }],
       }),
     );
     await store.set(

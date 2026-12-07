@@ -166,17 +166,18 @@ export const masterOverview = async (): Promise<MasterOverview> => {
   );
 
   const people = new Map<string, { name?: string; photoUrl?: string }>();
-  const recordPerson = (id: string, name?: string, photoUrl?: string, preferName = false) => {
+  const recordPerson = (id: string, name?: string, photoUrl?: string) => {
     const current = people.get(id);
     people.set(id, {
-      name: preferName ? (name ?? current?.name) : (current?.name ?? name),
+      name: current?.name ?? name,
       photoUrl: current?.photoUrl ?? photoUrl,
     });
   };
   for (const list of meByRoom.values()) for (const f of list) recordPerson(f.id, f.name, f.photoUrl);
+  for (const { data } of friendEntries) for (const f of data.friends) recordPerson(f.id, f.name, f.photoUrl);
   for (const { code, room } of roomEntries) {
     const photos = hashes.get(code)?.photos ?? {};
-    for (const p of room.players) recordPerson(p.id, p.name, p.photoUrl ?? photos[p.id], true);
+    for (const p of room.players) recordPerson(p.id, p.name, p.photoUrl ?? photos[p.id]);
   }
   for (const { photos } of hashes.values()) {
     for (const [id, photoUrl] of Object.entries(photos)) recordPerson(id, undefined, photoUrl);
