@@ -13,8 +13,12 @@ const handle = app.getRequestHandler();
 const upgrade = app.getUpgradeHandler();
 
 const rooms = new Map<string, Set<WebSocket>>();
+const hosts = ((globalThis as { roomHosts?: Map<string, number> }).roomHosts ??= new Map());
 const pending = new Set<string>();
-const view = (code: string) => fetch(`http://127.0.0.1:${port}/api/rooms/${code}`, { cache: "no-store" }).then((r) => r.text());
+const api = (path: string, key = "") =>
+  fetch(`http://127.0.0.1:${port}/api/rooms/${path}`, { cache: "no-store", headers: { "x-admin-key": key } });
+const view = (code: string) => api(code).then((r) => r.text());
+const hostCount = (code: string, delta: number) => [hosts.set(code, (hosts.get(code) ?? 0) + delta), push(code)];
 
 const push = (code: string) => {
   if (pending.has(code) || !rooms.get(code)?.size) return;
@@ -42,7 +46,13 @@ server.on("upgrade", (req, socket, head) => {
   wss.handleUpgrade(req, socket, head, async (ws) => {
     const sockets = rooms.get(code) ?? new Set();
     rooms.set(code, sockets.add(ws));
-    ws.on("close", () => sockets.delete(ws));
+    let host = false;
+    ws.once("message", async (key) => {
+      host = (await api(`${code}/import`, String(key))).ok;
+      if (host && ws.readyState === ws.OPEN) hostCount(code, 1);
+      else host = false;
+    });
+    ws.on("close", () => [sockets.delete(ws), host && hostCount(code, -1)]);
     ws.send(await view(code));
   });
 });

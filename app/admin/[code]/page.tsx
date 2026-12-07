@@ -296,8 +296,8 @@ interface AdminPageProps {
 
 const AdminPage = ({ params }: AdminPageProps) => {
   const { code } = use(params);
-  const { room, setRoom, error } = useRoom(code);
   const [adminKey, saveKey] = useAdminKey(code);
+  const { room, setRoom, error } = useRoom(code, adminKey);
   const [busy, setBusy] = useState(false);
 
   if (adminKey === undefined) return null;

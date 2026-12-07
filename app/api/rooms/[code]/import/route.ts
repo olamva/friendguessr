@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminRoom, fail, keys } from "@/lib/server";
+import { adminRoom, fail, keys, sharePhotos } from "@/lib/server";
 import { store } from "@/lib/store";
 import type { Friend, ImportStatus } from "@/lib/types";
 
@@ -28,12 +28,12 @@ export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[c
   const room = await adminRoom(req, (await params).code);
   if (!room) return fail("Feil romkode eller adminnøkkel", 403);
   const { playerId, status, friends, family } = (await req.json()) as Body;
-  if (!playerId) {
-    await store.set(keys.me(room.code), JSON.stringify(friends));
-    return NextResponse.json({ ok: true });
+  if (!playerId) await store.set(keys.me(room.code), JSON.stringify(friends));
+  else {
+    if (!room.players.some((p) => p.id === playerId)) return fail("Ukjent spiller", 404);
+    if (status === "imported") await store.set(keys.friends(room.code, playerId), JSON.stringify({ friends, family }));
+    await store.hset(keys.imports(room.code), playerId, status);
   }
-  if (!room.players.some((p) => p.id === playerId)) return fail("Ukjent spiller", 404);
-  if (status === "imported") await store.set(keys.friends(room.code, playerId), JSON.stringify({ friends, family }));
-  await store.hset(keys.imports(room.code), playerId, status);
+  await sharePhotos(room);
   return NextResponse.json({ ok: true });
 };

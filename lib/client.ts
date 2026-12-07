@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Friend, RoomView } from "./types";
 
-export const useRoom = (code: string) => {
+export const useRoom = (code: string, adminKey?: string | null) => {
   const [room, setRoom] = useState<RoomView>();
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -11,6 +11,7 @@ export const useRoom = (code: string) => {
     let timer: ReturnType<typeof setTimeout>;
     const connect = () => {
       ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/rooms/${code}/ws`);
+      ws.onopen = () => adminKey && ws.send(adminKey);
       ws.onmessage = (event) => {
         const body = JSON.parse(event.data);
         if (body.error) setError(body.error);
@@ -32,7 +33,7 @@ export const useRoom = (code: string) => {
       ws.onclose = null;
       ws.close();
     };
-  }, [code]);
+  }, [code, adminKey]);
   return { room, setRoom, error };
 };
 
