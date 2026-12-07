@@ -35,10 +35,12 @@ const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
   const friends = useFriends(room.code, adminKey);
   const url = ["localhost", "127.0.0.1"].includes(location.hostname) ? "" : ` --url ${location.origin}`;
   const command = `pnpm scrape --room ${room.code} --key ${adminKey}${url}`;
+  const stopped = scraperStopped(room, friends);
+  if (room.hostOnline && !stopped) return null;
   return (
     <Card className="fixed right-8 bottom-8 w-96">
       <CardContent className="flex flex-col gap-4">
-        {scraperStopped(room, friends) && (
+        {stopped && (
           <div className="flex items-center gap-2 rounded-lg bg-muted py-1 pr-1 pl-3 font-mono text-xs">
             <span className="min-w-0 flex-1 truncate">{command}</span>
             <Button
@@ -51,15 +53,17 @@ const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
             </Button>
           </div>
         )}
-        <div className="flex items-center gap-5">
-          {origin && <Qr url={`${origin}/admin/${room.code}#${adminKey}`} className="size-32" />}
-          <div className="flex flex-col items-start gap-3">
-            <span className="text-xl font-semibold">Led spillet fra mobilen</span>
-            <Button variant="secondary" size="xl" nativeButton={false} render={<a href={`/admin/${room.code}`} />}>
-              <Smartphone /> Led herfra
-            </Button>
+        {!room.hostOnline && (
+          <div className="flex items-center gap-5">
+            {origin && <Qr url={`${origin}/admin/${room.code}#${adminKey}`} className="size-32" />}
+            <div className="flex flex-col items-start gap-3">
+              <span className="text-xl font-semibold">Led spillet fra mobilen</span>
+              <Button variant="secondary" size="xl" nativeButton={false} render={<a href={`/admin/${room.code}`} />}>
+                <Smartphone /> Led herfra
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
       </CardContent>
     </Card>
   );

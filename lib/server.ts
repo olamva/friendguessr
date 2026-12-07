@@ -9,6 +9,8 @@ export const keys = {
   friends: (code: string, id: string) => `room:${code}:friends:${id}`,
   imports: (code: string) => `room:${code}:imports`,
   scraper: (code: string) => `room:${code}:scraper`,
+  host: (code: string) => `room:${code}:host`,
+  photos: (code: string) => `room:${code}:photos`,
   votes: (code: string, turnId: string) => `room:${code}:votes:${turnId}`,
 };
 
@@ -44,6 +46,11 @@ export const fillPhotos = async (room: Room) => {
   for (const player of room.players) player.photoUrl ??= photos.get(player.id);
 };
 
+export const sharePhotos = async (room: Room) => {
+  await fillPhotos(room);
+  await Promise.all(room.players.flatMap((p) => (p.photoUrl ? [store.hset(keys.photos(room.code), p.id, p.photoUrl)] : [])));
+};
+
 export const currentVotes = async (room: Room) => {
   const turn = room.turns[room.current];
   if (!turn) return {};
@@ -56,10 +63,12 @@ export const currentVotes = async (room: Room) => {
 };
 
 export const view = async (room: Room): Promise<RoomView> => {
-  const [imports, votes, beat] = await Promise.all([
+  const [imports, votes, beat, host, photos] = await Promise.all([
     store.hgetall(keys.imports(room.code)),
     currentVotes(room),
     store.get(keys.scraper(room.code)),
+    store.get(keys.host(room.code)),
+    store.hgetall(keys.photos(room.code)),
   ]);
   const scraper = beat ? (JSON.parse(beat) as { at: number; current?: string }) : undefined;
   const scraperRunning = !!scraper && Date.now() - scraper.at < 15_000;
@@ -73,9 +82,11 @@ export const view = async (room: Room): Promise<RoomView> => {
     round: room.round,
     players: room.players.map((p) => ({
       ...p,
+      photoUrl: p.photoUrl ?? photos[p.id],
       importStatus: (imports[p.id] as ImportStatus) ?? (scraperRunning && scraper?.current === p.id ? "importing" : "pending"),
     })),
     scraperRunning,
+    hostOnline: Date.now() - Number(host) < 5_000,
     turn: turn && publicTurn(turn),
     turnNumber: turn && !turn.tiebreak ? roundTurns.indexOf(turn) + 1 : 0,
     turnsInRound: roundTurns.length,
