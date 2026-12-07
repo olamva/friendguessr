@@ -6,11 +6,12 @@ Two players argue on stage. A mystery person shows on the big screen. Each playe
 
 ## Roles
 
-| Role   | Device                                    | Actions                                                                                                                   |
-| ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Screen | TV or projector (`/` and `/present/CODE`) | Creates the room. Shows the join QR code, the host QR code, the scraper command, the turn, the reveal and the leaderboard |
-| Admin  | Phone (`/admin/CODE`)                     | Adds players, starts turns, closes votes, votes for a player who has no phone                                             |
-| Player | Phone (`/play/CODE`)                      | Joins with a name and a Facebook profile URL, talks on stage, votes when not on stage                                     |
+| Role         | Device                                    | Actions                                                                                                                   |
+| ------------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Screen       | TV or projector (`/` and `/present/CODE`) | Creates the room. Shows the join QR code, the host QR code, the scraper command, the turn, the reveal and the leaderboard |
+| Admin        | Phone (`/admin/CODE`)                     | Adds players, starts turns, closes votes, votes for a player who has no phone                                             |
+| Master admin | Browser (`/admin`)                        | Lists non-idle games, statuses, and players with imported friend lists. Opens game admin or TV pages, and deletes rooms   |
+| Player       | Phone (`/play/CODE`)                      | Joins with a name and a Facebook profile URL, talks on stage, votes when not on stage                                     |
 
 The host QR code opens the admin page on the phone of the host and carries the admin key. Only the browser that created the room shows it. It hides while an admin page is open. The admin page sends the admin key on its WebSocket, and the server counts the open admin sockets.
 
@@ -92,11 +93,12 @@ Only the admin writes `room:{code}`. Phones write only the votes hash and the jo
 
 ## Environment variables
 
-| Name             | Where        | Value                                |
-| ---------------- | ------------ | ------------------------------------ |
-| `STORE_PATH`     | Server       | `/var/lib/who-do-you-know/store.db`  |
-| `APP_URL`        | Admin laptop | `https://vennegjett.ola-vassbotn.no` |
-| `ROOM_ADMIN_KEY` | Admin laptop | `<shown when you create a room>`     |
+| Name               | Where        | Value                                |
+| ------------------ | ------------ | ------------------------------------ |
+| `STORE_PATH`       | Server       | `/var/lib/who-do-you-know/store.db`  |
+| `MASTER_ADMIN_KEY` | Server       | `<secret key for /admin>`            |
+| `APP_URL`          | Admin laptop | `https://vennegjett.ola-vassbotn.no` |
+| `ROOM_ADMIN_KEY`   | Admin laptop | `<shown when you create a room>`     |
 
 ## Risks
 
