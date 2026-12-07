@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import type { Friend, RoomView } from "./types";
 
-export const useRoom = (code: string) => {
+export const useRoom = (code: string, adminKey?: string | null) => {
   const [room, setRoom] = useState<RoomView>();
   const [error, setError] = useState<string>();
   useEffect(() => {
     let alive = true;
     const load = async () => {
       try {
-        const res = await fetch(`/api/rooms/${code}`, { cache: "no-store" });
+        const res = await fetch(`/api/rooms/${code}`, { cache: "no-store", headers: adminKey ? { "x-admin-key": adminKey } : {} });
         const body = await res.json();
         if (!alive) return;
         if (res.ok) [setRoom(body), setError(undefined)];
@@ -25,7 +25,7 @@ export const useRoom = (code: string) => {
       alive = false;
       clearInterval(timer);
     };
-  }, [code]);
+  }, [code, adminKey]);
   return { room, setRoom, error };
 };
 
