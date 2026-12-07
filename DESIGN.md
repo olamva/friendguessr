@@ -18,7 +18,7 @@ The host QR code opens the admin page on the phone of the host and carries the a
 
 - Next.js (App Router) and TypeScript on one Oracle VM. Use pnpm.
 - A SQLite key-value table (`node:sqlite`) holds all state. Each key expires 24 hours after the last write. Without `STORE_PATH`, the table is in memory.
-- Phones poll the room state every second. There are no WebSockets.
+- `server.ts` runs Next.js with a WebSocket at `/api/rooms/{code}/ws`. It sends the room state when a client connects and after each write to the room. Clients send actions and votes with HTTP POST. The app must run as one process.
 - A local Playwright script scrapes Facebook on the admin laptop.
 
 ## Friend data import

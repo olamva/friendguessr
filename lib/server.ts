@@ -56,10 +56,11 @@ export const currentVotes = async (room: Room) => {
 };
 
 export const view = async (room: Room): Promise<RoomView> => {
-  const [imports, votes, beat] = await Promise.all([
+  const [imports, votes, beat, me] = await Promise.all([
     store.hgetall(keys.imports(room.code)),
     currentVotes(room),
     store.get(keys.scraper(room.code)),
+    store.get(keys.me(room.code)),
   ]);
   const scraper = beat ? (JSON.parse(beat) as { at: number; current?: string }) : undefined;
   const scraperRunning = !!scraper && Date.now() - scraper.at < 15_000;
@@ -76,6 +77,7 @@ export const view = async (room: Room): Promise<RoomView> => {
       importStatus: (imports[p.id] as ImportStatus) ?? (scraperRunning && scraper?.current === p.id ? "importing" : "pending"),
     })),
     scraperRunning,
+    friendsVersion: me?.length ?? 0,
     turn: turn && publicTurn(turn),
     turnNumber: turn && !turn.tiebreak ? roundTurns.indexOf(turn) + 1 : 0,
     turnsInRound: roundTurns.length,

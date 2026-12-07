@@ -12,6 +12,6 @@ try {
   process.exit(1);
 }
 
-spawn("next", ["dev", "--port", String(port), ...process.argv.slice(2)], { stdio: "inherit" }).on("exit", (code) =>
+spawn("node", ["server.ts"], { stdio: "inherit", env: { ...process.env, PORT: String(port) } }).on("exit", (code) =>
   process.exit(code ?? 0),
 );

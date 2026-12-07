@@ -54,6 +54,7 @@ export interface RoomView {
   round: number;
   players: (Player & { importStatus: ImportStatus })[];
   scraperRunning: boolean;
+  friendsVersion: number;
   turn?: PublicTurn;
   turnNumber: number;
   turnsInRound: number;
