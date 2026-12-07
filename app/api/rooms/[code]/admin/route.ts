@@ -40,7 +40,8 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
     if (room.phase !== "lobby" && room.phase !== "leaderboard") throw new Error("Finish the current round first.");
     const imports = await store.hgetall(keys.imports(room.code));
     const pending = room.players.filter((p) => !imports[p.id]).map((p) => p.name);
-    if (pending.length) throw new Error(`Import the friend lists first: run pnpm scrape players --room ${room.code}. Not imported: ${pending.join(", ")}.`);
+    if (pending.length)
+      throw new Error(`Import the friend lists first: run pnpm scrape players --room ${room.code}. Not imported: ${pending.join(", ")}.`);
     const turns = buildRound(room.players, await loadData(room), room.turns, room.round + 1, undefined, room.usedMysteries);
     room.round += 1;
     room.current = room.turns.length;
@@ -70,8 +71,14 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
     if (turn?.status !== "revealed") throw new Error("Reveal the answer first.");
     if (turn.tiebreak) {
       const winner = tiebreakWinner(turn);
-      const left = tiedGroup(room.players.map((p) => p.id), scoreboard(room.turns), room.tiebreakPoints)?.length ?? 2;
-      for (const loser of winner ? turn.speakers.filter((id) => id !== winner) : []) room.tiebreakPoints[loser] = (room.tiebreakPoints[loser] ?? 0) - (left - 1);
+      const left =
+        tiedGroup(
+          room.players.map((p) => p.id),
+          scoreboard(room.turns),
+          room.tiebreakPoints,
+        )?.length ?? 2;
+      for (const loser of winner ? turn.speakers.filter((id) => id !== winner) : [])
+        room.tiebreakPoints[loser] = (room.tiebreakPoints[loser] ?? 0) - (left - 1);
       return startTiebreakOrFinish(room);
     }
     if (room.current < room.turns.length - 1) room.current += 1;
@@ -85,7 +92,15 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
   newGame: (room, { keepPlayers }) => {
     if (room.phase !== "finished") throw new Error("Finish the game first.");
     const usedMysteries = [...(room.usedMysteries ?? []), ...room.turns.map((t) => t.mystery.id)];
-    Object.assign(room, { phase: "lobby", round: 0, turns: [], current: 0, tiebreakPoints: {}, usedMysteries, players: keepPlayers ? room.players : [] });
+    Object.assign(room, {
+      phase: "lobby",
+      round: 0,
+      turns: [],
+      current: 0,
+      tiebreakPoints: {},
+      usedMysteries,
+      players: keepPlayers ? room.players : [],
+    });
   },
 };
 

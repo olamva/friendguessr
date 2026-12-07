@@ -27,7 +27,15 @@ interface PersonProps {
 export const Person = ({ name, photoUrl, className }: PersonProps) => (
   <Avatar className={className}>
     <AvatarImage src={photoUrl} alt={name ?? "Mystery person"} referrerPolicy="no-referrer" />
-    <AvatarFallback className="font-semibold">{name ? name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("") : "?"}</AvatarFallback>
+    <AvatarFallback className="font-semibold">
+      {name
+        ? name
+            .split(/\s+/)
+            .map((part) => part[0])
+            .slice(0, 2)
+            .join("")
+        : "?"}
+    </AvatarFallback>
   </Avatar>
 );
 
@@ -80,6 +88,8 @@ interface BoardProps {
 
 export const Board = ({ room, highlight, className }: BoardProps) => (
   <Card className={cn("text-[length:inherit]", className)}>
-    <CardContent><Leaderboard rows={playerRows(room)} highlight={highlight} /></CardContent>
+    <CardContent>
+      <Leaderboard rows={playerRows(room)} highlight={highlight} />
+    </CardContent>
   </Card>
 );

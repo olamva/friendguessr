@@ -7,16 +7,44 @@ export interface RawLink {
 }
 
 const RESERVED = new Set([
-  "friends", "groups", "pages", "photo", "photos", "photo.php", "watch", "events", "marketplace", "gaming",
-  "stories", "reel", "reels", "hashtag", "help", "settings", "notifications", "messages", "bookmarks",
-  "me", "login", "search", "saved", "memories", "privacy", "policies", "ads", "business", "people", "story.php",
+  "friends",
+  "groups",
+  "pages",
+  "photo",
+  "photos",
+  "photo.php",
+  "watch",
+  "events",
+  "marketplace",
+  "gaming",
+  "stories",
+  "reel",
+  "reels",
+  "hashtag",
+  "help",
+  "settings",
+  "notifications",
+  "messages",
+  "bookmarks",
+  "me",
+  "login",
+  "search",
+  "saved",
+  "memories",
+  "privacy",
+  "policies",
+  "ads",
+  "business",
+  "people",
+  "story.php",
 ]);
 
 export const profileId = (href: string) => {
   const url = new URL(href, "https://www.facebook.com");
   if (!/(^|\.)facebook\.com$/.test(url.hostname)) return undefined;
   const parts = url.pathname.split("/").filter(Boolean);
-  if (parts[0] === "profile.php") return url.searchParams.get("id") && !url.searchParams.get("sk") ? `id=${url.searchParams.get("id")}` : undefined;
+  if (parts[0] === "profile.php")
+    return url.searchParams.get("id") && !url.searchParams.get("sk") ? `id=${url.searchParams.get("id")}` : undefined;
   return parts.length === 1 && !RESERVED.has(parts[0].toLowerCase()) ? parts[0].toLowerCase() : undefined;
 };
 

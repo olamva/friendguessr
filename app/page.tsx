@@ -26,7 +26,9 @@ const Home = () => {
       <h1 className="text-center text-4xl font-black tracking-tight sm:text-5xl">Who Do You Know?</h1>
       <Card>
         <CardContent className="flex flex-col gap-4">
-          <Button size="lg" className="h-11 text-base" onClick={create} disabled={busy}>Create room</Button>
+          <Button size="lg" className="h-11 text-base" onClick={create} disabled={busy}>
+            Create room
+          </Button>
           <Separator />
           <form className="flex gap-2" onSubmit={(e) => [e.preventDefault(), router.push(`/play/${code}`)]}>
             <Input
@@ -38,7 +40,9 @@ const Home = () => {
               maxLength={4}
               autoCapitalize="characters"
             />
-            <Button type="submit" size="lg" variant="secondary" className="h-11 px-5 text-base" disabled={code.length !== 4}>Join</Button>
+            <Button type="submit" size="lg" variant="secondary" className="h-11 px-5 text-base" disabled={code.length !== 4}>
+              Join
+            </Button>
           </form>
         </CardContent>
       </Card>

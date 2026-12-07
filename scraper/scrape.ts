@@ -24,7 +24,7 @@ const collect = async (context: BrowserContext, url: string) => {
   if (page.url().includes("/login")) throw new Error("Facebook is not logged in. Run `pnpm scrape login` first.");
   await wait(2000, 4000);
   const anchors = page.locator('[role="main"] a[href]');
-  for (let last = -1, stable = 0; stable < 3; ) {
+  for (let last = -1, stable = 0; stable < 3;) {
     const count = await anchors.count();
     stable = count === last ? stable + 1 : 0;
     last = count;
@@ -87,7 +87,7 @@ const watch = async () => {
   await me();
   console.log("Watching the room. New players are imported automatically. Press Ctrl+C to stop.");
   const tried = new Set<string>();
-  for (;; await wait(3000, 3000)) {
+  for (; ; await wait(3000, 3000)) {
     const res = await fetch(`${appUrl}/api/rooms/${room}`).catch(() => undefined);
     if (res?.status === 404) throw new Error(`Room ${room} does not exist. Create a room and run the command it shows.`);
     if (!res?.ok) continue;

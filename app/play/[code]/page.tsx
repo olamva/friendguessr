@@ -22,7 +22,9 @@ const Join = ({ room, onJoin }: JoinProps) =>
     <div className="flex flex-col gap-2">
       <h2 className="py-2 text-center text-lg font-semibold">Who are you?</h2>
       {room.players.map((p) => (
-        <Button key={p.id} variant="outline" className="h-14 justify-start text-lg" onClick={() => onJoin(p.id)}>{nameOf(room, p.id)}</Button>
+        <Button key={p.id} variant="outline" className="h-14 justify-start text-lg" onClick={() => onJoin(p.id)}>
+          {nameOf(room, p.id)}
+        </Button>
       ))}
     </div>
   );
@@ -66,9 +68,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
           </div>
         </CardContent>
       </Card>
-      {onStage && turn.status !== "revealed" && (
-        <Status icon={<Mic />} text="You are on stage" className="bg-primary/15 text-primary" />
-      )}
+      {onStage && turn.status !== "revealed" && <Status icon={<Mic />} text="You are on stage" className="bg-primary/15 text-primary" />}
       {!onStage && turn.status === "stage" && <Status icon={<Ear />} text="Listen" />}
       {!onStage && turn.status === "voting" && (
         <div className="mt-auto flex flex-col gap-3">
@@ -121,7 +121,12 @@ interface StatusProps {
 }
 
 const Status = ({ icon, text, className }: StatusProps) => (
-  <div className={cn("flex items-center justify-center gap-2 rounded-xl bg-muted py-4 text-lg font-semibold text-muted-foreground [&_svg]:size-5", className)}>
+  <div
+    className={cn(
+      "flex items-center justify-center gap-2 rounded-xl bg-muted py-4 text-lg font-semibold text-muted-foreground [&_svg]:size-5",
+      className,
+    )}
+  >
     {icon}
     {text}
   </div>
@@ -149,11 +154,17 @@ const PlayPage = ({ params }: PlayPageProps) => {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <header className="flex h-9 items-center justify-between gap-2">
-        <Badge variant="outline" className="h-7 px-3 font-mono text-sm tracking-widest">{room.code}</Badge>
+        <Badge variant="outline" className="h-7 px-3 font-mono text-sm tracking-widest">
+          {room.code}
+        </Badge>
         {known && (
           <div className="flex min-w-0 items-center gap-1">
             <span className="truncate text-sm font-medium">{nameOf(room, voterId)}</span>
-            {room.phase !== "playing" && <Button variant="ghost" size="sm" onClick={() => join(null)}>Switch</Button>}
+            {room.phase !== "playing" && (
+              <Button variant="ghost" size="sm" onClick={() => join(null)}>
+                Switch
+              </Button>
+            )}
           </div>
         )}
       </header>

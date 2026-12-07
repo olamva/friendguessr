@@ -4,13 +4,20 @@ type Rand = () => number;
 type DataMap = Record<string, FriendData | undefined>;
 
 const tokens = (name: string) =>
-  name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(/[\s-]+/).filter(Boolean);
+  name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .split(/[\s-]+/)
+    .filter(Boolean);
 
 const nameKey = (name: string) => tokens(name).join(" ");
 
 export const sharesSurname = (a: string, b: string) => {
   const surnames = new Set(tokens(a).slice(1));
-  return tokens(b).slice(1).some((t) => surnames.has(t));
+  return tokens(b)
+    .slice(1)
+    .some((t) => surnames.has(t));
 };
 
 const pickOne = <T>(items: T[], rand: Rand) => items[Math.floor(rand() * items.length)];
@@ -21,8 +28,7 @@ const shuffle = <T>(items: T[], rand: Rand) =>
     .sort((a, b) => a.sort - b.sort)
     .map(({ item }) => item);
 
-const countBy = (ids: string[]) =>
-  ids.reduce<Record<string, number>>((acc, id) => ({ ...acc, [id]: (acc[id] ?? 0) + 1 }), {});
+const countBy = (ids: string[]) => ids.reduce<Record<string, number>>((acc, id) => ({ ...acc, [id]: (acc[id] ?? 0) + 1 }), {});
 
 export const pickMystery = (
   ownerId: string,
@@ -89,7 +95,17 @@ export const buildRound = (
     const turns: Turn[] = [];
     for (const pair of pairs) {
       const made = shuffle(pair, rand)
-        .map((ownerId) => ({ ownerId, mystery: pickMystery(ownerId, pair.filter((id) => id !== ownerId), players, data, used, rand) }))
+        .map((ownerId) => ({
+          ownerId,
+          mystery: pickMystery(
+            ownerId,
+            pair.filter((id) => id !== ownerId),
+            players,
+            data,
+            used,
+            rand,
+          ),
+        }))
         .find((m) => m.mystery);
       if (!made?.mystery) return undefined;
       used.add(made.mystery.id);
@@ -101,13 +117,22 @@ export const buildRound = (
   let best: Turn[] | undefined;
   let bestRepeats = Infinity;
   for (let attempt = 0; attempt < 200 && bestRepeats > 0; attempt++) {
-    const order = shuffle(players.map((p) => p.id), rand);
+    const order = shuffle(
+      players.map((p) => p.id),
+      rand,
+    );
     const pairs: string[][] = [];
     for (let i = 0; i + 1 < order.length; i += 2) pairs.push([order[i], order[i + 1]]);
     if (order.length % 2) {
       const rest = order.slice(0, -1);
       const fewest = Math.min(...rest.map((id) => talks[id] ?? 0));
-      pairs.push([order[order.length - 1], pickOne(rest.filter((id) => (talks[id] ?? 0) === fewest), rand)]);
+      pairs.push([
+        order[order.length - 1],
+        pickOne(
+          rest.filter((id) => (talks[id] ?? 0) === fewest),
+          rand,
+        ),
+      ]);
     }
     const repeats = pairs.filter(([a, b]) => pastPairs.has(pairKey(a, b))).length;
     if (repeats >= bestRepeats) continue;
@@ -131,7 +156,14 @@ export const buildTiebreak = (
   const pairs = group.flatMap((a, i) => group.slice(i + 1).map((b) => [a, b]));
   for (const pair of shuffle(pairs, rand)) {
     for (const ownerId of shuffle(pair, rand)) {
-      const mystery = pickMystery(ownerId, pair.filter((id) => id !== ownerId), players, data, used, rand);
+      const mystery = pickMystery(
+        ownerId,
+        pair.filter((id) => id !== ownerId),
+        players,
+        data,
+        used,
+        rand,
+      );
       if (mystery) return newTurn(round, true, shuffle(pair, rand), ownerId, mystery);
     }
   }
@@ -153,8 +185,7 @@ export const scoreboard = (turns: Turn[]) => {
 const compare = (points: Record<string, number>, tb: Record<string, number>) => (a: string, b: string) =>
   (points[b] ?? 0) - (points[a] ?? 0) || (tb[b] ?? 0) - (tb[a] ?? 0);
 
-export const rank = (ids: string[], points: Record<string, number>, tb: Record<string, number>) =>
-  [...ids].sort(compare(points, tb));
+export const rank = (ids: string[], points: Record<string, number>, tb: Record<string, number>) => [...ids].sort(compare(points, tb));
 
 export const places = (ids: string[], points: Record<string, number>, tb: Record<string, number>) =>
   Object.fromEntries(ids.map((id) => [id, 1 + ids.filter((other) => compare(points, tb)(other, id) < 0).length]));

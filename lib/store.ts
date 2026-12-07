@@ -12,7 +12,12 @@ interface Store {
 const redisStore = (redis: Redis): Store => ({
   get: (key) => redis.get<string>(key),
   set: async (key, value) => void (await redis.set(key, value, { ex: TTL })),
-  hset: async (key, field, value) => void (await redis.pipeline().hset(key, { [field]: value }).expire(key, TTL).exec()),
+  hset: async (key, field, value) =>
+    void (await redis
+      .pipeline()
+      .hset(key, { [field]: value })
+      .expire(key, TTL)
+      .exec()),
   hgetall: async (key) => (await redis.hgetall<Record<string, string>>(key)) ?? {},
 });
 
@@ -27,5 +32,7 @@ const memoryStore: Store = {
 };
 
 export const store: Store = process.env.UPSTASH_REDIS_REST_URL
-  ? redisStore(new Redis({ url: process.env.UPSTASH_REDIS_REST_URL, token: process.env.UPSTASH_REDIS_REST_TOKEN, automaticDeserialization: false }))
+  ? redisStore(
+      new Redis({ url: process.env.UPSTASH_REDIS_REST_URL, token: process.env.UPSTASH_REDIS_REST_TOKEN, automaticDeserialization: false }),
+    )
   : memoryStore;
