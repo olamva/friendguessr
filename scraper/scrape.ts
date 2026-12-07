@@ -8,11 +8,11 @@ try {
 } catch {}
 
 const args = process.argv.slice(2);
-const command = args[0];
-const room = args.includes("--room") ? args[args.indexOf("--room") + 1]?.toUpperCase() : undefined;
+const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const room = flag("--room")?.toUpperCase();
 const force = args.includes("--force");
-const appUrl = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
-const adminKey = process.env.ROOM_ADMIN_KEY ?? "";
+const appUrl = (flag("--url") ?? process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+const adminKey = flag("--key") ?? process.env.ROOM_ADMIN_KEY ?? "";
 
 const wait = (min: number, max: number) => new Promise((resolve) => setTimeout(resolve, min + Math.random() * (max - min)));
 
@@ -83,42 +83,45 @@ const me = async () => {
   console.log(`Uploaded ${friends.length} of your friends.`);
 };
 
-const players = async () => {
-  const res = await fetch(`${appUrl}/api/rooms/${room}`);
-  if (!res.ok) throw new Error(`Cannot load room ${room}: ${res.status}`);
-  const view = (await res.json()) as RoomView;
-  const todo = view.players.filter((p) => force || p.importStatus !== "imported");
-  console.log(`Importing ${todo.length} of ${view.players.length} players. Add --force to scrape all players again.`);
-  for (const player of todo) {
-    try {
-      const { friends, family } = await cached(player.id, async () => {
-        const friends = parseProfileLinks((await collect(await browser(), profilePage(player.profileUrl, "friends"))).links, player.id);
-        await wait(2000, 5000);
-        const family = parseProfileLinks((await collect(await browser(), profilePage(player.profileUrl, "about_family"))).links, player.id);
-        await wait(2000, 5000);
-        return { friends, family };
-      });
-      const status = friends.length ? "imported" : "hidden";
-      await upload({ playerId: player.id, status, friends, family });
-      console.log(`${player.name}: ${status}, ${friends.length} friends, ${family.length} family members.`);
-    } catch (error) {
-      console.error(`${player.name}: failed. ${(error as Error).message}`);
-      await upload({ playerId: player.id, status: "failed", friends: [], family: [] }).catch(() => undefined);
-    }
+const watch = async () => {
+  await me();
+  console.log("Watching the room. New players are imported automatically. Press Ctrl+C to stop.");
+  const tried = new Set<string>();
+  for (;;) {
+    const res = await fetch(`${appUrl}/api/rooms/${room}`);
+    if (!res.ok) throw new Error(`Cannot load room ${room}: ${res.status}`);
+    const view = (await res.json()) as RoomView;
+    const todo = view.players.filter((p) => !tried.has(p.id) && (force || p.importStatus === "pending" || p.importStatus === "failed"));
+    for (const player of todo) [tried.add(player.id), await importPlayer(player)];
+    await wait(3000, 3000);
   }
 };
 
-const commands: Record<string, () => Promise<void>> = { login, me, players };
+const importPlayer = async (player: RoomView["players"][number]) => {
+  try {
+    const { friends, family } = await cached(player.id, async () => {
+      const friends = parseProfileLinks((await collect(await browser(), profilePage(player.profileUrl, "friends"))).links, player.id);
+      await wait(2000, 5000);
+      const family = parseProfileLinks((await collect(await browser(), profilePage(player.profileUrl, "about_family"))).links, player.id);
+      await wait(2000, 5000);
+      return { friends, family };
+    });
+    const status = friends.length ? "imported" : "hidden";
+    await upload({ playerId: player.id, status, friends, family });
+    console.log(`${player.name}: ${status}, ${friends.length} friends, ${family.length} family members.`);
+  } catch (error) {
+    console.error(`${player.name}: failed. ${(error as Error).message}`);
+    await upload({ playerId: player.id, status: "failed", friends: [], family: [] }).catch(() => undefined);
+  }
+};
 
-if (!commands[command] || (command !== "login" && (!room || !adminKey))) {
+if (args[0] === "login") {
+  await login();
+} else if (room && adminKey) {
+  await watch();
+} else {
   console.log(`Usage:
   pnpm scrape login
-  pnpm scrape me --room ABCD
-  pnpm scrape players --room ABCD [--force]
-
-Set APP_URL and ROOM_ADMIN_KEY in .env.local first.`);
+  pnpm scrape --room ABCD --key KEY [--url http://localhost:3000] [--force]`);
   process.exit(1);
 }
-
-await commands[command]();
-await context?.close();

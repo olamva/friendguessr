@@ -21,22 +21,17 @@ Without Upstash variables, the app keeps all state in memory. A restart deletes 
 
 Do these steps on your own laptop, not on the server.
 
-1. Run `pnpm exec playwright install chromium` one time.
-2. Open the deployed app and click **Create room**. The admin page shows the room code and the admin key.
-3. Copy `.env.example` to `.env.local`. Set `APP_URL` and `ROOM_ADMIN_KEY`.
-4. Run `pnpm scrape login`. Log in to Facebook in the browser that opens, then close it. The session stays in `.fb-profile/`.
-5. Run `pnpm scrape me --room ABCD`. This loads your friends into the player autocomplete.
-6. Add the players on the admin page.
-7. Run `pnpm scrape players --room ABCD`. Run it again to retry failed players. Add `--force` to import all players again.
+1. Run `pnpm exec playwright install chromium` and `pnpm scrape login` one time. Log in to Facebook in the browser that opens, then close it. The session stays in `.fb-profile/`.
+2. Open the app and click **Create room**.
+3. Run the scrape command that the admin page shows. It loads your friends into the player search, then imports each player when you add them. Keep it running while you add players.
 
 The scraper saves each list in `.fb-cache/`. Later runs upload the saved list and do not open Facebook. Add `--force` to read Facebook again.
 
 ## Play
 
-1. Show the admin page on the big screen. Viewers scan the QR code and pick a nickname. Players pick their name.
-2. Click **Start round 1**. Each turn has three steps: **Open the vote**, **Close the vote and reveal**, **Next**.
-3. To enter votes by hand, open **Enter votes by hand** while the vote is open.
-4. After the round, click **Continue playing** for one more round, or **Finish**. **Finish** starts a tiebreaker when a tie changes places 1, 2 or 3.
+1. Show the presenter view on the big screen. Players scan the QR code and pick their name. A game needs at least 3 players.
+2. Run each turn from the admin view: open the vote, reveal, then go to the next turn.
+3. After the round, play one more round or finish. A tie for 1st place starts a tiebreaker: two tied players go on stage, and the other players vote. The loser drops out until one player is left.
 
 ## Test
 
