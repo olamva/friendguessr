@@ -3,9 +3,9 @@
 import { Check, Eye, EyeOff, Mic, Trophy, X } from "lucide-react";
 import { use, useEffect, useState, type FormEvent } from "react";
 import { cn } from "cn";
-import { nameOf, post, saved, useRoom, voterIds } from "@/lib/client";
+import { post, saved, useRoom } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
-import { Board, HopRow, Person, PlayerName, Presenters, roundLabel, voteCounts } from "@/components/game";
+import { BallotDrop, Board, Marquee, Person, PlayerName, Presenters, roundLabel, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -100,19 +100,18 @@ const Join = ({ room, onJoin, onRefresh }: JoinProps) => {
 };
 
 interface WaitingProps {
-  room: RoomView;
-  ids: string[];
+  visual: React.ReactNode;
   title: string;
-  text: string;
+  text?: string;
   children?: React.ReactNode;
 }
 
-const Waiting = ({ room, ids, title, text, children }: WaitingProps) => (
-  <div className="flex flex-1 animate-in flex-col items-center justify-center gap-12 text-center fade-in">
-    <HopRow room={room} ids={ids} className="max-w-xs" />
+const Waiting = ({ visual, title, text, children }: WaitingProps) => (
+  <div className="flex flex-1 animate-in flex-col items-center justify-center gap-10 text-center fade-in">
+    {visual}
     <div className="flex flex-col gap-2">
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      <p className="text-muted-foreground">{text}</p>
+      {text && <p className="text-muted-foreground">{text}</p>}
     </div>
     {children}
   </div>
@@ -180,7 +179,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
 
   if (locked || choice || room.voted.includes(voterId))
     return (
-      <Waiting room={room} ids={voterIds(room)} title="Stemmen er levert" text="Venter på de andre.">
+      <Waiting visual={<BallotDrop />} title="Stemmen er levert" text="Venter på de andre.">
         {choice && (
           <div className="flex w-full flex-col items-center gap-3">
             <div className={cn("flex h-12 items-center text-lg font-medium", !shown && "invisible")}>
@@ -334,10 +333,18 @@ const PlayPage = ({ params }: PlayPageProps) => {
         <Join room={room} onJoin={join} onRefresh={refresh} />
       ) : room.phase === "lobby" ? (
         <Waiting
-          room={room}
-          ids={room.players.map((p) => p.id)}
           title="Du er med"
-          text={`Venter på at verten starter. ${room.players.length} ${room.players.length === 1 ? "spiller" : "spillere"} i rommet.`}
+          visual={
+            room.players.length > 2 ? (
+              <Marquee room={room} ids={room.players.map((p) => p.id)} />
+            ) : (
+              <div className="flex gap-3">
+                {room.players.map((p) => (
+                  <Person key={p.id} name={p.name} photoUrl={p.photoUrl} className="size-16" />
+                ))}
+              </div>
+            )
+          }
         />
       ) : room.phase === "playing" && room.turn ? (
         <Turn key={room.turn.id} room={room} voterId={voterId} />

@@ -76,26 +76,39 @@ export const Hop = ({ index, children }: HopProps) => (
   </div>
 );
 
-interface HopRowProps {
+interface MarqueeProps {
   room: RoomView;
   ids: string[];
-  className?: string;
 }
 
-export const HopRow = ({ room, ids, className }: HopRowProps) => (
-  <div className={cn("flex flex-wrap justify-center gap-x-[0.3em] gap-y-[0.7em] text-[3.5rem]", className)}>
-    {(ids.length ? ids : ["", "", ""]).map((id, i) => {
-      const player = room.players.find((p) => p.id === id);
-      return (
-        <Hop key={id || i} index={i}>
-          {player ? (
-            <Person name={player.name} photoUrl={player.photoUrl} className="size-[1em] [&_[data-slot=avatar-fallback]]:text-[0.36em]" />
-          ) : (
-            <div className="size-[1em] rounded-full bg-muted" />
-          )}
-        </Hop>
-      );
-    })}
+export const Marquee = ({ room, ids }: MarqueeProps) => {
+  const loop = Array.from({ length: Math.ceil(8 / ids.length) }, () => ids).flat();
+  return (
+    <div className="w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_20%,black_80%,transparent)]">
+      <div className="marquee flex w-max" style={{ "--duration": `${loop.length * 1.5}s` } as CSSProperties}>
+        {[...loop, ...loop].map((id, i) => {
+          const player = room.players.find((p) => p.id === id);
+          return (
+            <div key={i} className="flex w-24 shrink-0 flex-col items-center gap-2">
+              <Person name={player?.name} photoUrl={player?.photoUrl} className="size-16 [&_[data-slot=avatar-fallback]]:text-lg" />
+              <span className="max-w-full truncate text-sm text-muted-foreground">{nameOf(room, id)}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+export const BallotDrop = () => (
+  <div className="relative h-32 w-36" aria-hidden="true">
+    <div className="ballot absolute top-0 left-1/2 flex h-14 w-11 flex-col gap-1.5 rounded-md bg-primary p-2">
+      <span className="h-1 w-full rounded-full bg-primary-foreground/25" />
+      <span className="h-1 w-2/3 rounded-full bg-primary-foreground/25" />
+    </div>
+    <div className="ballot-box absolute inset-x-0 bottom-0 h-[4.5rem] rounded-xl border bg-card">
+      <span className="absolute -top-px left-1/2 h-1.5 w-16 -translate-x-1/2 rounded-full bg-background" />
+    </div>
   </div>
 );
 

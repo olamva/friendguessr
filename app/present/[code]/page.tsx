@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { nameOf, scraperStopped, useAdminKey, useFriends, useRoom } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
-import { Board, Hop, HopRow, Person, PlayerName, Presenters, Qr, roundLabel, voteCounts } from "@/components/game";
+import { Board, Hop, Person, PlayerName, Presenters, Qr, roundLabel, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -77,11 +77,13 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
   const origin = useOrigin();
   const count = room.players.length;
   const layout =
-    count > 10
-      ? { tile: "w-40", avatar: "size-24", name: "text-2xl" }
+    count > 12
+      ? { max: 7, tile: "w-40", avatar: "size-24", name: "text-2xl" }
       : count > 6
-        ? { tile: "w-48", avatar: "size-28", name: "text-3xl" }
-        : { tile: "w-48", avatar: "size-36", name: "text-3xl" };
+        ? { max: 6, tile: "w-44", avatar: "size-28", name: "text-3xl" }
+        : { max: 6, tile: "w-48", avatar: "size-36", name: "text-3xl" };
+  const perRow = Math.ceil(count / Math.ceil(count / layout.max));
+  const rows = Array.from({ length: Math.ceil(count / perRow) }, (_, r) => room.players.slice(r * perRow, (r + 1) * perRow));
   return (
     <div className="grid flex-1 grid-cols-[auto_1fr] items-center gap-24">
       <Card className="w-[30rem]">
@@ -101,21 +103,35 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
           </p>
         </div>
         {count ? (
-          <div className="flex flex-wrap gap-x-4 gap-y-12">
-            {room.players.map((p, i) => (
-              <div
-                key={p.id}
-                className={cn("flex min-w-0 animate-in flex-col items-center gap-6 duration-500 fade-in zoom-in-50", layout.tile)}
-              >
-                <Hop index={i}>
-                  <Person name={p.name} photoUrl={p.photoUrl} className={cn(layout.avatar, "[&_[data-slot=avatar-fallback]]:text-3xl")} />
-                </Hop>
-                <span className={cn("max-w-full truncate font-medium", layout.name)}>{nameOf(room, p.id)}</span>
+          <div className="flex flex-col gap-12">
+            {rows.map((row, r) => (
+              <div key={r} className="flex gap-4">
+                {row.map((p, i) => (
+                  <div
+                    key={p.id}
+                    className={cn("flex min-w-0 animate-in flex-col items-center gap-6 duration-500 fade-in zoom-in-50", layout.tile)}
+                  >
+                    <Hop index={r * perRow + i}>
+                      <Person
+                        name={p.name}
+                        photoUrl={p.photoUrl}
+                        className={cn(layout.avatar, "[&_[data-slot=avatar-fallback]]:text-3xl")}
+                      />
+                    </Hop>
+                    <span className={cn("max-w-full truncate font-medium", layout.name)}>{nameOf(room, p.id)}</span>
+                  </div>
+                ))}
               </div>
             ))}
           </div>
         ) : (
-          <HopRow room={room} ids={[]} className="justify-start gap-x-8 text-[9rem]" />
+          <div className="flex gap-8">
+            {[0, 1, 2].map((i) => (
+              <Hop key={i} index={i}>
+                <div className="size-36 rounded-full bg-muted" />
+              </Hop>
+            ))}
+          </div>
         )}
       </section>
       {adminKey && <HostPanel room={room} origin={origin} adminKey={adminKey} />}
