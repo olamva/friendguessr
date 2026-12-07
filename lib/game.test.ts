@@ -10,6 +10,14 @@ const ola = player("ola", "Ola Nordmann");
 const kari = player("kari", "Kari Hansen");
 const per = player("per", "Per Berg");
 
+describe("buildRound", () => {
+  it("skips people used in an earlier game", () => {
+    const all = { ola: data([friend("x", "Tor Lund"), friend("y", "Liv Aas")]) };
+    const mysteryWith = (exclude: string[]) => buildRound([ola, kari], all, [], 1, () => 0, exclude)[0].mystery.id;
+    expect([mysteryWith(["x"]), mysteryWith(["y"])]).toEqual(["y", "x"]);
+  });
+});
+
 describe("pickMystery", () => {
   it.each([
     ["a family member", data([friend("mor", "Anne Lie")], [friend("mor", "Anne Lie")])],

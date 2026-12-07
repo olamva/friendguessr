@@ -136,7 +136,7 @@ const PlayPage = ({ params }: PlayPageProps) => {
         {known && (
           <span className="small row">
             <span>{nameOf(room, voterId)}</span>
-            <Button kind="ghost" onClick={() => join(null)}>Change</Button>
+            {room.phase !== "playing" && <Button kind="ghost" onClick={() => join(null)}>Change</Button>}
           </span>
         )}
       </header>

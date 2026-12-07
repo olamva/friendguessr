@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { profileId } from "@/lib/facebook";
 import { buildRound, buildTiebreak, scoreboard, tiebreakWinner, tiedGroup } from "@/lib/game";
-import { adminRoom, currentVotes, fail, loadData, saveRoom, view } from "@/lib/server";
+import { adminRoom, currentVotes, fail, keys, loadData, saveRoom, view } from "@/lib/server";
+import { store } from "@/lib/store";
 import type { Room } from "@/lib/types";
 
 interface Body {
@@ -11,13 +12,14 @@ interface Body {
   id?: string;
   voterId?: string;
   choice?: string | null;
+  keepPlayers?: boolean;
 }
 
 const startTiebreakOrFinish = async (room: Room) => {
   const ids = room.players.map((p) => p.id);
   const group = tiedGroup(ids, scoreboard(room.turns), room.tiebreakPoints);
   if (!group) return void (room.phase = "finished");
-  room.turns.push(buildTiebreak(group, room.players, await loadData(room), room.turns, room.round));
+  room.turns.push(buildTiebreak(group, room.players, await loadData(room), room.turns, room.round, undefined, room.usedMysteries));
   room.current = room.turns.length - 1;
   room.phase = "playing";
 };
@@ -36,7 +38,10 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
   },
   startRound: async (room) => {
     if (room.phase !== "lobby" && room.phase !== "leaderboard") throw new Error("Finish the current round first.");
-    const turns = buildRound(room.players, await loadData(room), room.turns, room.round + 1);
+    const imports = await store.hgetall(keys.imports(room.code));
+    const pending = room.players.filter((p) => !imports[p.id]).map((p) => p.name);
+    if (pending.length) throw new Error(`Import the friend lists first: run pnpm scrape players --room ${room.code}. Not imported: ${pending.join(", ")}.`);
+    const turns = buildRound(room.players, await loadData(room), room.turns, room.round + 1, undefined, room.usedMysteries);
     room.round += 1;
     room.current = room.turns.length;
     room.turns.push(...turns);
@@ -50,6 +55,7 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
   setVote: (room, { voterId, choice }) => {
     const turn = room.turns[room.current];
     if (turn?.status !== "voting" || !voterId) throw new Error("Open the vote first.");
+    if (turn.speakers.includes(voterId)) throw new Error("Players on stage cannot vote.");
     if (choice) turn.manualVotes[voterId] = choice;
     else delete turn.manualVotes[voterId];
   },
@@ -75,6 +81,11 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
     return startTiebreakOrFinish(room);
   },
   end: (room) => void (room.phase = "finished"),
+  newGame: (room, { keepPlayers }) => {
+    if (room.phase !== "finished") throw new Error("Finish the game first.");
+    const usedMysteries = [...(room.usedMysteries ?? []), ...room.turns.map((t) => t.mystery.id)];
+    Object.assign(room, { phase: "lobby", round: 0, turns: [], current: 0, tiebreakPoints: {}, usedMysteries, players: keepPlayers ? room.players : [] });
+  },
 };
 
 export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/admin">) => {

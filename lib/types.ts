@@ -42,6 +42,7 @@ export interface Room {
   turns: Turn[];
   current: number;
   tiebreakPoints: Record<string, number>;
+  usedMysteries?: string[];
 }
 
 export type PublicTurn = Omit<Turn, "ownerId" | "manualVotes"> & { ownerId?: string };

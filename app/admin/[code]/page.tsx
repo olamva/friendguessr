@@ -4,6 +4,9 @@ import { use, useEffect, useState } from "react";
 import { boardRows, nameOf, playerRows, post, saved, useRoom, voterIds } from "@/lib/client";
 import type { Friend, RoomView } from "@/lib/types";
 import { Avatar, Button, Leaderboard, Qr, Stage } from "../../components";
+import { Button as UIButton } from "@/components/ui/button";
+import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
+import { Input } from "@/components/ui/input";
 
 type Act = (action: string, extra?: Record<string, unknown>) => Promise<void>;
 
@@ -24,14 +27,10 @@ const Lobby = ({ room, adminKey, origin, act }: LobbyProps) => {
     setFriends(await (await fetch(`/api/rooms/${room.code}/import`, { headers: { "x-admin-key": adminKey } })).json());
   useEffect(() => void loadFriends(), []);
 
-  const pickName = (value: string) => {
-    setName(value);
-    const match = friends.find((f) => f.name === value);
-    if (match) setProfileUrl(profileUrlOf(match.id));
-  };
+  const candidates = friends.filter((f) => !room.players.some((p) => p.id === f.id));
 
-  const add = async () => {
-    await act("addPlayer", { name, profileUrl });
+  const add = async (playerName = name, url = profileUrl) => {
+    await act("addPlayer", { name: playerName, profileUrl: url });
     [setName(""), setProfileUrl("")];
   };
 
@@ -50,14 +49,34 @@ const Lobby = ({ room, adminKey, origin, act }: LobbyProps) => {
         <h2>2. Add players</h2>
         <p className="muted">{friends.length} of your friends are in the autocomplete. For a player who is not your friend, paste their profile URL.</p>
         <form className="row" onSubmit={(e) => [e.preventDefault(), add()]}>
-          <input className="grow" list="friends" value={name} onChange={(e) => pickName(e.target.value)} placeholder="Name" />
-          <input className="grow" value={profileUrl} onChange={(e) => setProfileUrl(e.target.value)} placeholder="https://www.facebook.com/…" />
-          <button className="primary" disabled={!name || !profileUrl}>Add</button>
-          <Button kind="ghost" onClick={loadFriends}>Reload friends</Button>
+          <Combobox
+            items={candidates}
+            itemToStringLabel={(f: Friend) => f.name}
+            value={null}
+            onValueChange={(f: Friend | null) => f && add(f.name, profileUrlOf(f.id))}
+            inputValue={name}
+            onInputValueChange={setName}
+            limit={8}
+            autoHighlight
+          >
+            <ComboboxInput className="grow h-9" placeholder="Name" showTrigger={false} />
+            <ComboboxContent>
+              <ComboboxEmpty>No friend has that name.</ComboboxEmpty>
+              <ComboboxList>
+                {(f: Friend) => (
+                  <ComboboxItem key={f.id} value={f}>
+                    <Avatar name={f.name} photoUrl={f.photoUrl} size={28} />
+                    {f.name}
+                    <span className="text-muted-foreground">{f.id}</span>
+                  </ComboboxItem>
+                )}
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
+          <Input className="grow h-9" value={profileUrl} onChange={(e) => setProfileUrl(e.target.value)} placeholder="https://www.facebook.com/…" />
+          <UIButton type="submit" size="lg" disabled={!name || !profileUrl}>Add</UIButton>
+          <UIButton type="button" size="lg" variant="outline" onClick={loadFriends}>Reload friends</UIButton>
         </form>
-        <datalist id="friends">
-          {friends.map((f) => <option key={f.id} value={f.name} />)}
-        </datalist>
         <ul className="list">
           {room.players.map((p) => (
             <li key={p.id}>
@@ -235,6 +254,10 @@ const AdminPage = ({ params }: AdminPageProps) => {
             <div className="champion">{nameOf(room, champion)}</div>
           </section>
           <Boards room={room} />
+          <div className="row">
+            <Button onClick={() => act("newGame", { keepPlayers: true })}>Play again with same players</Button>
+            <Button kind="ghost" onClick={() => act("newGame", { keepPlayers: false })}>New game</Button>
+          </div>
         </>
       )}
       {(room.phase === "playing" || room.phase === "leaderboard") && (

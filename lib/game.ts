@@ -75,6 +75,7 @@ export const buildRound = (
   history: Turn[],
   round: number,
   rand: Rand = Math.random,
+  exclude: string[] = [],
 ): Turn[] => {
   if (players.length < 2) throw new Error("Add at least two players.");
   const played = history.filter((t) => !t.tiebreak);
@@ -83,7 +84,7 @@ export const buildRound = (
   const owned = countBy(played.map((t) => t.ownerId));
 
   const assign = (pairs: string[][]) => {
-    const used = new Set(history.map((t) => t.mystery.id));
+    const used = new Set([...exclude, ...history.map((t) => t.mystery.id)]);
     const ownedNow = { ...owned };
     const turns: Turn[] = [];
     for (const pair of pairs) {
@@ -127,8 +128,9 @@ export const buildTiebreak = (
   history: Turn[],
   round: number,
   rand: Rand = Math.random,
+  exclude: string[] = [],
 ): Turn => {
-  const used = new Set(history.map((t) => t.mystery.id));
+  const used = new Set([...exclude, ...history.map((t) => t.mystery.id)]);
   for (const ownerId of shuffle(group, rand)) {
     const mystery = pickMystery(ownerId, group.filter((id) => id !== ownerId), players, data, used, rand);
     if (mystery) return newTurn(round, true, shuffle(group, rand), ownerId, mystery);
