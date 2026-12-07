@@ -10,8 +10,7 @@ export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[c
   if (room.phase !== "playing" || turn?.status !== "voting") return fail("The vote is closed.");
   if (!voterId || turn.speakers.includes(voterId)) return fail("You cannot vote in this turn.");
   if (!choice || !turn.speakers.includes(choice)) return fail("Pick one of the speakers.");
-  const known = room.players.some((p) => p.id === voterId) || voterId in (await store.hgetall(keys.viewers(room.code)));
-  if (!known) return fail("Join the room first.", 403);
+  if (!room.players.some((p) => p.id === voterId)) return fail("Join the room first.", 403);
   await store.hset(keys.votes(room.code, turn.id), voterId, choice);
   return NextResponse.json({ ok: true });
 };

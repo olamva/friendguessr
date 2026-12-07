@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "Who Do You Know?" };
@@ -11,7 +12,10 @@ interface LayoutProps {
 
 const RootLayout = ({ children }: LayoutProps) => (
   <html lang="en" className="dark">
-    <body>{children}</body>
+    <body>
+      {children}
+      <Toaster theme="dark" position="top-center" />
+    </body>
   </html>
 );
 

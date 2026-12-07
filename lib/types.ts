@@ -52,7 +52,6 @@ export interface RoomView {
   phase: Phase;
   round: number;
   players: (Player & { importStatus: ImportStatus })[];
-  viewers: Record<string, string>;
   turn?: PublicTurn;
   turnNumber: number;
   turnsInRound: number;

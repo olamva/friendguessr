@@ -1,48 +1,31 @@
 "use client";
 
+import { Check, Ear, Mic, Trophy, X } from "lucide-react";
 import { use, useEffect, useState } from "react";
-import { boardRows, nameOf, playerRows, post, saved, useRoom } from "@/lib/client";
+import { cn } from "cn";
+import { nameOf, post, saved, useRoom } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
-import { Avatar, Button, Leaderboard } from "../../components";
+import { Board, Person, roundLabel, speakerSolid } from "@/components/game";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 
 interface JoinProps {
   room: RoomView;
   onJoin: (voterId: string) => void;
 }
 
-const Join = ({ room, onJoin }: JoinProps) => {
-  const [nickname, setNickname] = useState("");
-  const [error, setError] = useState<string>();
-  const join = async () => {
-    try {
-      onJoin((await post<{ viewerId: string }>(`/api/rooms/${room.code}/join`, { nickname })).viewerId);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-  return (
-    <>
-      <section className="card">
-        <h2>Watching? Pick a nickname</h2>
-        <form className="row" onSubmit={(e) => [e.preventDefault(), join()]}>
-          <input className="grow" value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="Nickname" maxLength={24} />
-          <button className="primary" disabled={!nickname.trim()}>Join</button>
-        </form>
-        {error && <p className="error">{error}</p>}
-      </section>
-      {room.players.length > 0 && (
-        <section className="card">
-          <h2>Playing? Pick your name</h2>
-          <div className="row">
-            {room.players.map((p) => (
-              <Button key={p.id} kind="ghost" onClick={() => onJoin(p.id)}>{p.name}</Button>
-            ))}
-          </div>
-        </section>
-      )}
-    </>
+const Join = ({ room, onJoin }: JoinProps) =>
+  room.players.length === 0 ? (
+    <Status icon={<Ear />} text="Waiting for players" />
+  ) : (
+    <div className="flex flex-col gap-2">
+      <h2 className="py-2 text-center text-lg font-semibold">Who are you?</h2>
+      {room.players.map((p) => (
+        <Button key={p.id} variant="outline" className="h-14 justify-start text-lg" onClick={() => onJoin(p.id)}>{p.name}</Button>
+      ))}
+    </div>
   );
-};
 
 interface VoteProps {
   room: RoomView;
@@ -55,6 +38,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
   const [error, setError] = useState<string>();
   const onStage = turn.speakers.includes(voterId);
   const myPick = turn.votes[voterId] ?? choice;
+  const right = myPick === turn.ownerId;
 
   const vote = async (id: string) => {
     try {
@@ -67,42 +51,73 @@ const Vote = ({ room, voterId }: VoteProps) => {
   };
 
   return (
-    <>
-      <section className="mystery card">
-        <p className="muted">{turn.tiebreak ? "Tiebreaker" : `Round ${turn.round} · Turn ${room.turnNumber} of ${room.turnsInRound}`}</p>
-        <Avatar name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} size={140} />
-        <h2>{turn.mystery.name}</h2>
-      </section>
-      {onStage ? (
-        <section className="card center">
-          <h2>You are on stage!</h2>
-          <p className="muted">Convince everyone that you know this person.</p>
-        </section>
-      ) : turn.status === "stage" ? (
-        <p className="muted center">Listen to {turn.speakers.map((id) => nameOf(room, id)).join(" and ")}. The vote opens soon.</p>
-      ) : turn.status === "voting" ? (
-        <section className="vote-buttons">
-          <h2 className="center">Who really knows them?</h2>
-          {turn.speakers.map((id, i) => (
-            <button key={id} className={`primary ${myPick === id ? "chosen" : ""}`} style={{ background: `var(--${"abc"[i]})` }} onClick={() => vote(id)}>
-              {nameOf(room, id)}
-            </button>
-          ))}
-          {error && <p className="error">{error}</p>}
-        </section>
-      ) : null}
-      {turn.status === "revealed" && (
-        <section className="card center">
-          <h2>{nameOf(room, turn.ownerId!)} knows them!</h2>
-          {!onStage && myPick && (
-            <p className={myPick === turn.ownerId ? "correct" : "wrong"}>{myPick === turn.ownerId ? "You guessed right. +1 point" : "You guessed wrong."}</p>
-          )}
-          {onStage && <p>You got {Object.values(turn.votes).filter((id) => id === voterId).length} votes.</p>}
-        </section>
+    <div className="flex animate-in flex-col gap-4 fade-in">
+      <Card>
+        <CardContent className="flex flex-col items-center gap-3 text-center">
+          <span className="text-sm text-muted-foreground">{roundLabel(room)}</span>
+          <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-28 [&_[data-slot=avatar-fallback]]:text-3xl" />
+          <h2 className="text-2xl font-extrabold tracking-tight">{turn.mystery.name}</h2>
+        </CardContent>
+      </Card>
+      {onStage && turn.status !== "revealed" && (
+        <Status icon={<Mic />} text="You are on stage" className="bg-primary/15 text-primary" />
       )}
-    </>
+      {!onStage && turn.status === "stage" && <Status icon={<Ear />} text="Listen" />}
+      {!onStage && turn.status === "voting" && (
+        <div className="flex flex-col gap-3">
+          {turn.speakers.map((id, i) => (
+            <Button
+              key={id}
+              className={cn(
+                "h-16 justify-between px-5 text-xl font-bold text-background active:scale-[0.98]",
+                speakerSolid[i],
+                myPick && myPick !== id && "opacity-50",
+                myPick === id && "ring-3 ring-foreground",
+              )}
+              aria-pressed={myPick === id}
+              onClick={() => vote(id)}
+            >
+              {nameOf(room, id)}
+              {myPick === id && <Check className="size-6" />}
+            </Button>
+          ))}
+          {error && <p className="text-center text-sm text-bad">{error}</p>}
+        </div>
+      )}
+      {turn.status === "revealed" && (
+        <Card className={cn(onStage ? "" : myPick && (right ? "bg-good/15 ring-good" : "bg-bad/15 ring-bad"))}>
+          <CardContent className="flex flex-col items-center gap-2 text-center">
+            <span className="text-sm text-muted-foreground">Real friend</span>
+            <span className="text-2xl font-extrabold">{nameOf(room, turn.ownerId!)}</span>
+            {onStage ? (
+              <Badge variant="secondary" className="h-7 px-3 text-sm">
+                {Object.values(turn.votes).filter((id) => id === voterId).length} votes
+              </Badge>
+            ) : myPick ? (
+              <Badge className={cn("h-7 px-3 text-sm", right ? "bg-good text-background" : "bg-bad text-background")}>
+                {right ? <Check /> : <X />}
+                {right ? "+1" : "Wrong"}
+              </Badge>
+            ) : null}
+          </CardContent>
+        </Card>
+      )}
+    </div>
   );
 };
+
+interface StatusProps {
+  icon: React.ReactNode;
+  text: string;
+  className?: string;
+}
+
+const Status = ({ icon, text, className }: StatusProps) => (
+  <div className={cn("flex items-center justify-center gap-2 rounded-xl bg-muted py-4 text-lg font-semibold text-muted-foreground [&_svg]:size-5", className)}>
+    {icon}
+    {text}
+  </div>
+);
 
 interface PlayPageProps {
   params: Promise<{ code: string }>;
@@ -115,50 +130,44 @@ const PlayPage = ({ params }: PlayPageProps) => {
   useEffect(() => setVoterId(saved.get(`voter:${code}`)), [code]);
 
   if (voterId === undefined) return null;
-  if (!room) return <main>{error ?? "Loading…"}</main>;
+  if (!room) return <main className="grid min-h-dvh place-items-center text-muted-foreground">{error ?? "…"}</main>;
 
   const join = (id: string | null) => {
     saved.set(`voter:${code}`, id);
     setVoterId(id);
   };
-  const known = voterId && (room.players.some((p) => p.id === voterId) || voterId in room.viewers);
-  const boards = (
-    <>
-      <Leaderboard title="Players" rows={playerRows(room)} highlight={voterId ?? undefined} />
-      <Leaderboard title="Viewers" rows={boardRows(room, Object.keys(room.viewers))} highlight={voterId ?? undefined} />
-    </>
-  );
+  const known = voterId && room.players.some((p) => p.id === voterId);
 
   return (
-    <main>
-      <header className="row">
-        <h1 className="grow">Room {room.code}</h1>
+    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
+      <header className="flex h-9 items-center justify-between gap-2">
+        <Badge variant="outline" className="h-7 px-3 font-mono text-sm tracking-widest">{room.code}</Badge>
         {known && (
-          <span className="small row">
-            <span>{nameOf(room, voterId)}</span>
-            {room.phase !== "playing" && <Button kind="ghost" onClick={() => join(null)}>Change</Button>}
-          </span>
+          <div className="flex min-w-0 items-center gap-1">
+            <span className="truncate text-sm font-medium">{nameOf(room, voterId)}</span>
+            {room.phase !== "playing" && <Button variant="ghost" size="sm" onClick={() => join(null)}>Switch</Button>}
+          </div>
         )}
       </header>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="text-center text-sm text-bad">{error}</p>}
       {!known ? (
         <Join room={room} onJoin={join} />
       ) : room.phase === "lobby" ? (
-        <p className="muted center">You are in. Wait for the host to start the game.</p>
+        <Status icon={<Check />} text="Waiting for host" />
       ) : room.phase === "playing" && room.turn ? (
         <Vote key={room.turn.id} room={room} voterId={voterId} />
-      ) : room.phase === "leaderboard" ? (
-        <>
-          <h2 className="center">Leaderboard after round {room.round}</h2>
-          {boards}
-        </>
       ) : (
         <>
-          <section className="mystery card">
-            <p className="muted">Champion</p>
-            <div className="champion">{nameOf(room, room.ranking[0] ?? "")}</div>
-          </section>
-          {boards}
+          {room.phase === "finished" && room.ranking[0] && (
+            <Card>
+              <CardContent className="flex flex-col items-center gap-2 text-center">
+                <Trophy className="size-10 text-primary" />
+                <span className="text-3xl font-black text-primary">{nameOf(room, room.ranking[0])}</span>
+              </CardContent>
+            </Card>
+          )}
+          {room.phase === "leaderboard" && <h2 className="text-center text-lg font-semibold">Round {room.round}</h2>}
+          <Board room={room} highlight={voterId} />
         </>
       )}
     </main>

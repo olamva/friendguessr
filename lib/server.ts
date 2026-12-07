@@ -8,7 +8,6 @@ export const keys = {
   me: (code: string) => `room:${code}:me`,
   friends: (code: string, id: string) => `room:${code}:friends:${id}`,
   imports: (code: string) => `room:${code}:imports`,
-  viewers: (code: string) => `room:${code}:viewers`,
   votes: (code: string, turnId: string) => `room:${code}:votes:${turnId}`,
 };
 
@@ -48,11 +47,7 @@ export const currentVotes = async (room: Room) => {
 };
 
 export const view = async (room: Room): Promise<RoomView> => {
-  const [imports, viewers, votes] = await Promise.all([
-    store.hgetall(keys.imports(room.code)),
-    store.hgetall(keys.viewers(room.code)),
-    currentVotes(room),
-  ]);
+  const [imports, votes] = await Promise.all([store.hgetall(keys.imports(room.code)), currentVotes(room)]);
   const turn = room.turns[room.current];
   const roundTurns = room.turns.filter((t) => t.round === turn?.round && !t.tiebreak);
   const points = scoreboard(room.turns);
@@ -63,7 +58,6 @@ export const view = async (room: Room): Promise<RoomView> => {
     phase: room.phase,
     round: room.round,
     players: room.players.map((p) => ({ ...p, importStatus: (imports[p.id] as ImportStatus) ?? "pending" })),
-    viewers,
     turn: turn && (turn.status === "revealed" ? { ...hidden, ownerId } : hidden),
     turnNumber: turn && !turn.tiebreak ? roundTurns.indexOf(turn) + 1 : 0,
     turnsInRound: roundTurns.length,

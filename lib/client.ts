@@ -56,10 +56,9 @@ export const saved = {
   },
 };
 
-export const nameOf = (room: RoomView, id: string) => room.players.find((p) => p.id === id)?.name ?? room.viewers[id] ?? id;
+export const nameOf = (room: RoomView, id: string) => room.players.find((p) => p.id === id)?.name ?? id;
 
-export const voterIds = (room: RoomView) =>
-  [...room.players.map((p) => p.id), ...Object.keys(room.viewers)].filter((id) => !room.turn?.speakers.includes(id));
+export const voterIds = (room: RoomView) => room.players.map((p) => p.id).filter((id) => !room.turn?.speakers.includes(id));
 
 export const boardRows = (room: RoomView, ids: string[]) => {
   const sorted = [...ids].sort((a, b) => (room.points[b] ?? 0) - (room.points[a] ?? 0));
