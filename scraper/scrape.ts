@@ -87,13 +87,13 @@ const watch = async () => {
   await me();
   console.log("Watching the room. New players are imported automatically. Press Ctrl+C to stop.");
   const tried = new Set<string>();
-  for (;;) {
-    const res = await fetch(`${appUrl}/api/rooms/${room}`);
-    if (!res.ok) throw new Error(`Cannot load room ${room}: ${res.status}`);
+  for (;; await wait(3000, 3000)) {
+    const res = await fetch(`${appUrl}/api/rooms/${room}`).catch(() => undefined);
+    if (res?.status === 404) throw new Error(`Room ${room} does not exist. Create a room and run the command it shows.`);
+    if (!res?.ok) continue;
     const view = (await res.json()) as RoomView;
     const todo = view.players.filter((p) => !tried.has(p.id) && (force || p.importStatus === "pending" || p.importStatus === "failed"));
     for (const player of todo) [tried.add(player.id), await importPlayer(player)];
-    await wait(3000, 3000);
   }
 };
 
