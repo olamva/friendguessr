@@ -74,9 +74,14 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
     <div className="flex flex-1 items-center justify-center gap-20">
       {origin && <Qr url={`${origin}/play/${room.code}`} className="size-[min(60vh,36vw)]" />}
       <div className="flex max-w-4xl flex-col gap-12">
-        <div className={cn("flex flex-wrap items-baseline", !origin && "invisible")}>
-          <span className="text-4xl text-muted-foreground">{origin.replace(/^https?:\/\//, "")}/play/</span>
-          <span className="font-mono text-9xl font-black tracking-widest text-primary">{room.code}</span>
+        <div
+          className={cn(
+            "flex w-fit max-w-full items-baseline rounded-3xl bg-card px-8 py-4 font-mono font-bold ring-1 ring-border",
+            !origin && "invisible",
+          )}
+        >
+          <span className="truncate text-4xl text-muted-foreground">{origin.replace(/^https?:\/\//, "")}/play/</span>
+          <span className="text-8xl font-black text-primary">{room.code}</span>
         </div>
         <div className="flex flex-wrap gap-3">
           {room.players.map((p) => (
