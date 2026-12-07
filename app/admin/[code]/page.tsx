@@ -4,7 +4,7 @@ import { Check, Loader2, Monitor, Trash2, Trophy } from "lucide-react";
 import { use, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { nameOf, post, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
+import { isImporting, nameOf, post, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
 import { Board, Person, roundLabel, speakerPressed, speakerTint, voteCounts } from "@/components/game";
 import {
@@ -38,8 +38,10 @@ interface ImportBadgeProps {
 const ImportBadge = ({ status }: ImportBadgeProps) =>
   status === "imported" ? (
     <Check aria-label="Imported" className="size-5 text-good" />
-  ) : status === "pending" ? (
+  ) : status === "importing" ? (
     <Loader2 aria-label="Importing" className="size-5 animate-spin text-muted-foreground" />
+  ) : status === "pending" ? (
+    <Badge variant="secondary">Queued</Badge>
   ) : (
     <Badge className="bg-bad/15 text-bad">{status === "hidden" ? "Hidden list" : "Failed"}</Badge>
   );
@@ -65,19 +67,21 @@ interface LobbyProps extends ViewProps {
 }
 
 const Lobby = ({ room, act, busy, adminKey }: LobbyProps) => {
-  const friends = useFriends(room.code, adminKey) ?? [];
+  const loaded = useFriends(room.code, adminKey);
+  const friends = loaded ?? [];
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [profileUrl, setProfileUrl] = useState("");
 
   const query = fold(search.trim());
   const matches = friends.filter((f) => !room.players.some((p) => p.id === f.id) && fold(f.name).includes(query));
-  const importing = room.players.some((p) => p.importStatus === "pending");
+  const importing = isImporting(room);
   const add = (name: string, url: string) =>
     act("addPlayer", { name, profileUrl: url }).then((ok) => ok && [setSearch(""), setProfileUrl("")]);
 
   return (
     <>
+      {scraperStopped(room, loaded) && <p className="text-bad">Scraper not running. Run the command on the big screen.</p>}
       <Combobox
         items={matches}
         filter={null}

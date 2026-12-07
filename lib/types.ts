@@ -9,7 +9,7 @@ export interface FriendData {
   family: Friend[];
 }
 
-export type ImportStatus = "pending" | "imported" | "hidden" | "failed";
+export type ImportStatus = "pending" | "importing" | "imported" | "hidden" | "failed";
 
 export interface Player {
   id: string;
@@ -52,6 +52,7 @@ export interface RoomView {
   phase: Phase;
   round: number;
   players: (Player & { importStatus: ImportStatus })[];
+  scraperRunning: boolean;
   turn?: PublicTurn;
   turnNumber: number;
   turnsInRound: number;

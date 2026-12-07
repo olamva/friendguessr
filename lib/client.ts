@@ -82,6 +82,11 @@ export const useFriends = (code: string, adminKey?: string | null) => {
   return friends;
 };
 
+export const isImporting = (room: RoomView) => room.players.some((p) => p.importStatus === "pending" || p.importStatus === "importing");
+
+export const scraperStopped = (room: RoomView, friends?: Friend[]) =>
+  !room.scraperRunning && !!friends && (!friends.length || isImporting(room));
+
 const firstName = (name: string) => name.split(/\s+/)[0];
 
 export const nameOf = (room: Pick<RoomView, "players">, id: string) => {

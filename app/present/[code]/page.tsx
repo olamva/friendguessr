@@ -4,7 +4,7 @@ import { Check, Copy, Smartphone, Trophy } from "lucide-react";
 import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { nameOf, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
+import { nameOf, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
 import { Board, Person, Qr, roundLabel, speakerTint, voteCounts } from "@/components/game";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,7 @@ const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
   return (
     <Card className="fixed right-8 bottom-8 w-96">
       <CardContent className="flex flex-col gap-4">
-        {friends?.length === 0 && (
+        {scraperStopped(room, friends) && (
           <div className="flex items-center gap-2 rounded-lg bg-muted py-1 pr-1 pl-3 font-mono text-xs">
             <span className="min-w-0 flex-1 truncate">{command}</span>
             <Button
