@@ -8,9 +8,9 @@ Two players argue on stage. A mystery person shows on the big screen. Each playe
 
 | Role | Device | Actions |
 |---|---|---|
-| Admin | Laptop on the big screen | Creates the room, adds players, runs the scraper, starts turns, closes votes, enters votes by hand |
-| Player | Phone (optional) | Talks on stage, votes when not on stage |
-| Viewer | Phone | Joins with a QR code and a nickname, votes |
+| Admin | Laptop (`/admin/CODE`) | Creates the room, adds players, runs the scraper, starts turns, closes votes, enters votes by hand |
+| Screen | TV or projector (`/present/CODE`) | Shows the join QR code, the turn, the reveal and the leaderboard. It has no controls |
+| Player | Phone (`/play/CODE`) | Picks their name, talks on stage, votes when not on stage |
 
 ## Stack
 
@@ -53,7 +53,7 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 ## Turn flow
 
 1. **Stage** — The screen shows the two players and the mystery person (photo and name). The players talk.
-2. **Vote** — The admin opens the vote. All players not on stage and all viewers vote on their phones. The screen shows the vote count, but not the split.
+2. **Vote** — The admin opens the vote. All players not on stage vote on their phones. The screen shows the vote count, but not the split.
 3. **Manual votes** — The admin can enter or change a vote for any voter. A manual vote replaces the phone vote of that voter.
 4. **Reveal** — The admin closes the vote. The screen shows the real friend, the vote split and the points.
 
@@ -61,7 +61,6 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 - A player on stage gets 1 point for each vote they receive.
 - A voter gets 1 point for each correct guess.
-- Players and viewers have separate leaderboards.
 
 ## Rounds and leaderboard
 
@@ -84,9 +83,8 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 | `room:{code}` | JSON | Settings, players, rounds, turns, phase |
 | `room:{code}:friends:{playerId}` | JSON | Friend list and family list of one player |
 | `room:{code}:votes:{turnId}` | Hash | `voterId → playerId` |
-| `room:{code}:viewers` | Hash | `viewerId → nickname` |
 
-Only the admin writes `room:{code}`. Phones write only the votes and viewers hashes, so there are no write conflicts.
+Only the admin writes `room:{code}`. Phones write only the votes hash, so there are no write conflicts.
 
 ## Environment variables
 
