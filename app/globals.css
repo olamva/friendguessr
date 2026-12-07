@@ -116,53 +116,10 @@
   animation: marquee var(--duration) linear infinite;
 }
 
-@keyframes ballot {
-  0% {
-    transform: translate(-50%, -40%);
-    opacity: 0;
-  }
-  14%,
-  40% {
-    transform: translate(-50%, 0);
-    opacity: 1;
-  }
-  62%,
-  100% {
-    transform: translate(-50%, 125%);
-    opacity: 1;
-  }
-}
-
-@keyframes ballot-box {
-  0%,
-  58%,
-  76%,
-  100% {
-    transform: scale(1, 1);
-  }
-  64% {
-    transform: scale(1.05, 0.94);
-  }
-  70% {
-    transform: scale(0.98, 1.02);
-  }
-}
-
-.ballot {
-  animation: ballot 2.6s cubic-bezier(0.55, 0, 0.35, 1) infinite;
-}
-
-.ballot-box {
-  transform-origin: 50% 100%;
-  animation: ballot-box 2.6s ease-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .hop,
   .hop-shadow,
-  .marquee,
-  .ballot,
-  .ballot-box {
+  .marquee {
     animation: none;
   }
 }

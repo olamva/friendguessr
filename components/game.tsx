@@ -100,17 +100,53 @@ export const Marquee = ({ room, ids }: MarqueeProps) => {
   );
 };
 
-export const BallotDrop = () => (
-  <div className="relative h-32 w-36" aria-hidden="true">
-    <div className="ballot absolute top-0 left-1/2 flex h-14 w-11 flex-col gap-1.5 rounded-md bg-primary p-2">
-      <span className="h-1 w-full rounded-full bg-primary-foreground/25" />
-      <span className="h-1 w-2/3 rounded-full bg-primary-foreground/25" />
+const cells = [
+  [0, 0],
+  [1, 0],
+  [1, 1],
+  [0, 1],
+];
+const shapes = [
+  "rounded-full bg-primary",
+  "rounded-lg bg-muted-foreground",
+  "bg-muted-foreground/55 [clip-path:polygon(50%_8%,95%_92%,5%_92%)]",
+];
+
+const slide = (step: number) => {
+  const at = [0, 1, 2];
+  const moves = [0, 0, 0];
+  for (let k = 0, gap = 3; k < step; k++, gap = (gap + 3) % 4) {
+    const tile = at.indexOf((gap + 3) % 4);
+    [at[tile], moves[tile]] = [gap, moves[tile] + 1];
+  }
+  return { at, moves };
+};
+
+export const SlidingShapes = () => {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setInterval(() => setStep((s) => s + 1), 700);
+    return () => clearInterval(timer);
+  }, []);
+  const { at, moves } = slide(step % 12);
+  const laps = Math.floor(step / 12) * 4;
+  return (
+    <div className="relative size-28" aria-hidden="true">
+      {shapes.map((shape, i) => (
+        <div
+          key={i}
+          className="absolute top-0 left-0 size-12 transition-transform duration-500 ease-[cubic-bezier(0.65,0,0.35,1)]"
+          style={{
+            transform: `translate(${cells[at[i]][0] * 4}rem, ${cells[at[i]][1] * 4}rem) rotate(${(moves[i] + laps) * 90}deg)`,
+          }}
+        >
+          <div className={cn("size-full", shape)} />
+        </div>
+      ))}
     </div>
-    <div className="ballot-box absolute inset-x-0 bottom-0 h-[4.5rem] rounded-xl border bg-card">
-      <span className="absolute -top-px left-1/2 h-1.5 w-16 -translate-x-1/2 rounded-full bg-background" />
-    </div>
-  </div>
-);
+  );
+};
 
 interface PresentersProps {
   room: RoomView;

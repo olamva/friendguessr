@@ -5,7 +5,7 @@ import { use, useEffect, useState, type FormEvent } from "react";
 import { cn } from "cn";
 import { post, saved, useRoom } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
-import { BallotDrop, Board, Marquee, Person, PlayerName, Presenters, roundLabel, voteCounts } from "@/components/game";
+import { Board, Marquee, Person, PlayerName, Presenters, roundLabel, SlidingShapes, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -179,7 +179,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
 
   if (locked || choice || room.voted.includes(voterId))
     return (
-      <Waiting visual={<BallotDrop />} title="Stemmen er levert" text="Venter på de andre.">
+      <Waiting visual={<SlidingShapes />} title="Stemmen er levert" text="Venter på de andre.">
         {choice && (
           <div className="flex w-full flex-col items-center gap-3">
             <div className={cn("flex h-12 items-center text-lg font-medium", !shown && "invisible")}>
