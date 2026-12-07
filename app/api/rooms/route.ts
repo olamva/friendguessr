@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { fail, loadRoom, saveRoom } from "@/lib/server";
+import { fail, loadRoom, saveRoom, wakeMac } from "@/lib/server";
 import { store } from "@/lib/store";
 import type { Room } from "@/lib/types";
 
@@ -17,5 +17,6 @@ export const POST = async () => {
   while (await loadRoom(code));
   const adminKey = crypto.randomUUID();
   await saveRoom({ code, adminKey, phase: "lobby", round: 0, players: [], turns: [], current: 0, tiebreakPoints: {} });
+  wakeMac();
   return NextResponse.json({ code, adminKey });
 };

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { profileId } from "@/lib/facebook";
 import { buildRound, buildTiebreak, scoreboard, tiebreakWinner, tiedGroup } from "@/lib/game";
-import { adminRoom, currentVotes, fail, fillPhotos, keys, loadData, saveRoom, view } from "@/lib/server";
+import { adminRoom, currentVotes, fail, fillPhotos, keys, loadData, saveRoom, view, wakeMac } from "@/lib/server";
 import { store } from "@/lib/store";
 import type { Room } from "@/lib/types";
 
@@ -119,5 +119,6 @@ export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[c
   }
   await fillPhotos(room);
   await saveRoom(room);
+  if (body.action === "addPlayer") wakeMac();
   return NextResponse.json(await view(room));
 };
