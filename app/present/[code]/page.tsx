@@ -16,7 +16,10 @@ interface ViewProps {
 
 const Lobby = ({ room }: ViewProps) => {
   const [origin, setOrigin] = useState("");
-  useEffect(() => setOrigin(location.origin), []);
+  useEffect(() => {
+    if (!["localhost", "127.0.0.1"].includes(location.hostname)) return setOrigin(location.origin);
+    fetch("/api/lan").then((res) => res.json()).then(({ origin }) => setOrigin(origin));
+  }, []);
   const joinUrl = `${origin}/play/${room.code}`;
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-10">
@@ -42,7 +45,7 @@ const Turn = ({ room }: ViewProps) => {
     <div className="flex flex-1 flex-col items-center justify-center gap-12 lg:gap-16">
       <div key={turn.id} className="flex animate-in flex-col items-center gap-6 duration-300 fade-in zoom-in-95">
         <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-48 ring-4 ring-border lg:size-64 [&_[data-slot=avatar-fallback]]:text-6xl" />
-        <h1 className="text-center text-5xl font-black tracking-tight lg:text-7xl">{turn.mystery.name}</h1>
+        {turn.mystery.name && <h1 className="text-center text-5xl font-black tracking-tight lg:text-7xl">{turn.mystery.name}</h1>}
       </div>
       {turn.status === "voting" && (
         <div className="flex w-full max-w-2xl flex-col items-center gap-3">
