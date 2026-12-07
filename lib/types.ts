@@ -1,0 +1,62 @@
+export interface Friend {
+  id: string;
+  name: string;
+  photoUrl?: string;
+}
+
+export interface FriendData {
+  friends: Friend[];
+  family: Friend[];
+}
+
+export type ImportStatus = "pending" | "imported" | "hidden" | "failed";
+
+export interface Player {
+  id: string;
+  name: string;
+  profileUrl: string;
+}
+
+export type TurnStatus = "stage" | "voting" | "revealed";
+
+export interface Turn {
+  id: string;
+  round: number;
+  tiebreak: boolean;
+  speakers: string[];
+  ownerId: string;
+  mystery: Friend;
+  status: TurnStatus;
+  manualVotes: Record<string, string>;
+  votes: Record<string, string>;
+}
+
+export type Phase = "lobby" | "playing" | "leaderboard" | "finished";
+
+export interface Room {
+  code: string;
+  adminKey: string;
+  phase: Phase;
+  round: number;
+  players: Player[];
+  turns: Turn[];
+  current: number;
+  tiebreakPoints: Record<string, number>;
+}
+
+export type PublicTurn = Omit<Turn, "ownerId" | "manualVotes"> & { ownerId?: string };
+
+export interface RoomView {
+  code: string;
+  phase: Phase;
+  round: number;
+  players: (Player & { importStatus: ImportStatus })[];
+  viewers: Record<string, string>;
+  turn?: PublicTurn;
+  turnNumber: number;
+  turnsInRound: number;
+  voted: string[];
+  points: Record<string, number>;
+  ranking: string[];
+  tiedGroup?: string[];
+}

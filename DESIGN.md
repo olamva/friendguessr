@@ -1,0 +1,104 @@
+# Who Do You Know? — Design
+
+## Concept
+
+Two players argue on stage. A mystery person shows on the big screen. Each player says that they know this person. Only one player is a Facebook friend of the person. The other voters pick the player they believe.
+
+## Roles
+
+| Role | Device | Actions |
+|---|---|---|
+| Admin | Laptop on the big screen | Creates the room, adds players, runs the scraper, starts turns, closes votes, enters votes by hand |
+| Player | Phone (optional) | Talks on stage, votes when not on stage |
+| Viewer | Phone | Joins with a QR code and a nickname, votes |
+
+## Stack
+
+- Next.js (App Router) and TypeScript on Vercel. Use pnpm.
+- Upstash Redis for all state. Each room expires 24 hours after the last write.
+- Phones poll the room state every second. There are no WebSockets.
+- A local Playwright script scrapes Facebook on the admin laptop.
+
+## Friend data import
+
+1. Run `pnpm scrape login`. A browser opens with a persistent profile in `.fb-profile/`. Log in to Facebook by hand. The profile folder holds your session, so `.gitignore` must contain it.
+2. Run `pnpm scrape me --room ABCD`. The script reads your own friend list and uploads it. The web app uses this list for the player autocomplete.
+3. Add players in the web app. Pick friends from the autocomplete, or paste a profile URL for a player who is not your friend.
+4. Run `pnpm scrape players --room ABCD`. The script gets the player list from the room. For each player, it reads the friends page and the "Family and relationships" page, then uploads the result.
+5. The admin screen marks each player as `imported`, `hidden list` or `failed`. A player with a hidden list must share the list with you, or the game cannot use that player as the real friend.
+
+The script authenticates with the room admin key in `ROOM_ADMIN_KEY`. Put the value in `.env.local`, which `.gitignore` must contain.
+
+Each friend record is `{ id, name, photoUrl }`. The script stores photo URLs, not image files. Facebook photo URLs expire after some days, so run the import close to game day.
+
+## Candidate filter
+
+A candidate for a turn is a friend of the real player who passes all of these checks:
+
+1. The candidate is not a player.
+2. The candidate is not on the family list of the real player.
+3. The candidate shares no surname token with the real player. Compare all name tokens after the first name. Ignore case and diacritics. Example: "Kari Vassbotn Hansen" and "Per Hansen" share "hansen".
+4. The candidate is not a friend of the decoy player.
+5. The candidate did not appear earlier in this game.
+6. Prefer candidates that no other player knows. If none exists, allow mutual friends.
+
+## Matchmaking
+
+- One round gives each player at least one turn on stage.
+- Shuffle the players and pair them. Avoid pairs that played together in earlier rounds.
+- With an odd count, one player talks twice with a new partner. The player with the fewest extra turns gets the next extra turn.
+- In each turn, pick the real friend from the two players. Balance it so each player is the real friend about half of the time.
+- If no candidate passes the filter, swap the roles of the two players. If that also fails, pick a new pair.
+
+## Turn flow
+
+1. **Stage** — The screen shows the two players and the mystery person (photo and name). The players talk.
+2. **Vote** — The admin opens the vote. All players not on stage and all viewers vote on their phones. The screen shows the vote count, but not the split.
+3. **Manual votes** — The admin can enter or change a vote for any voter. A manual vote replaces the phone vote of that voter.
+4. **Reveal** — The admin closes the vote. The screen shows the real friend, the vote split and the points.
+
+## Scoring
+
+- A player on stage gets 1 point for each vote they receive.
+- A voter gets 1 point for each correct guess.
+- Players and viewers have separate leaderboards.
+
+## Rounds and leaderboard
+
+- A game has 1 round by default.
+- After each round, the screen shows the leaderboard. The admin then picks "Continue playing" or "Finish".
+- "Continue playing" adds one more round.
+
+## Tiebreaker
+
+- After "Finish", run a tiebreaker only when a tie changes places 1, 2 or 3.
+- Two tied players play one duel. A new mystery person is a friend of one of them. The player with the most votes takes the higher place.
+- Three or more tied players play one turn together. The mystery person is a friend of only one of them. The most-voted player takes the highest open place. Repeat for the players that are still tied.
+- If a tiebreaker vote is also a tie, play again with a new mystery person.
+- The player in first place is the champion.
+
+## Redis keys
+
+| Key | Type | Content |
+|---|---|---|
+| `room:{code}` | JSON | Settings, players, rounds, turns, phase |
+| `room:{code}:friends:{playerId}` | JSON | Friend list and family list of one player |
+| `room:{code}:votes:{turnId}` | Hash | `voterId → playerId` |
+| `room:{code}:viewers` | Hash | `viewerId → nickname` |
+
+Only the admin writes `room:{code}`. Phones write only the votes and viewers hashes, so there are no write conflicts.
+
+## Environment variables
+
+| Name | Where | Value |
+|---|---|---|
+| `UPSTASH_REDIS_REST_URL` | Vercel | `<fill in from the Upstash console>` |
+| `UPSTASH_REDIS_REST_TOKEN` | Vercel | `<fill in from the Upstash console>` |
+| `APP_URL` | Admin laptop | `<the deployed URL>` |
+| `ROOM_ADMIN_KEY` | Admin laptop | `<shown when you create a room>` |
+
+## Risks
+
+- Scraping breaks the Facebook terms of service. Facebook can lock the admin account if the script runs too fast. The script waits a random 2–5 seconds between pages.
+- Facebook changes its page layout often. The scraper selectors can break.
+- Players with hidden friend lists need manual help.
