@@ -26,7 +26,7 @@ const Lobby = ({ room }: ViewProps) => {
       </div>
       <div className="flex max-w-6xl flex-wrap justify-center gap-3">
         {room.players.map((p) => (
-          <Badge key={p.id} variant="secondary" className="h-auto animate-in px-5 py-3 text-2xl fade-in zoom-in-95 lg:text-3xl">{p.name}</Badge>
+          <Badge key={p.id} variant="secondary" className="h-auto animate-in px-5 py-3 text-2xl fade-in zoom-in-95 lg:text-3xl">{nameOf(room, p.id)}</Badge>
         ))}
       </div>
     </div>

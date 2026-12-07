@@ -56,7 +56,14 @@ export const saved = {
   },
 };
 
-export const nameOf = (room: RoomView, id: string) => room.players.find((p) => p.id === id)?.name ?? id;
+const firstName = (name: string) => name.split(/\s+/)[0];
+
+export const nameOf = (room: Pick<RoomView, "players">, id: string) => {
+  const name = room.players.find((p) => p.id === id)?.name;
+  if (!name) return id;
+  const shared = room.players.some((p) => p.id !== id && firstName(p.name) === firstName(name));
+  return shared ? `${firstName(name)} ${name.split(/\s+/).at(-1)![0]}.` : firstName(name);
+};
 
 export const voterIds = (room: RoomView) => room.players.map((p) => p.id).filter((id) => !room.turn?.speakers.includes(id));
 

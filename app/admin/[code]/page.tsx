@@ -131,10 +131,10 @@ const Lobby = ({ room, act, busy, adminKey }: LobbyProps) => {
               <TableBody>
                 {room.players.map((p) => (
                   <TableRow key={p.id}>
-                    <TableCell className="w-full truncate font-medium">{p.name}</TableCell>
+                    <TableCell className="w-full truncate font-medium">{nameOf(room, p.id)}</TableCell>
                     <TableCell><ImportBadge status={p.importStatus} /></TableCell>
                     <TableCell className="w-8 p-0">
-                      <Button variant="ghost" size="icon-sm" aria-label={`Remove ${p.name}`} onClick={() => act("removePlayer", { id: p.id })}><Trash2 /></Button>
+                      <Button variant="ghost" size="icon-sm" aria-label={`Remove ${nameOf(room, p.id)}`} onClick={() => act("removePlayer", { id: p.id })}><Trash2 /></Button>
                     </TableCell>
                   </TableRow>
                 ))}

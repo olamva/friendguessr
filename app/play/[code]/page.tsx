@@ -22,7 +22,7 @@ const Join = ({ room, onJoin }: JoinProps) =>
     <div className="flex flex-col gap-2">
       <h2 className="py-2 text-center text-lg font-semibold">Who are you?</h2>
       {room.players.map((p) => (
-        <Button key={p.id} variant="outline" className="h-14 justify-start text-lg" onClick={() => onJoin(p.id)}>{p.name}</Button>
+        <Button key={p.id} variant="outline" className="h-14 justify-start text-lg" onClick={() => onJoin(p.id)}>{nameOf(room, p.id)}</Button>
       ))}
     </div>
   );
