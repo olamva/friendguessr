@@ -41,7 +41,7 @@ Do these steps on your own laptop, not on the server.
 
 1. Run `pnpm exec playwright install chromium` and `pnpm scrape login` one time. Log in to Facebook in the browser that opens, then close it. The session stays in `.fb-profile/`.
 2. Open the app on the big screen and click **Lag rom**. Scan the host QR code with your phone to open the admin page.
-3. Run the scrape command that the big screen shows, from the main checkout on your Mac. It loads your friends into the player search, then imports each player when you add them. Keep it running while you add players.
+3. Run the scrape command that the big screen shows, from the main checkout on your Mac. It loads your friends into the player search, then imports each player who joins or who you add. Keep it running while players join.
 
 On production, the command includes `--url https://vennegjett.ola-vassbotn.no`. Without `--url` or `APP_URL`, the scraper sends to `http://localhost:3000`.
 
@@ -58,8 +58,8 @@ The scraper saves each list in `.fb-cache/`. Later runs upload the saved list an
 
 ## Play
 
-1. Players scan the join QR code on the big screen and pick their name. A game needs at least 3 players.
-2. Run each turn from the admin page on your phone: **Vis bilde**, **Åpne avstemning**, **Vis svar**, then **Neste**.
+1. Players scan the join QR code on the big screen. Each player types a name and pastes the URL of their Facebook profile. A player that you added picks their name. A game needs at least 3 players.
+2. Run each turn from the admin page on your phone: **Vis bilde**, **Vis svar**, then **Neste**. **Vis bilde** also opens the vote. A player can vote one time in each turn.
 3. After the round, click **Neste runde** or **Avslutt**. A tie for 1st place starts a tiebreaker: two tied players go on stage, and the other players vote. The loser drops out until one player is left.
 
 ## Test

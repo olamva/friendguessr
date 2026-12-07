@@ -4,9 +4,10 @@ import { Check, Loader2, Monitor, Trash2, Trophy } from "lucide-react";
 import { use, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { profileUrlOf } from "@/lib/facebook";
 import { isImporting, nameOf, post, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
-import { Board, Person, PlayerName, Presenters, roundLabel, speakerPressed, speakerTint, voteCounts } from "@/components/game";
+import { Board, Person, PlayerName, Presenters, roundLabel, voteCounts } from "@/components/game";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,8 +27,6 @@ import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 type Act = (action: string, extra?: Record<string, unknown>) => Promise<boolean>;
-
-const profileUrlOf = (id: string) => `https://www.facebook.com/${id.startsWith("id=") ? `profile.php?${id}` : id}`;
 
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -180,14 +179,14 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
         {turn.mystery.name && <h2 className="text-center text-2xl font-extrabold tracking-tight">{turn.mystery.name}</h2>}
       </div>
       <div className={cn("grid grid-cols-2 gap-3", turn.status === "intro" && "hidden")}>
-        {turn.speakers.map((id, i) => {
+        {turn.speakers.map((id) => {
           const owner = turn.status === "revealed" && id === turn.ownerId;
           return (
             <div
               key={id}
               className={cn(
-                "flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl p-3 text-center",
-                owner ? "bg-good/15 text-good ring-2 ring-good" : speakerTint[i],
+                "flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border bg-card p-3 text-center",
+                owner && "text-good",
               )}
             >
               <span className="text-lg font-bold text-foreground">
@@ -224,12 +223,12 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
                 value={manual[id] ? [manual[id]] : []}
                 onValueChange={(v) => setVote(id, v[0] ?? null)}
               >
-                {turn.speakers.map((choice, i) => (
+                {turn.speakers.map((choice) => (
                   <ToggleGroupItem
                     key={choice}
                     value={choice}
                     aria-label={`${nameOf(room, id)} stemmer på ${nameOf(room, choice)}`}
-                    className={cn("h-11 max-w-28 min-w-20 truncate px-3 text-base", speakerPressed[i])}
+                    className="h-11 max-w-28 min-w-20 truncate px-3 text-base"
                   >
                     {nameOf(room, choice)}
                   </ToggleGroupItem>
@@ -243,11 +242,6 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
         {turn.status === "intro" && (
           <Button size="xl" onClick={() => act("showPhoto")} disabled={busy}>
             Vis bilde
-          </Button>
-        )}
-        {turn.status === "stage" && (
-          <Button size="xl" onClick={() => act("openVote")} disabled={busy}>
-            Åpne avstemning
           </Button>
         )}
         {turn.status === "voting" && (

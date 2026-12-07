@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deleteRoom, keys, masterAuthError, masterOverview, saveRoom } from "./server";
+import { deleteRoom, keys, loadRoom, masterAuthError, masterOverview, saveRoom } from "./server";
 import { store } from "./store";
 import type { Room } from "./types";
 
@@ -164,5 +164,38 @@ describe("masterOverview and deleteRoom", () => {
     const overview = await masterOverview();
     expect(overview.games.map((g) => g.code)).toEqual(["KEEP"]);
     expect(overview.importedPlayers.map((p) => p.id)).toEqual(["per"]);
+  });
+});
+
+const join = (code: string, id: string, at: number) =>
+  store.hsetnx(keys.joins(code), id, JSON.stringify({ name: id, profileUrl: `https://www.facebook.com/${id}`, at }));
+
+const withHost = (code: string) => makeRoom(code, { players: [{ id: "ola", name: "Ola", profileUrl: "https://www.facebook.com/ola" }] });
+
+describe("loadRoom", () => {
+  it("keeps a phone join that arrives while the admin saves the room", async () => {
+    await track(withHost("JOIN"));
+    const admin = await loadRoom("JOIN");
+    await join("JOIN", "kari", 2);
+    await join("JOIN", "per", 1);
+    await saveRoom({ ...admin!, phase: "leaderboard" });
+    const loaded = await loadRoom("join");
+    expect(loaded?.phase).toBe("leaderboard");
+    expect(loaded?.players.map((p) => p.id)).toEqual(["ola", "per", "kari"]);
+  });
+
+  it("does not list a player twice when the admin room already has the joined player", async () => {
+    await track(withHost("TWIN"));
+    await join("TWIN", "kari", 1);
+    await saveRoom((await loadRoom("TWIN"))!);
+    expect((await loadRoom("TWIN"))?.players.map((p) => p.id)).toEqual(["ola", "kari"]);
+  });
+});
+
+describe("store.hsetnx", () => {
+  it("keeps the first vote, so a voter cannot change it", async () => {
+    expect(await store.hsetnx("votes", "kari", "ola")).toBe(true);
+    expect(await store.hsetnx("votes", "kari", "per")).toBe(false);
+    expect(await store.hgetall("votes")).toEqual({ kari: "ola" });
   });
 });

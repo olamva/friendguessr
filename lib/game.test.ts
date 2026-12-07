@@ -159,7 +159,6 @@ describe("publicTurn", () => {
 
   it.each([
     ["intro", []],
-    ["stage", ["https://cdn/secret.jpg"]],
     ["voting", ["https://cdn/secret.jpg"]],
     ["revealed", secrets],
   ] as const)("shows only the allowed mystery data in the %s step", (status, shown) => {

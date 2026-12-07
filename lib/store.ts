@@ -6,10 +6,13 @@ const TTL = 24 * 60 * 60 * 1000;
 const db = ((globalThis as { storeDb?: DatabaseSync }).storeDb ??= new DatabaseSync(process.env.STORE_PATH ?? ":memory:"));
 db.exec("CREATE TABLE IF NOT EXISTS kv (key TEXT, field TEXT, value TEXT, expires INTEGER, PRIMARY KEY (key, field))");
 
-const write = (key: string, field: string, value: string) => {
+const changed = (key: string) => (globalThis as { roomChanges?: EventEmitter }).roomChanges?.emit("change", key);
+
+const write = (key: string, field: string, value: string, mode = "REPLACE") => {
   db.prepare("DELETE FROM kv WHERE expires < ?").run(Date.now());
-  db.prepare("INSERT OR REPLACE INTO kv VALUES (?, ?, ?, ?)").run(key, field, value, Date.now() + TTL);
-  (globalThis as { roomChanges?: EventEmitter }).roomChanges?.emit("change", key);
+  const done = db.prepare(`INSERT OR ${mode} INTO kv VALUES (?, ?, ?, ?)`).run(key, field, value, Date.now() + TTL).changes > 0;
+  changed(key);
+  return done;
 };
 
 const rows = (key: string) =>
@@ -23,8 +26,11 @@ export interface StoreEntry {
 
 export const store = {
   get: async (key: string) => rows(key).find((r) => r.field === "")?.value ?? null,
-  set: async (key: string, value: string) => write(key, "", value),
-  hset: async (key: string, field: string, value: string) => write(key, field, value),
+  set: async (key: string, value: string) => void write(key, "", value),
+  hset: async (key: string, field: string, value: string) => void write(key, field, value),
+  hsetnx: async (key: string, field: string, value: string) => write(key, field, value, "IGNORE"),
+  hdel: async (key: string, field?: string) =>
+    void [db.prepare("DELETE FROM kv WHERE key = ?1 AND (?2 IS NULL OR field = ?2)").run(key, field ?? null), changed(key)],
   hgetall: async (key: string) => Object.fromEntries(rows(key).flatMap((r) => (r.field ? [[r.field, r.value]] : []))),
   scan: async (prefix: string): Promise<StoreEntry[]> =>
     (

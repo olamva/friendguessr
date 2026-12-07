@@ -40,7 +40,6 @@ const PHASE_VARIANT: Record<Phase, "default" | "secondary" | "outline"> = {
 
 const TURN_LABEL: Record<TurnStatus, string> = {
   intro: "Intro",
-  stage: "På scenen",
   voting: "Avstemning",
   revealed: "Avslørt",
 };

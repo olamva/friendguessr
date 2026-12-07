@@ -2,7 +2,18 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { places, publicTurn, rank, scoreboard, tiedGroup } from "./game";
 import { store } from "./store";
-import type { Friend, FriendData, ImportStatus, MasterGame, MasterImportedPlayer, MasterOverview, Phase, Room, RoomView } from "./types";
+import type {
+  Friend,
+  FriendData,
+  ImportStatus,
+  MasterGame,
+  MasterImportedPlayer,
+  MasterOverview,
+  Phase,
+  Player,
+  Room,
+  RoomView,
+} from "./types";
 
 export const keys = {
   room: (code: string) => `room:${code}`,
@@ -12,13 +23,23 @@ export const keys = {
   scraper: (code: string) => `room:${code}:scraper`,
   photos: (code: string) => `room:${code}:photos`,
   votes: (code: string, turnId: string) => `room:${code}:votes:${turnId}`,
+  joins: (code: string) => `room:${code}:joins`,
 };
 
 export const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
+const withJoins = async (room: Room) => {
+  const joined = Object.entries(await store.hgetall(keys.joins(room.code)))
+    .map(([id, value]) => ({ id, ...(JSON.parse(value) as Omit<Player, "id"> & { at: number }) }))
+    .filter((p) => !room.players.some((q) => q.id === p.id))
+    .sort((a, b) => a.at - b.at);
+  room.players.push(...joined.map(({ at, ...player }) => player));
+  return room;
+};
+
 export const loadRoom = async (code: string) => {
   const raw = await store.get(keys.room(code.toUpperCase()));
-  return raw ? (JSON.parse(raw) as Room) : undefined;
+  return raw ? withJoins(JSON.parse(raw) as Room) : undefined;
 };
 
 export const saveRoom = (room: Room) => store.set(keys.room(room.code), JSON.stringify(room));
@@ -155,6 +176,7 @@ export const masterOverview = async (): Promise<MasterOverview> => {
     if (scraperMatch) scraperByRoom.set(scraperMatch[1], JSON.parse(entry.value) as { at: number; current?: string });
   }
 
+  await Promise.all(roomEntries.map((r) => withJoins(r.room)));
   const codes = [...new Set([...roomEntries.map((r) => r.code), ...friendEntries.map((f) => f.code)])];
   const hashes = new Map(
     await Promise.all(
