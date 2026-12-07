@@ -52,7 +52,7 @@ cp scraper/com.olavassbotn.who-do-you-know.scraper.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.olavassbotn.who-do-you-know.scraper.plist
 ```
 
-The agent runs `pnpm scrape rooms` in the main checkout. It reads the room list with the `SCRAPER_KEY` in `.env.local`, and the VM reads the same key from `/etc/who-do-you-know/env`. The log is in `~/Library/Logs/who-do-you-know-scraper.log`. Facebook never sees the VM, because the scraper runs on your Mac.
+The agent runs `pnpm scrape rooms` in the main checkout. It reads the room list with the `SCRAPER_KEY` in `.env.local`, and the VM reads the same key from `/etc/who-do-you-know/env`. The log is in `~/Library/Logs/who-do-you-know-scraper.log`. Facebook never sees the VM, because the scraper runs on your Mac. Keep the Mac on, awake and logged in while players join. Click **Stopp** or **Start** under **Skraper på Mac** on `/admin` to stop or start all scrapers on the Mac.
 
 The scraper saves each list in `.fb-cache/`. Later runs upload the saved list and do not open Facebook. Add `--force` to read Facebook again.
 

@@ -96,4 +96,5 @@ export interface MasterOverview {
   authRequired: boolean;
   games: MasterGame[];
   importedPlayers: MasterImportedPlayer[];
+  macScraper: { enabled: boolean; online: boolean };
 }

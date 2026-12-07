@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium, type BrowserContext } from "playwright";
 import { parseProfileLinks, profileId, profilePage, withoutPages, type RawLink } from "../lib/facebook";
@@ -112,19 +112,22 @@ const watch = async () => {
 
 const watchRooms = async () => {
   console.log(`Watching ${appUrl} for new rooms.`);
-  const started = new Set<string>();
+  const started = new Map<string, ChildProcess>();
   for (; ; await wait(5000, 5000)) {
     const res = await fetch(`${appUrl}/api/rooms`, { headers: { "x-scraper-key": process.env.SCRAPER_KEY ?? "" } }).catch(() => undefined);
     if (res?.status === 403) throw new Error("Set the SCRAPER_KEY of the app in .env.local.");
     if (!res?.ok) continue;
-    for (const { code, adminKey } of (await res.json()) as { code: string; adminKey: string }[])
-      if (!started.has(code))
-        [
-          started.add(code),
-          spawn(process.execPath, [...process.execArgv, process.argv[1], "--room", code, "--key", adminKey, "--url", appUrl], {
-            stdio: "inherit",
-          }),
-        ];
+    const { enabled, rooms } = (await res.json()) as { enabled: boolean; rooms: { code: string; adminKey: string }[] };
+    if (!enabled) [started.forEach((child) => child.kill()), started.clear()];
+    else
+      for (const { code, adminKey } of rooms)
+        if (!started.has(code))
+          started.set(
+            code,
+            spawn(process.execPath, [...process.execArgv, process.argv[1], "--room", code, "--key", adminKey, "--url", appUrl], {
+              stdio: "inherit",
+            }),
+          );
   }
 };
 

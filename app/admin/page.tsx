@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Monitor, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { LogOut, Monitor, Play, RefreshCw, SlidersHorizontal, Square, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
@@ -217,6 +217,7 @@ const MasterAdminPage = () => {
   const [serverError, setServerError] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
   const [deletingCode, setDeletingCode] = useState<string>();
+  const [toggling, setToggling] = useState(false);
 
   const load = useCallback(async (key: string | null, explicit = false) => {
     setRefreshing(true);
@@ -299,6 +300,23 @@ const MasterAdminPage = () => {
     }
   };
 
+  const toggleScraper = async (enabled: boolean) => {
+    setToggling(true);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "PATCH",
+        headers: { "content-type": "application/json", ...(masterKey && { "x-admin-key": masterKey }) },
+        body: JSON.stringify({ enabled }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Kunne ikke endre skraperen.");
+      await load(masterKey ?? null);
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setToggling(false);
+    }
+  };
+
   if (masterKey === undefined) return null;
   if (authNeeded) return <MasterKeyForm error={authError} busy={refreshing} onSave={submitKey} />;
   if (serverError && !overview) {
@@ -330,6 +348,23 @@ const MasterAdminPage = () => {
       </header>
 
       {serverError && <p className="text-sm text-destructive">{serverError}</p>}
+
+      <section className="flex items-center justify-between gap-4">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="text-sm font-medium text-muted-foreground">Skraper på Mac</h2>
+          <span className="text-sm">
+            {overview.macScraper.enabled ? "På" : "Av"} · {overview.macScraper.online ? "Macen er tilkoblet" : "Macen er frakoblet"}
+          </span>
+        </div>
+        <Button
+          variant={overview.macScraper.enabled ? "secondary" : "default"}
+          onClick={() => void toggleScraper(!overview.macScraper.enabled)}
+          disabled={toggling}
+        >
+          {overview.macScraper.enabled ? <Square /> : <Play />}
+          {overview.macScraper.enabled ? "Stopp" : "Start"}
+        </Button>
+      </section>
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium text-muted-foreground">Spill ({overview.games.length})</h2>

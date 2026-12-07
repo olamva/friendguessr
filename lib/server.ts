@@ -12,6 +12,16 @@ export const keys = {
   scraper: (code: string) => `room:${code}:scraper`,
   photos: (code: string) => `room:${code}:photos`,
   votes: (code: string, turnId: string) => `room:${code}:votes:${turnId}`,
+  macScraper: "scraper:mac",
+};
+
+const macScraper = async () =>
+  JSON.parse((await store.get(keys.macScraper)) ?? '{"enabled":true,"at":0}') as { enabled: boolean; at: number };
+
+export const setMacScraper = async (patch: { enabled?: boolean; at?: number }) => {
+  const state = { ...(await macScraper()), ...patch };
+  await store.set(keys.macScraper, JSON.stringify(state));
+  return state;
 };
 
 export const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -242,5 +252,6 @@ export const masterOverview = async (): Promise<MasterOverview> => {
 
   const importedPlayers = [...importedMap.values()].sort((a, b) => b.updatedAt - a.updatedAt || a.name.localeCompare(b.name, "nb"));
 
-  return { authRequired: !!masterKey(), games, importedPlayers };
+  const mac = await macScraper();
+  return { authRequired: !!masterKey(), games, importedPlayers, macScraper: { enabled: mac.enabled, online: now - mac.at < 15_000 } };
 };
