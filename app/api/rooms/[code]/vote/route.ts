@@ -11,6 +11,6 @@ export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[c
   if (!voterId || turn.speakers.includes(voterId)) return fail("Du kan ikke stemme denne turen.");
   if (!choice || !turn.speakers.includes(choice)) return fail("Velg en av de to på scenen.");
   if (!room.players.some((p) => p.id === voterId)) return fail("Bli med i rommet først.", 403);
-  await store.hset(keys.votes(room.code, turn.id), voterId, choice);
+  if (!(await store.hsetnx(keys.votes(room.code, turn.id), voterId, choice))) return fail("Du har allerede stemt.", 409);
   return NextResponse.json({ ok: true });
 };

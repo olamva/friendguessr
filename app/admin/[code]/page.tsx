@@ -4,6 +4,7 @@ import { Check, Loader2, Monitor, Trash2, Trophy } from "lucide-react";
 import { use, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { profileUrlOf } from "@/lib/facebook";
 import { isImporting, nameOf, post, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
 import { Board, Person, PlayerName, Presenters, roundLabel, speakerPressed, speakerTint, voteCounts } from "@/components/game";
@@ -26,8 +27,6 @@ import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 type Act = (action: string, extra?: Record<string, unknown>) => Promise<boolean>;
-
-const profileUrlOf = (id: string) => `https://www.facebook.com/${id.startsWith("id=") ? `profile.php?${id}` : id}`;
 
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -243,11 +242,6 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
         {turn.status === "intro" && (
           <Button size="xl" onClick={() => act("showPhoto")} disabled={busy}>
             Vis bilde
-          </Button>
-        )}
-        {turn.status === "stage" && (
-          <Button size="xl" onClick={() => act("openVote")} disabled={busy}>
-            Åpne avstemning
           </Button>
         )}
         {turn.status === "voting" && (

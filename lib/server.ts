@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { places, publicTurn, rank, scoreboard, tiedGroup } from "./game";
 import { store } from "./store";
-import type { Friend, FriendData, ImportStatus, Room, RoomView } from "./types";
+import type { Friend, FriendData, ImportStatus, Player, Room, RoomView } from "./types";
 
 export const keys = {
   room: (code: string) => `room:${code}`,
@@ -10,13 +10,21 @@ export const keys = {
   imports: (code: string) => `room:${code}:imports`,
   scraper: (code: string) => `room:${code}:scraper`,
   votes: (code: string, turnId: string) => `room:${code}:votes:${turnId}`,
+  joins: (code: string) => `room:${code}:joins`,
 };
 
 export const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
 export const loadRoom = async (code: string) => {
   const raw = await store.get(keys.room(code.toUpperCase()));
-  return raw ? (JSON.parse(raw) as Room) : undefined;
+  if (!raw) return undefined;
+  const room = JSON.parse(raw) as Room;
+  const joined = Object.entries(await store.hgetall(keys.joins(room.code)))
+    .map(([id, value]) => ({ id, ...(JSON.parse(value) as Omit<Player, "id"> & { at: number }) }))
+    .filter((p) => !room.players.some((q) => q.id === p.id))
+    .sort((a, b) => a.at - b.at);
+  room.players.push(...joined.map(({ at, ...player }) => player));
+  return room;
 };
 
 export const saveRoom = (room: Room) => store.set(keys.room(room.code), JSON.stringify(room));

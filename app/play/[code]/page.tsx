@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Ear, Hourglass, Mic, Trophy, X } from "lucide-react";
+import { Check, Hourglass, Mic, Trophy, X } from "lucide-react";
 import { use, useEffect, useState } from "react";
 import { cn } from "cn";
 import { post, saved, useRoom } from "@/lib/client";
@@ -69,7 +69,6 @@ const Vote = ({ room, voterId }: VoteProps) => {
         {turn.mystery.name && <h2 className="text-2xl font-extrabold tracking-tight text-balance">{turn.mystery.name}</h2>}
       </div>
       {onStage && turn.status !== "revealed" && <Status icon={<Mic />} text="Din tur!" className="text-primary" />}
-      {!onStage && turn.status === "stage" && <Status icon={<Ear />} text="Lytt" />}
       {!onStage && turn.status === "voting" && (
         <div className="mt-auto flex flex-col gap-3">
           {turn.speakers.map((id, i) => (
