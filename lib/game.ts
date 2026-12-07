@@ -77,25 +77,20 @@ export const buildRound = (
   rand: Rand = Math.random,
   exclude: string[] = [],
 ): Turn[] => {
-  if (players.length < 2) throw new Error("Add at least two players.");
+  if (players.length < 3) throw new Error("Add at least three players.");
   const played = history.filter((t) => !t.tiebreak);
   const pastPairs = new Set(played.map((t) => pairKey(t.speakers[0], t.speakers[1])));
   const talks = countBy(played.flatMap((t) => t.speakers));
-  const owned = countBy(played.map((t) => t.ownerId));
 
   const assign = (pairs: string[][]) => {
     const used = new Set([...exclude, ...history.map((t) => t.mystery.id)]);
-    const ownedNow = { ...owned };
     const turns: Turn[] = [];
     for (const pair of pairs) {
-      const diff = (ownedNow[pair[0]] ?? 0) - (ownedNow[pair[1]] ?? 0);
-      const owners = diff < 0 || (diff === 0 && rand() < 0.5) ? pair : [pair[1], pair[0]];
-      const made = owners
+      const made = shuffle(pair, rand)
         .map((ownerId) => ({ ownerId, mystery: pickMystery(ownerId, pair.filter((id) => id !== ownerId), players, data, used, rand) }))
         .find((m) => m.mystery);
       if (!made?.mystery) return undefined;
       used.add(made.mystery.id);
-      ownedNow[made.ownerId] = (ownedNow[made.ownerId] ?? 0) + 1;
       turns.push(newTurn(round, false, shuffle(pair, rand), made.ownerId, made.mystery));
     }
     return turns;
@@ -131,9 +126,12 @@ export const buildTiebreak = (
   exclude: string[] = [],
 ): Turn => {
   const used = new Set([...exclude, ...history.map((t) => t.mystery.id)]);
-  for (const ownerId of shuffle(group, rand)) {
-    const mystery = pickMystery(ownerId, group.filter((id) => id !== ownerId), players, data, used, rand);
-    if (mystery) return newTurn(round, true, shuffle(group, rand), ownerId, mystery);
+  const pairs = group.flatMap((a, i) => group.slice(i + 1).map((b) => [a, b]));
+  for (const pair of shuffle(pairs, rand)) {
+    for (const ownerId of shuffle(pair, rand)) {
+      const mystery = pickMystery(ownerId, pair.filter((id) => id !== ownerId), players, data, used, rand);
+      if (mystery) return newTurn(round, true, shuffle(pair, rand), ownerId, mystery);
+    }
   }
   throw new Error("No valid mystery person for the tiebreaker.");
 };
@@ -157,14 +155,9 @@ export const rank = (ids: string[], points: Record<string, number>, tb: Record<s
   [...ids].sort(compare(points, tb));
 
 export const tiedGroup = (ids: string[], points: Record<string, number>, tb: Record<string, number>) => {
-  const order = rank(ids, points, tb);
-  const same = compare(points, tb);
-  for (let i = 0; i < Math.min(3, order.length); ) {
-    const group = order.filter((id) => same(id, order[i]) === 0);
-    if (group.length > 1) return group;
-    i += group.length;
-  }
-  return undefined;
+  const [first] = rank(ids, points, tb);
+  const group = ids.filter((id) => compare(points, tb)(id, first) === 0);
+  return group.length > 1 ? group : undefined;
 };
 
 export const tiebreakWinner = (turn: Turn) => {

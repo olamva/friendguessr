@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRound, pickMystery, scoreboard, tiebreakWinner, tiedGroup } from "./game";
+import { buildRound, buildTiebreak, pickMystery, scoreboard, tiebreakWinner, tiedGroup } from "./game";
 import type { Friend, FriendData, Player, Turn } from "./types";
 
 const player = (id: string, name: string): Player => ({ id, name, profileUrl: `https://www.facebook.com/${id}` });
@@ -9,14 +9,6 @@ const data = (friends: Friend[], family: Friend[] = []): FriendData => ({ friend
 const ola = player("ola", "Ola Nordmann");
 const kari = player("kari", "Kari Hansen");
 const per = player("per", "Per Berg");
-
-describe("buildRound", () => {
-  it("skips people used in an earlier game", () => {
-    const all = { ola: data([friend("x", "Tor Lund"), friend("y", "Liv Aas")]) };
-    const mysteryWith = (exclude: string[]) => buildRound([ola, kari], all, [], 1, () => 0, exclude)[0].mystery.id;
-    expect([mysteryWith(["x"]), mysteryWith(["y"])]).toEqual(["y", "x"]);
-  });
-});
 
 describe("pickMystery", () => {
   it.each([
@@ -80,12 +72,34 @@ describe("buildRound", () => {
   });
 
   it("uses a player with a hidden list only as the rival", () => {
-    const turns = buildRound([ola, kari], { ola: data(many("o")) }, [], 1);
-    expect(turns[0].ownerId).toBe("ola");
+    const turns = buildRound([ola, kari, per], { ola: data(many("o")), per: data(many("p")) }, [], 1);
+    expect(turns.map((t) => t.ownerId)).not.toContain("kari");
+  });
+
+  it("skips people used in an earlier game", () => {
+    const exclude = many("ola").slice(0, 19).map((f) => f.id);
+    const turns = Array.from({ length: 10 }, () => buildRound(players.slice(0, 3), all, [], 1, Math.random, exclude)).flat();
+    expect(new Set(turns.filter((t) => t.ownerId === "ola").map((t) => t.mystery.id))).toEqual(new Set(["ola19"]));
+  });
+
+  it("needs at least three players, because players on stage cannot vote", () => {
+    expect(() => buildRound([ola, kari], all, [], 1)).toThrow();
   });
 
   it("fails when no pair has a valid mystery person", () => {
-    expect(() => buildRound([ola, kari], {}, [], 1)).toThrow();
+    expect(() => buildRound([ola, kari, per], {}, [], 1)).toThrow();
+  });
+});
+
+describe("buildTiebreak", () => {
+  it("puts two of the tied players on stage, so the others can vote", () => {
+    const players = [ola, kari, per, player("liv", "Liv Aas")];
+    const all = Object.fromEntries(players.map((p) => [p.id, data(many(p.id))]));
+    const group = ["ola", "kari", "per"];
+    const turn = buildTiebreak(group, players, all, [], 1);
+    expect(turn.speakers).toHaveLength(2);
+    expect(turn.speakers.every((id) => group.includes(id))).toBe(true);
+    expect(turn.speakers).toContain(turn.ownerId);
   });
 });
 
@@ -104,9 +118,10 @@ describe("scoreboard", () => {
 describe("tiedGroup", () => {
   it.each([
     ["a tie for first", { a: 5, b: 5, c: 3, d: 1 }, {}, ["a", "b"]],
-    ["a tie for third", { a: 5, b: 4, c: 3, d: 3, e: 3 }, {}, ["c", "d", "e"]],
-    ["a tie below third", { a: 5, b: 4, c: 3, d: 2, e: 2 }, {}, undefined],
-    ["a tie resolved by tiebreak points", { a: 5, b: 5, c: 3 }, { a: 1 }, undefined],
+    ["a three-way tie for first", { a: 5, b: 5, c: 5, d: 1 }, {}, ["a", "b", "c"]],
+    ["a tie below first", { a: 5, b: 4, c: 4 }, {}, undefined],
+    ["a tie resolved by a tiebreak loss", { a: 5, b: 5, c: 3 }, { b: -1 }, undefined],
+    ["a tied player who lost a tiebreak", { a: 5, b: 5, c: 5 }, { b: -1 }, ["a", "c"]],
   ])("handles %s", (_, points, tb, expected) => {
     expect(tiedGroup(Object.keys(points), points, tb)).toEqual(expected);
   });
