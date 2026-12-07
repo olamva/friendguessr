@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { profileId } from "@/lib/facebook";
 import { buildRound, buildTiebreak, scoreboard, tiebreakWinner, tiedGroup } from "@/lib/game";
-import { adminRoom, currentVotes, fail, fillPhotos, keys, loadData, saveRoom, view } from "@/lib/server";
+import { adminRoom, currentVotes, fail, fillPhotos, keys, loadData, saveRoom, view, wakeMac } from "@/lib/server";
 import { store } from "@/lib/store";
 import type { Room } from "@/lib/types";
 
@@ -32,9 +32,10 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
     if (room.players.some((p) => p.id === id)) throw new Error("Spilleren er allerede med.");
     room.players.push({ id, name: name.trim(), profileUrl: profileUrl! });
   },
-  removePlayer: (room, { id }) => {
+  removePlayer: async (room, { id }) => {
     if (room.phase !== "lobby") throw new Error("Fjern spillere før spillet starter.");
     room.players = room.players.filter((p) => p.id !== id);
+    await store.hdel(keys.joins(room.code), id);
   },
   startRound: async (room) => {
     if (room.phase !== "lobby" && room.phase !== "leaderboard") throw new Error("Fullfør runden først.");
@@ -50,12 +51,7 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
   },
   showPhoto: (room) => {
     const turn = room.turns[room.current];
-    if (turn?.status !== "intro") throw new Error("Bildet vises allerede.");
-    turn.status = "stage";
-  },
-  openVote: (room) => {
-    const turn = room.turns[room.current];
-    if (turn?.status !== "stage") throw new Error("Vis bildet før du åpner avstemningen.");
+    if (!turn || turn.status === "voting" || turn.status === "revealed") throw new Error("Bildet vises allerede.");
     turn.status = "voting";
   },
   setVote: (room, { voterId, choice }) => {
@@ -94,8 +90,9 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
     return startTiebreakOrFinish(room);
   },
   end: (room) => void (room.phase = "finished"),
-  newGame: (room, { keepPlayers }) => {
+  newGame: async (room, { keepPlayers }) => {
     if (room.phase !== "finished") throw new Error("Avslutt spillet først.");
+    if (!keepPlayers) await store.hdel(keys.joins(room.code));
     const usedMysteries = [...(room.usedMysteries ?? []), ...room.turns.map((t) => t.mystery.id)];
     Object.assign(room, {
       phase: "lobby",
@@ -122,5 +119,6 @@ export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[c
   }
   await fillPhotos(room);
   await saveRoom(room);
+  if (body.action === "addPlayer") wakeMac();
   return NextResponse.json(await view(room));
 };

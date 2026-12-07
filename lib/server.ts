@@ -1,8 +1,20 @@
+import { execFile } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { places, publicTurn, rank, scoreboard, tiedGroup } from "./game";
 import { store } from "./store";
-import type { Friend, FriendData, ImportStatus, MasterGame, MasterImportedPlayer, MasterOverview, Phase, Room, RoomView } from "./types";
+import type {
+  Friend,
+  FriendData,
+  ImportStatus,
+  MasterGame,
+  MasterImportedPlayer,
+  MasterOverview,
+  Phase,
+  Player,
+  Room,
+  RoomView,
+} from "./types";
 
 export const keys = {
   room: (code: string) => `room:${code}`,
@@ -12,13 +24,30 @@ export const keys = {
   scraper: (code: string) => `room:${code}:scraper`,
   photos: (code: string) => `room:${code}:photos`,
   votes: (code: string, turnId: string) => `room:${code}:votes:${turnId}`,
+  joins: (code: string) => `room:${code}:joins`,
+  mac: "scraper:mac",
 };
+
+export const wakeMac = () =>
+  process.env.MAC_SSH &&
+  void execFile("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", process.env.MAC_SSH], (error) =>
+    store.set(keys.mac, error ? "down" : "up"),
+  );
 
 export const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
+const withJoins = async (room: Room) => {
+  const joined = Object.entries(await store.hgetall(keys.joins(room.code)))
+    .map(([id, value]) => ({ id, ...(JSON.parse(value) as Omit<Player, "id"> & { at: number }) }))
+    .filter((p) => !room.players.some((q) => q.id === p.id))
+    .sort((a, b) => a.at - b.at);
+  room.players.push(...joined.map(({ at, ...player }) => player));
+  return room;
+};
+
 export const loadRoom = async (code: string) => {
   const raw = await store.get(keys.room(code.toUpperCase()));
-  return raw ? (JSON.parse(raw) as Room) : undefined;
+  return raw ? withJoins(JSON.parse(raw) as Room) : undefined;
 };
 
 export const saveRoom = (room: Room) => store.set(keys.room(room.code), JSON.stringify(room));
@@ -63,16 +92,18 @@ export const currentVotes = async (room: Room) => {
 };
 
 export const view = async (room: Room): Promise<RoomView> => {
-  const [imports, votes, beat, me, photos, data] = await Promise.all([
+  const [imports, votes, beat, me, photos, data, mac] = await Promise.all([
     store.hgetall(keys.imports(room.code)),
     currentVotes(room),
     store.get(keys.scraper(room.code)),
     store.get(keys.me()),
     store.hgetall(keys.photos(room.code)),
     loadData(room),
+    store.get(keys.mac),
   ]);
   const scraper = beat ? (JSON.parse(beat) as { at: number; current?: string }) : undefined;
-  const scraperRunning = !!scraper && Date.now() - scraper.at < 15_000;
+  const beating = !!scraper && Date.now() - scraper.at < 15_000;
+  const scraperRunning = beating || (!!process.env.MAC_SSH && mac === "up");
   const turn = room.turns[room.current];
   const roundTurns = room.turns.filter((t) => t.round === turn?.round && !t.tiebreak);
   const points = scoreboard(room.turns);
@@ -85,8 +116,7 @@ export const view = async (room: Room): Promise<RoomView> => {
       ...p,
       photoUrl: p.photoUrl ?? photos[p.id] ?? data[p.id]?.photoUrl,
       importStatus:
-        (imports[p.id] as ImportStatus) ??
-        (data[p.id] ? "imported" : scraperRunning && scraper?.current === p.id ? "importing" : "pending"),
+        (imports[p.id] as ImportStatus) ?? (data[p.id] ? "imported" : beating && scraper?.current === p.id ? "importing" : "pending"),
     })),
     scraperRunning,
     friendsVersion: me?.length ?? 0,
@@ -137,6 +167,7 @@ export const masterOverview = async (): Promise<MasterOverview> => {
     if (scraperMatch) scraperByRoom.set(scraperMatch[1], JSON.parse(entry.value) as { at: number; current?: string });
   }
 
+  await Promise.all(roomEntries.map((r) => withJoins(r.room)));
   const friendEntries = friendScan.map((entry) => ({
     playerId: entry.key.slice("friends:player:".length),
     data: JSON.parse(entry.value) as FriendData,
@@ -144,7 +175,6 @@ export const masterOverview = async (): Promise<MasterOverview> => {
   }));
   const importedIds = new Set(friendEntries.map((f) => f.playerId));
   const me = meRaw ? (JSON.parse(meRaw) as Friend[]) : [];
-
   const hashes = new Map(
     await Promise.all(
       roomEntries.map(

@@ -6,36 +6,34 @@
 
 :root {
   color-scheme: dark;
-  --background: #0d0f14;
-  --foreground: #f3f5f9;
-  --card: #161a22;
-  --card-foreground: #f3f5f9;
-  --popover: #1c212b;
-  --popover-foreground: #f3f5f9;
-  --primary: #a996ff;
-  --primary-foreground: #150d33;
-  --secondary: #252b38;
-  --secondary-foreground: #f3f5f9;
-  --muted: #1f2430;
-  --muted-foreground: #9aa3b4;
-  --accent: #2b3240;
-  --accent-foreground: #f3f5f9;
-  --destructive: #ff6b81;
-  --border: #2a303d;
-  --input: #3a4252;
-  --ring: #a996ff;
-  --radius: 0.75rem;
-  --good: #4ade80;
-  --bad: #ff6b81;
-  --a: #4da8ff;
-  --b: #ffa24a;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --radius: 0.625rem;
+  --good: oklch(0.765 0.177 163.223);
+  --bad: oklch(0.704 0.191 22.216);
 }
 
 @theme inline {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --color-good: var(--good);
   --color-bad: var(--bad);
-  --color-speaker-a: var(--a);
-  --color-speaker-b: var(--b);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -63,12 +61,105 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+@keyframes hop {
+  0%,
+  32%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  6% {
+    transform: translateY(0) scale(1.08, 0.9);
+  }
+  15% {
+    transform: translateY(-42%) scale(0.95, 1.06);
+  }
+  24% {
+    transform: translateY(0) scale(1.1, 0.88);
+  }
+  28% {
+    transform: translateY(0) scale(0.97, 1.03);
+  }
+}
+
+@keyframes hop-shadow {
+  0%,
+  6%,
+  24%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.6;
+  }
+  15% {
+    transform: scaleX(0.55);
+    opacity: 0.2;
+  }
+}
+
+.hop {
+  transform-origin: 50% 100%;
+  animation: hop 2.8s cubic-bezier(0.33, 0, 0.25, 1) infinite;
+  animation-delay: calc(min(var(--i, 0), 15) * 110ms);
+}
+
+.hop-shadow {
+  animation: hop-shadow 2.8s cubic-bezier(0.33, 0, 0.25, 1) infinite;
+  animation-delay: calc(min(var(--i, 0), 15) * 110ms);
+}
+
+@keyframes ballot {
+  0% {
+    transform: translate(-50%, -40%);
+    opacity: 0;
+  }
+  25%,
+  55% {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, 125%);
+    opacity: 1;
+  }
+}
+
+@keyframes ballot-box {
+  0%,
+  78%,
+  100% {
+    transform: scale(1, 1);
+  }
+  85% {
+    transform: scale(1.05, 0.94);
+  }
+  92% {
+    transform: scale(0.98, 1.02);
+  }
+}
+
+.ballot {
+  animation: ballot 1.6s cubic-bezier(0.55, 0, 0.35, 1) 0.2s both;
+}
+
+.ballot-box {
+  transform-origin: 50% 100%;
+  animation: ballot-box 2s ease-out 0.2s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hop,
+  .hop-shadow,
+  .ballot,
+  .ballot-box {
+    animation: none;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
-    @apply min-h-dvh bg-background text-foreground antialiased;
+    @apply min-h-dvh bg-background font-sans text-foreground antialiased;
   }
   :is(button, [role="button"], [role="option"], a[href]):not(:disabled, [aria-disabled="true"], [data-disabled]) {
     @apply cursor-pointer;

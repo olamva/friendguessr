@@ -48,6 +48,8 @@ export const profileId = (href: string) => {
   return parts.length === 1 && !RESERVED.has(parts[0].toLowerCase()) ? parts[0].toLowerCase() : undefined;
 };
 
+export const profileUrlOf = (id: string) => `https://www.facebook.com/${id.startsWith("id=") ? `profile.php?${id}` : id}`;
+
 export const profilePage = (profileUrl: string, section: string) => {
   const url = new URL(profileUrl, "https://www.facebook.com");
   if (url.pathname === "/profile.php") return `https://www.facebook.com/profile.php?id=${url.searchParams.get("id")}&sk=${section}`;

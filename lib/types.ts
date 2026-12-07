@@ -20,7 +20,7 @@ export interface Player {
   photoUrl?: string;
 }
 
-export type TurnStatus = "intro" | "stage" | "voting" | "revealed";
+export type TurnStatus = "intro" | "voting" | "revealed";
 
 export interface Turn {
   id: string;

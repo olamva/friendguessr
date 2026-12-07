@@ -41,25 +41,53 @@ Do these steps on your own laptop, not on the server.
 
 1. Run `pnpm exec playwright install chromium` and `pnpm scrape login` one time. Log in to Facebook in the browser that opens, then close it. The session stays in `.fb-profile/`.
 2. Open the app on the big screen and click **Lag rom**. Scan the host QR code with your phone to open the admin page.
-3. Run the scrape command that the big screen shows, from the main checkout on your Mac. It loads your friends into the player search, then imports each player when you add them. Keep it running while you add players.
+3. Run the scrape command that the big screen shows, from the main checkout on your Mac. It loads your friends into the player search, then imports each player who joins or who you add. Keep it running while players join.
 
 On production, the command includes `--url https://vennegjett.ola-vassbotn.no`. Without `--url` or `APP_URL`, the scraper sends to `http://localhost:3000`.
 
-To start the scraper for each new production room automatically, load the launchd agent on your Mac one time:
+On production, the VM starts the scraper on your Mac when a room is created and when a player joins. The VM connects with SSH over Tailscale to the host in `MAC_SSH`. The key of the VM can only run `launchctl kickstart` for the launchd job `com.olavassbotn.who-do-you-know.scraper`. The job runs `pnpm scrape pending` in the main checkout. It imports each waiting player in all open rooms, then stops. No process of the app runs on the Mac between imports. Facebook never sees the VM.
 
-```sh
-cp scraper/com.olavassbotn.who-do-you-know.scraper.plist ~/Library/LaunchAgents/
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.olavassbotn.who-do-you-know.scraper.plist
-```
+Keep the Mac awake while players join. If the VM cannot reach the Mac, the big screen shows the scrape command.
 
-The agent runs `pnpm scrape rooms` in the main checkout. It reads the room list with the `SCRAPER_KEY` in `.env.local`, and the VM reads the same key from `/etc/who-do-you-know/env`. The log is in `~/Library/Logs/who-do-you-know-scraper.log`. Facebook never sees the VM, because the scraper runs on your Mac.
+Set up the Mac one time:
+
+1. Turn on Remote Login in System Settings → General → Sharing, and log in to Tailscale.
+2. Load the launchd job:
+
+   ```sh
+   cp scraper/com.olavassbotn.who-do-you-know.scraper.plist ~/Library/LaunchAgents/
+   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.olavassbotn.who-do-you-know.scraper.plist
+   ```
+
+3. Add the public key of the VM to `~/.ssh/authorized_keys` with a forced command:
+
+   ```
+   command="launchctl kickstart gui/501/com.olavassbotn.who-do-you-know.scraper",restrict,from="100.64.0.0/10" ssh-ed25519 AAAA... who-do-you-know-vm
+   ```
+
+Set up the VM one time:
+
+1. Install Tailscale and run `sudo tailscale up`.
+2. As the user `who-do-you-know`, create the key `~/.ssh/mac` with `ssh-keygen -t ed25519 -N "" -f ~/.ssh/mac -C who-do-you-know-vm`, and add this host to `~/.ssh/config`:
+
+   ```
+   Host mac
+     HostName olabook-pro
+     User olavassbotn
+     IdentityFile ~/.ssh/mac
+     StrictHostKeyChecking accept-new
+   ```
+
+3. Put `MAC_SSH=mac` and `SCRAPER_KEY` in `/etc/who-do-you-know/env`. Put the same `SCRAPER_KEY` in `.env.local` of the main checkout on the Mac.
+
+The log on the Mac is in `~/Library/Logs/who-do-you-know-scraper.log`.
 
 The scraper saves each list in `.fb-cache/`. Later runs upload the saved list and do not open Facebook. Add `--force` to read Facebook again.
 
 ## Play
 
-1. Players scan the join QR code on the big screen and pick their name. A game needs at least 3 players.
-2. Run each turn from the admin page on your phone: **Vis bilde**, **Åpne avstemning**, **Vis svar**, then **Neste**.
+1. Players scan the join QR code on the big screen. Each player types a name and pastes the URL of their Facebook profile. A player that you added picks their name. A game needs at least 3 players.
+2. Run each turn from the admin page on your phone: **Vis bilde**, **Vis svar**, then **Neste**. **Vis bilde** also opens the vote. A player can vote one time in each turn.
 3. After the round, click **Neste runde** or **Avslutt**. A tie for 1st place starts a tiebreaker: two tied players go on stage, and the other players vote. The loser drops out until one player is left.
 
 ## Test
