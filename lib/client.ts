@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { RoomView } from "./types";
+import type { Friend, RoomView } from "./types";
 
 export const useRoom = (code: string) => {
   const [room, setRoom] = useState<RoomView>();
@@ -54,6 +54,32 @@ export const saved = {
       else localStorage.setItem(key, value);
     } catch {}
   },
+};
+
+export const useAdminKey = (code: string) => {
+  const [adminKey, setAdminKey] = useState<string | null>();
+  useEffect(() => {
+    const fromLink = location.hash.slice(1);
+    if (fromLink) [saved.set(`admin:${code}`, fromLink), history.replaceState(null, "", location.pathname)];
+    setAdminKey(saved.get(`admin:${code}`));
+  }, [code]);
+  const save = (key: string) => [saved.set(`admin:${code}`, key), setAdminKey(key)];
+  return [adminKey, save] as const;
+};
+
+export const useFriends = (code: string, adminKey?: string | null) => {
+  const [friends, setFriends] = useState<Friend[]>();
+  useEffect(() => {
+    if (!adminKey) return;
+    const load = () =>
+      fetch(`/api/rooms/${code}/import`, { headers: { "x-admin-key": adminKey } })
+        .then((r) => (r.ok ? r.json() : undefined))
+        .then(setFriends, () => {});
+    load();
+    const timer = setInterval(load, 5000);
+    return () => clearInterval(timer);
+  }, [code, adminKey]);
+  return friends;
 };
 
 const firstName = (name: string) => name.split(/\s+/)[0];

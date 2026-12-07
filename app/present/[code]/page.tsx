@@ -1,20 +1,17 @@
 "use client";
 
-import { Check, Trophy } from "lucide-react";
+import { Check, Copy, Smartphone, Trophy } from "lucide-react";
 import { use, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { cn } from "cn";
-import { nameOf, useRoom, voterIds } from "@/lib/client";
+import { nameOf, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
 import { Board, Person, Qr, roundLabel, speakerTint, voteCounts } from "@/components/game";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 
-interface ViewProps {
-  room: RoomView;
-}
-
-const Lobby = ({ room }: ViewProps) => {
+const useOrigin = () => {
   const [origin, setOrigin] = useState("");
   useEffect(() => {
     if (!["localhost", "127.0.0.1"].includes(location.hostname)) return setOrigin(location.origin);
@@ -22,20 +19,74 @@ const Lobby = ({ room }: ViewProps) => {
       .then((res) => res.json())
       .then(({ origin }) => setOrigin(origin));
   }, []);
-  const joinUrl = `${origin}/play/${room.code}`;
+  return origin;
+};
+
+interface ViewProps {
+  room: RoomView;
+}
+
+interface HostPanelProps extends ViewProps {
+  origin: string;
+  adminKey: string;
+}
+
+const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
+  const friends = useFriends(room.code, adminKey);
+  const command = `pnpm scrape --room ${room.code} --key ${adminKey}`;
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-10">
-      <div className="flex items-center gap-10 lg:gap-16">
-        {origin && <Qr url={joinUrl} className="size-[min(45vh,80vw)]" />}
-        <div className="font-mono text-7xl font-black tracking-[0.2em] text-primary lg:text-9xl">{room.code}</div>
+    <Card className="fixed right-8 bottom-8 w-96">
+      <CardContent className="flex flex-col gap-4">
+        {friends?.length === 0 && (
+          <div className="flex items-center gap-2 rounded-lg bg-muted py-1 pr-1 pl-3 font-mono text-xs">
+            <span className="min-w-0 flex-1 truncate">{command}</span>
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              aria-label="Copy the scraper command"
+              onClick={() => navigator.clipboard.writeText(command).then(() => toast.success("Copied"))}
+            >
+              <Copy />
+            </Button>
+          </div>
+        )}
+        <div className="flex items-center gap-5">
+          {origin && <Qr url={`${origin}/admin/${room.code}#${adminKey}`} className="size-32" />}
+          <div className="flex flex-col items-start gap-3">
+            <span className="text-xl font-semibold">Host on your phone</span>
+            <Button variant="secondary" size="xl" nativeButton={false} render={<a href={`/admin/${room.code}`} />}>
+              <Smartphone /> Host here
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+interface LobbyProps extends ViewProps {
+  adminKey?: string | null;
+}
+
+const Lobby = ({ room, adminKey }: LobbyProps) => {
+  const origin = useOrigin();
+  return (
+    <div className="flex flex-1 items-center justify-center gap-24">
+      <div className="flex flex-col items-center gap-4">
+        {origin && <Qr url={`${origin}/play/${room.code}`} className="size-[min(60vh,40vw)]" />}
+        <span className="text-3xl text-muted-foreground">Scan to join</span>
       </div>
-      <div className="flex max-w-6xl flex-wrap justify-center gap-3">
-        {room.players.map((p) => (
-          <Badge key={p.id} variant="secondary" className="h-auto animate-in px-5 py-3 text-2xl fade-in zoom-in-95 lg:text-3xl">
-            {nameOf(room, p.id)}
-          </Badge>
-        ))}
+      <div className="flex max-w-3xl flex-col gap-10">
+        <div className="font-mono text-9xl font-black tracking-[0.2em] text-primary">{room.code}</div>
+        <div className="flex flex-wrap gap-3">
+          {room.players.map((p) => (
+            <span key={p.id} className="animate-in rounded-full bg-secondary px-6 py-3 text-3xl font-semibold fade-in zoom-in-95">
+              {nameOf(room, p.id)}
+            </span>
+          ))}
+        </div>
       </div>
+      {adminKey && <HostPanel room={room} origin={origin} adminKey={adminKey} />}
     </div>
   );
 };
@@ -45,49 +96,48 @@ const Turn = ({ room }: ViewProps) => {
   const revealed = turn.status === "revealed";
   const counts = voteCounts(turn.votes);
   const voters = voterIds(room).length;
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-12 lg:gap-16">
-      <div key={turn.id} className="flex animate-in flex-col items-center gap-6 duration-300 fade-in zoom-in-95">
-        <Person
-          name={turn.mystery.name}
-          photoUrl={turn.mystery.photoUrl}
-          className="size-48 ring-4 ring-border lg:size-64 [&_[data-slot=avatar-fallback]]:text-6xl"
-        />
-        {turn.mystery.name && <h1 className="text-center text-5xl font-black tracking-tight lg:text-7xl">{turn.mystery.name}</h1>}
+  const speaker = (i: number) => {
+    const id = turn.speakers[i];
+    const owner = revealed && id === turn.ownerId;
+    return (
+      <div
+        key={id}
+        className={cn(
+          "flex min-h-64 flex-col items-center justify-center gap-4 rounded-3xl p-8 text-center transition-all duration-500",
+          speakerTint[i],
+          owner && "scale-[1.03] bg-good/20 text-good ring-4 ring-good",
+          revealed && !owner && "bg-card text-muted-foreground",
+        )}
+      >
+        <span className={cn("flex max-w-full items-center gap-3 text-6xl font-black", !revealed && "text-foreground")}>
+          {owner && <Check className="size-14 shrink-0" strokeWidth={3} />}
+          <span className="text-balance">{nameOf(room, id)}</span>
+        </span>
+        {revealed && <span className="text-8xl font-black tabular-nums">{counts[id] ?? 0}</span>}
       </div>
-      {turn.status === "voting" && (
-        <div className="flex w-full max-w-2xl flex-col items-center gap-3">
-          <div className="text-3xl font-bold tabular-nums lg:text-4xl">
-            {room.voted.length} / {voters} votes
-          </div>
-          <Progress value={voters ? (room.voted.length / voters) * 100 : 0} className="w-full [&_[data-slot=progress-track]]:h-3" />
+    );
+  };
+  return (
+    <div className="flex flex-1 flex-col justify-center gap-12">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-16">
+        {speaker(0)}
+        <div key={turn.id} className="flex animate-in flex-col items-center gap-6 duration-300 fade-in zoom-in-95">
+          <Person
+            name={turn.mystery.name}
+            photoUrl={turn.mystery.photoUrl}
+            className="size-[min(48vh,32vw)] ring-4 ring-border [&_[data-slot=avatar-fallback]]:text-8xl"
+          />
+          {turn.mystery.name && (
+            <h1 className="max-w-[32vw] text-center text-6xl font-black tracking-tight text-balance">{turn.mystery.name}</h1>
+          )}
         </div>
-      )}
-      <div className="grid w-full max-w-6xl grid-cols-2 gap-6">
-        {turn.speakers.map((id, i) => {
-          const owner = revealed && id === turn.ownerId;
-          return (
-            <Card
-              key={id}
-              className={cn(
-                "transition-all duration-500",
-                speakerTint[i],
-                owner && "scale-[1.03] bg-good/20 text-good ring-4 ring-good",
-                revealed && !owner && "bg-card text-muted-foreground",
-              )}
-            >
-              <CardContent className="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
-                <span
-                  className={cn("flex max-w-full items-center gap-3 text-4xl font-extrabold lg:text-5xl", !revealed && "text-foreground")}
-                >
-                  {owner && <Check className="size-12 shrink-0" strokeWidth={3} />}
-                  <span className="text-balance">{nameOf(room, id)}</span>
-                </span>
-                {revealed && <span className="text-7xl font-black tabular-nums">{counts[id] ?? 0}</span>}
-              </CardContent>
-            </Card>
-          );
-        })}
+        {speaker(1)}
+      </div>
+      <div className={cn("mx-auto flex w-full max-w-2xl flex-col items-center gap-3", turn.status !== "voting" && "invisible")}>
+        <div className="text-4xl font-bold tabular-nums">
+          {room.voted.length} / {voters} votes
+        </div>
+        <Progress value={voters ? (room.voted.length / voters) * 100 : 0} className="w-full [&_[data-slot=progress-track]]:h-3" />
       </div>
     </div>
   );
@@ -96,14 +146,14 @@ const Turn = ({ room }: ViewProps) => {
 const Champion = ({ room }: ViewProps) => {
   const champion = room.ranking[0];
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-10">
+    <div className="flex flex-1 items-center justify-center gap-24">
       {champion && (
-        <div className="flex animate-in flex-col items-center gap-4 duration-500 fade-in zoom-in-95">
-          <Trophy className="size-20 text-primary" />
-          <div className="text-center text-6xl font-black tracking-tight text-primary lg:text-8xl">{nameOf(room, champion)}</div>
+        <div className="flex animate-in flex-col items-center gap-6 duration-500 fade-in zoom-in-95">
+          <Trophy className="size-28 text-primary" />
+          <div className="text-center text-8xl font-black tracking-tight text-primary">{nameOf(room, champion)}</div>
         </div>
       )}
-      <Board room={room} className="w-full max-w-4xl text-4xl [&_td]:px-4 [&_td]:py-4" />
+      <Board room={room} className="w-full max-w-3xl text-4xl [&_td]:px-4 [&_td]:py-4" />
     </div>
   );
 };
@@ -115,24 +165,28 @@ interface PresentPageProps {
 const PresentPage = ({ params }: PresentPageProps) => {
   const { code } = use(params);
   const { room, error } = useRoom(code);
+  const [adminKey] = useAdminKey(code);
   if (!room) return <main className="grid h-dvh place-items-center text-2xl text-muted-foreground">{error ?? "…"}</main>;
   return (
-    <main className="flex min-h-dvh flex-col gap-8 p-8 lg:p-12">
-      <header className="flex items-center justify-between text-xl text-muted-foreground lg:text-2xl">
-        <span>
-          {room.phase === "playing" &&
-            room.turn &&
-            (room.turn.tiebreak ? <Badge className="h-auto px-3 py-1 text-xl">Tiebreaker</Badge> : roundLabel(room))}
+    <main className="flex min-h-dvh flex-col gap-8 p-12">
+      <header className="flex h-12 items-center gap-6 text-2xl text-muted-foreground">
+        <span className="flex-1">
+          {room.phase === "playing" && room.turn && roundLabel(room)}
           {room.phase === "leaderboard" && `Round ${room.round}`}
         </span>
         {room.phase !== "lobby" && <span className="font-mono font-bold tracking-widest">{room.code}</span>}
+        {adminKey && room.phase !== "lobby" && (
+          <Button variant="secondary" size="xl" nativeButton={false} render={<a href={`/admin/${room.code}`} />}>
+            <Smartphone /> Host
+          </Button>
+        )}
       </header>
       {error && <p className="text-center text-xl text-bad">{error}</p>}
-      {room.phase === "lobby" && <Lobby room={room} />}
+      {room.phase === "lobby" && <Lobby room={room} adminKey={adminKey} />}
       {room.phase === "playing" && room.turn && <Turn room={room} />}
       {room.phase === "leaderboard" && (
         <div className="flex flex-1 items-center justify-center">
-          <Board room={room} className="w-full max-w-4xl text-4xl [&_td]:px-4 [&_td]:py-4" />
+          <Board room={room} className="w-full max-w-3xl text-4xl [&_td]:px-4 [&_td]:py-4" />
         </div>
       )}
       {room.phase === "finished" && <Champion room={room} />}

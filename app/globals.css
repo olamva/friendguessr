@@ -6,29 +6,29 @@
 
 :root {
   color-scheme: dark;
-  --background: #12101c;
-  --foreground: #f4f1ff;
-  --card: #1e1a2e;
-  --card-foreground: #f4f1ff;
-  --popover: #1e1a2e;
-  --popover-foreground: #f4f1ff;
-  --primary: #ffcc33;
-  --primary-foreground: #1b1500;
-  --secondary: #342d4d;
-  --secondary-foreground: #f4f1ff;
-  --muted: #2a2440;
-  --muted-foreground: #a49cc4;
-  --accent: #342d4d;
-  --accent-foreground: #f4f1ff;
-  --destructive: #ff6b6b;
-  --border: #342d4d;
-  --input: #342d4d;
-  --ring: #ffcc33;
+  --background: #0d0f14;
+  --foreground: #f3f5f9;
+  --card: #161a22;
+  --card-foreground: #f3f5f9;
+  --popover: #1c212b;
+  --popover-foreground: #f3f5f9;
+  --primary: #a996ff;
+  --primary-foreground: #150d33;
+  --secondary: #252b38;
+  --secondary-foreground: #f3f5f9;
+  --muted: #1f2430;
+  --muted-foreground: #9aa3b4;
+  --accent: #2b3240;
+  --accent-foreground: #f3f5f9;
+  --destructive: #ff6b81;
+  --border: #2a303d;
+  --input: #3a4252;
+  --ring: #a996ff;
   --radius: 0.75rem;
-  --good: #3ddc97;
-  --bad: #ff6b6b;
-  --a: #4ea8ff;
-  --b: #ff7ac6;
+  --good: #4ade80;
+  --bad: #ff6b81;
+  --a: #4da8ff;
+  --b: #ffa24a;
 }
 
 @theme inline {
@@ -69,5 +69,8 @@
   }
   body {
     @apply min-h-dvh bg-background text-foreground antialiased;
+  }
+  :is(button, [role="button"], [role="option"], a[href]):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+    @apply cursor-pointer;
   }
 }

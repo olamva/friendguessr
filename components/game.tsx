@@ -11,6 +11,10 @@ import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 
 export const speakerTint = ["bg-speaker-a/15 text-speaker-a", "bg-speaker-b/15 text-speaker-b"];
 export const speakerSolid = ["bg-speaker-a hover:bg-speaker-a/85", "bg-speaker-b hover:bg-speaker-b/85"];
+export const speakerPressed = [
+  "data-pressed:bg-speaker-a data-pressed:text-background data-pressed:hover:bg-speaker-a/85",
+  "data-pressed:bg-speaker-b data-pressed:text-background data-pressed:hover:bg-speaker-b/85",
+];
 
 export const roundLabel = (room: RoomView) =>
   room.turn?.tiebreak ? "Tiebreaker" : `Round ${room.turn?.round} · Turn ${room.turnNumber}/${room.turnsInRound}`;
