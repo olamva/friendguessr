@@ -54,7 +54,8 @@ Request renewed approval if later changes materially alter the reviewed appearan
 
 ## Deployment and cleanup
 
-The repository has no deployment workflow. Start cleanup as soon as the PR state is `MERGED`.
+Production runs at `https://vennegjett.ola-vassbotn.no` on the Oracle VM `minecraft` (`ssh ubuntu@82.70.43.201`). A timer on the VM deploys each new commit on `main` within about 3 minutes. Do not wait for the deployment. Start cleanup as soon as the PR state is `MERGED`.
+The VM setup is in `deploy/`. See the README. A deploy restarts the app, and the game state stays in the SQLite file `/var/lib/who-do-you-know/store.db`.
 Let GitHub delete the merged remote branch. Preserve thread history.
 Stop every dev server and preview process that you started before the final response.
 Create each temporary checkout, such as a visual review "before" state, with `git worktree add --detach` under `/tmp`.

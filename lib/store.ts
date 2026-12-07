@@ -1,38 +1,21 @@
-import { Redis } from "@upstash/redis";
+import { DatabaseSync } from "node:sqlite";
 
-const TTL = 60 * 60 * 24;
+const TTL = 24 * 60 * 60 * 1000;
 
-interface Store {
-  get(key: string): Promise<string | null>;
-  set(key: string, value: string): Promise<void>;
-  hset(key: string, field: string, value: string): Promise<void>;
-  hgetall(key: string): Promise<Record<string, string>>;
-}
+const db = ((globalThis as { storeDb?: DatabaseSync }).storeDb ??= new DatabaseSync(process.env.STORE_PATH ?? ":memory:"));
+db.exec("CREATE TABLE IF NOT EXISTS kv (key TEXT, field TEXT, value TEXT, expires INTEGER, PRIMARY KEY (key, field))");
 
-const redisStore = (redis: Redis): Store => ({
-  get: (key) => redis.get<string>(key),
-  set: async (key, value) => void (await redis.set(key, value, { ex: TTL })),
-  hset: async (key, field, value) =>
-    void (await redis
-      .pipeline()
-      .hset(key, { [field]: value })
-      .expire(key, TTL)
-      .exec()),
-  hgetall: async (key) => (await redis.hgetall<Record<string, string>>(key)) ?? {},
-});
-
-const memory = ((globalThis as { memoryStore?: Map<string, unknown> }).memoryStore ??= new Map());
-const hash = (key: string) => (memory.get(key) as Record<string, string> | undefined) ?? {};
-
-const memoryStore: Store = {
-  get: async (key) => (memory.get(key) as string | undefined) ?? null,
-  set: async (key, value) => void memory.set(key, value),
-  hset: async (key, field, value) => void memory.set(key, { ...hash(key), [field]: value }),
-  hgetall: async (key) => hash(key),
+const write = (key: string, field: string, value: string) => {
+  db.prepare("DELETE FROM kv WHERE expires < ?").run(Date.now());
+  db.prepare("INSERT OR REPLACE INTO kv VALUES (?, ?, ?, ?)").run(key, field, value, Date.now() + TTL);
 };
 
-export const store: Store = process.env.UPSTASH_REDIS_REST_URL
-  ? redisStore(
-      new Redis({ url: process.env.UPSTASH_REDIS_REST_URL, token: process.env.UPSTASH_REDIS_REST_TOKEN, automaticDeserialization: false }),
-    )
-  : memoryStore;
+const rows = (key: string) =>
+  db.prepare("SELECT field, value FROM kv WHERE key = ? AND expires > ?").all(key, Date.now()) as { field: string; value: string }[];
+
+export const store = {
+  get: async (key: string) => rows(key).find((r) => r.field === "")?.value ?? null,
+  set: async (key: string, value: string) => write(key, "", value),
+  hset: async (key: string, field: string, value: string) => write(key, field, value),
+  hgetall: async (key: string) => Object.fromEntries(rows(key).flatMap((r) => (r.field ? [[r.field, r.value]] : []))),
+};

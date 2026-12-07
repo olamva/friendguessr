@@ -1,0 +1,6 @@
+[Unit]
+Description=Deploy Who Do You Know from origin/main
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /opt/who-do-you-know/deploy/deploy.sh

@@ -16,8 +16,8 @@ The host QR code opens the admin page on the phone of the host and carries the a
 
 ## Stack
 
-- Next.js (App Router) and TypeScript on Vercel. Use pnpm.
-- Upstash Redis for all state. Each room expires 24 hours after the last write.
+- Next.js (App Router) and TypeScript on one Oracle VM. Use pnpm.
+- A SQLite key-value table (`node:sqlite`) holds all state. Each key expires 24 hours after the last write. Without `STORE_PATH`, the table is in memory.
 - Phones poll the room state every second. There are no WebSockets.
 - A local Playwright script scrapes Facebook on the admin laptop.
 
@@ -78,7 +78,7 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 - If a tiebreaker vote is also a tie, play again with a new mystery person.
 - The player in first place is the champion.
 
-## Redis keys
+## Store keys
 
 | Key                              | Type | Content                                   |
 | -------------------------------- | ---- | ----------------------------------------- |
@@ -90,12 +90,11 @@ Only the admin writes `room:{code}`. Phones write only the votes hash, so there 
 
 ## Environment variables
 
-| Name                       | Where        | Value                                |
-| -------------------------- | ------------ | ------------------------------------ |
-| `UPSTASH_REDIS_REST_URL`   | Vercel       | `<fill in from the Upstash console>` |
-| `UPSTASH_REDIS_REST_TOKEN` | Vercel       | `<fill in from the Upstash console>` |
-| `APP_URL`                  | Admin laptop | `<the deployed URL>`                 |
-| `ROOM_ADMIN_KEY`           | Admin laptop | `<shown when you create a room>`     |
+| Name             | Where        | Value                                |
+| ---------------- | ------------ | ------------------------------------ |
+| `STORE_PATH`     | Server       | `/var/lib/who-do-you-know/store.db`  |
+| `APP_URL`        | Admin laptop | `https://vennegjett.ola-vassbotn.no` |
+| `ROOM_ADMIN_KEY` | Admin laptop | `<shown when you create a room>`     |
 
 ## Risks
 

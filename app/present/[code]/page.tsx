@@ -33,7 +33,8 @@ interface HostPanelProps extends ViewProps {
 
 const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
   const friends = useFriends(room.code, adminKey);
-  const command = `pnpm scrape --room ${room.code} --key ${adminKey}`;
+  const url = ["localhost", "127.0.0.1"].includes(location.hostname) ? "" : ` --url ${location.origin}`;
+  const command = `pnpm scrape --room ${room.code} --key ${adminKey}${url}`;
   return (
     <Card className="fixed right-8 bottom-8 w-96">
       <CardContent className="flex flex-col gap-4">
