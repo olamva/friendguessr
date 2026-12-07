@@ -1,0 +1,168 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { deleteRoom, keys, masterAuthError, masterOverview, saveRoom } from "./server";
+import { store } from "./store";
+import type { Room } from "./types";
+
+const makeRoom = (code: string, overrides: Partial<Room> = {}): Room => ({
+  code,
+  adminKey: `key-${code}`,
+  phase: "lobby",
+  round: 0,
+  players: [],
+  turns: [],
+  current: 0,
+  tiebreakPoints: {},
+  ...overrides,
+});
+
+const created: string[] = [];
+const track = async (room: Room) => {
+  created.push(room.code);
+  await saveRoom(room);
+};
+
+const env = process.env as Record<string, string | undefined>;
+const origMasterKey = env.MASTER_ADMIN_KEY;
+const origNodeEnv = env.NODE_ENV;
+
+afterEach(async () => {
+  vi.useRealTimers();
+  for (const code of created.splice(0)) await store.delPrefix(keys.room(code));
+  (globalThis as { roomHosts?: Map<string, number> }).roomHosts?.clear();
+  if (origMasterKey === undefined) delete env.MASTER_ADMIN_KEY;
+  else env.MASTER_ADMIN_KEY = origMasterKey;
+  if (origNodeEnv === undefined) delete env.NODE_ENV;
+  else env.NODE_ENV = origNodeEnv;
+});
+
+describe("masterAuthError", () => {
+  it("allows open access in dev when MASTER_ADMIN_KEY is unset, and blocks in production", () => {
+    delete env.MASTER_ADMIN_KEY;
+    env.NODE_ENV = "development";
+    expect(masterAuthError(new Request("http://localhost/api/admin"))).toBeUndefined();
+
+    env.NODE_ENV = "production";
+    expect(masterAuthError(new Request("http://localhost/api/admin"))?.status).toBe(503);
+  });
+
+  it("requires a matching x-admin-key header when MASTER_ADMIN_KEY is set", () => {
+    env.MASTER_ADMIN_KEY = "super-secret";
+    expect(masterAuthError(new Request("http://localhost/api/admin"))?.status).toBe(403);
+    expect(masterAuthError(new Request("http://localhost/api/admin", { headers: { "x-admin-key": "wrong" } }))?.status).toBe(403);
+    expect(masterAuthError(new Request("http://localhost/api/admin", { headers: { "x-admin-key": "super-secret" } }))).toBeUndefined();
+  });
+});
+
+describe("masterOverview and deleteRoom", () => {
+  it("hides idle lobbies and returns non-idle games ordered by phase", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+    const hosts = ((globalThis as { roomHosts?: Map<string, number> }).roomHosts ??= new Map());
+
+    await track(makeRoom("IDLE"));
+    await track(makeRoom("HOST"));
+    hosts.set("HOST", 1);
+
+    vi.advanceTimersByTime(1000);
+    await track(makeRoom("SCRP"));
+    await store.set(keys.scraper("SCRP"), JSON.stringify({ at: Date.now() }));
+
+    await track(
+      makeRoom("PLAY", {
+        phase: "playing",
+        round: 1,
+        players: [{ id: "ola", name: "Ola Nordmann", profileUrl: "https://fb/ola" }],
+        turns: [
+          {
+            id: "t1",
+            round: 1,
+            tiebreak: false,
+            speakers: ["ola", "kari"],
+            ownerId: "ola",
+            mystery: { id: "m1", name: "Per" },
+            status: "voting",
+            manualVotes: {},
+            votes: {},
+          },
+        ],
+      }),
+    );
+
+    await track(makeRoom("DONE", { phase: "finished", round: 2 }));
+
+    const overview = await masterOverview();
+    expect(overview.games.map((g) => g.code)).toEqual(["PLAY", "SCRP", "HOST", "DONE"]);
+    expect(overview.games[0]).toMatchObject({
+      code: "PLAY",
+      phase: "playing",
+      turnStatus: "voting",
+      turnNumber: 1,
+      turnsInRound: 1,
+      adminKey: "key-PLAY",
+    });
+    expect(overview.games[1]).toMatchObject({ code: "SCRP", scraperRunning: true });
+    expect(overview.games[2]).toMatchObject({ code: "HOST", hostOnline: true });
+  });
+
+  it("aggregates imported friend lists across rooms and skips hidden or failed imports", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+    await track(
+      makeRoom("R1", {
+        players: [
+          { id: "ola", name: "Ola Nordmann", profileUrl: "https://fb/ola" },
+          { id: "kari", name: "Kari Hansen", profileUrl: "https://fb/kari" },
+        ],
+      }),
+    );
+    await store.set(keys.friends("R1", "ola"), JSON.stringify({ friends: [{ id: "f1", name: "A" }], family: [] }));
+    await store.hset(keys.imports("R1"), "ola", "imported");
+    await store.hset(keys.imports("R1"), "kari", "hidden");
+    await store.hset(keys.photos("R1"), "ola", "https://cdn/ola.jpg");
+
+    vi.advanceTimersByTime(1000);
+    await track(
+      makeRoom("R2", {
+        players: [{ id: "ola", name: "Ola Nordmann", profileUrl: "https://fb/ola" }],
+      }),
+    );
+    await store.set(
+      keys.friends("R2", "ola"),
+      JSON.stringify({
+        friends: [
+          { id: "f1", name: "A" },
+          { id: "f2", name: "B" },
+        ],
+        family: [{ id: "fam1", name: "Mor" }],
+      }),
+    );
+    await store.hset(keys.imports("R2"), "ola", "imported");
+
+    const overview = await masterOverview();
+    expect(overview.importedPlayers).toHaveLength(1);
+    expect(overview.importedPlayers[0]).toMatchObject({
+      id: "ola",
+      name: "Ola Nordmann",
+      photoUrl: "https://cdn/ola.jpg",
+      friendCount: 2,
+      familyCount: 1,
+      rooms: ["R1", "R2"],
+    });
+  });
+
+  it("deletes a room and all its subkeys without touching other rooms", async () => {
+    await track(makeRoom("DEL1", { players: [{ id: "ola", name: "Ola", profileUrl: "https://fb/ola" }] }));
+    await store.set(keys.friends("DEL1", "ola"), JSON.stringify({ friends: [{ id: "f1", name: "A" }], family: [] }));
+    await store.hset(keys.imports("DEL1"), "ola", "imported");
+
+    await track(makeRoom("KEEP", { players: [{ id: "per", name: "Per", profileUrl: "https://fb/per" }] }));
+    await store.set(keys.friends("KEEP", "per"), JSON.stringify({ friends: [{ id: "f2", name: "B" }], family: [] }));
+
+    expect(await deleteRoom("NOPE")).toBe(false);
+    expect(await deleteRoom("del1")).toBe(true);
+
+    const overview = await masterOverview();
+    expect(overview.games.map((g) => g.code)).toEqual(["KEEP"]);
+    expect(overview.importedPlayers.map((p) => p.id)).toEqual(["per"]);
+  });
+});
