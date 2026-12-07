@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { places, publicTurn, rank, scoreboard, tiedGroup } from "./game";
@@ -24,7 +25,14 @@ export const keys = {
   photos: (code: string) => `room:${code}:photos`,
   votes: (code: string, turnId: string) => `room:${code}:votes:${turnId}`,
   joins: (code: string) => `room:${code}:joins`,
+  mac: "scraper:mac",
 };
+
+export const wakeMac = () =>
+  process.env.MAC_SSH &&
+  void execFile("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", process.env.MAC_SSH], (error) =>
+    store.set(keys.mac, error ? "down" : "up"),
+  );
 
 export const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -84,15 +92,17 @@ export const currentVotes = async (room: Room) => {
 };
 
 export const view = async (room: Room): Promise<RoomView> => {
-  const [imports, votes, beat, me, photos] = await Promise.all([
+  const [imports, votes, beat, me, photos, mac] = await Promise.all([
     store.hgetall(keys.imports(room.code)),
     currentVotes(room),
     store.get(keys.scraper(room.code)),
     store.get(keys.me(room.code)),
     store.hgetall(keys.photos(room.code)),
+    store.get(keys.mac),
   ]);
   const scraper = beat ? (JSON.parse(beat) as { at: number; current?: string }) : undefined;
-  const scraperRunning = !!scraper && Date.now() - scraper.at < 15_000;
+  const beating = !!scraper && Date.now() - scraper.at < 15_000;
+  const scraperRunning = beating || (!!process.env.MAC_SSH && mac === "up");
   const turn = room.turns[room.current];
   const roundTurns = room.turns.filter((t) => t.round === turn?.round && !t.tiebreak);
   const points = scoreboard(room.turns);
@@ -104,7 +114,7 @@ export const view = async (room: Room): Promise<RoomView> => {
     players: room.players.map((p) => ({
       ...p,
       photoUrl: p.photoUrl ?? photos[p.id],
-      importStatus: (imports[p.id] as ImportStatus) ?? (scraperRunning && scraper?.current === p.id ? "importing" : "pending"),
+      importStatus: (imports[p.id] as ImportStatus) ?? (beating && scraper?.current === p.id ? "importing" : "pending"),
     })),
     scraperRunning,
     friendsVersion: me?.length ?? 0,
