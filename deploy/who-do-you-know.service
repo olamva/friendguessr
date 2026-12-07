@@ -1,0 +1,14 @@
+[Unit]
+Description=Who Do You Know game
+After=network.target
+
+[Service]
+User=who-do-you-know
+WorkingDirectory=/opt/who-do-you-know
+Environment=NODE_ENV=production STORE_PATH=/var/lib/who-do-you-know/store.db
+StateDirectory=who-do-you-know
+ExecStart=/opt/who-do-you-know/node_modules/.bin/next start --hostname 127.0.0.1 --port 3100
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
