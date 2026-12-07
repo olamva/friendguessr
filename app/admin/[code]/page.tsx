@@ -40,8 +40,10 @@ interface ImportBadgeProps {
 const ImportBadge = ({ status }: ImportBadgeProps) =>
   status === "imported" ? (
     <Check aria-label="Imported" className="size-4 text-good" />
-  ) : status === "pending" ? (
+  ) : status === "importing" ? (
     <Loader2 aria-label="Importing" className="size-4 animate-spin text-muted-foreground" />
+  ) : status === "pending" ? (
+    <Badge variant="secondary">Queued</Badge>
   ) : (
     <Badge className="bg-bad/15 text-bad">{status === "hidden" ? "Hidden list" : "Failed"}</Badge>
   );
@@ -85,11 +87,13 @@ const Lobby = ({ room, act, busy, adminKey }: LobbyProps) => {
   }, [room.code, adminKey]);
 
   const candidates = friends.filter((f) => !room.players.some((p) => p.id === f.id));
-  const importing = room.players.some((p) => p.importStatus === "pending");
+  const importing = room.players.some((p) => p.importStatus === "pending" || p.importStatus === "importing");
+  const stopped = !room.scraperRunning && (friends.length === 0 || importing);
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-      {friends.length === 0 ? (
+      {stopped && <p className="-mb-4 text-sm text-bad">Scraper not running. Run this command:</p>}
+      {friends.length === 0 || stopped ? (
         <Command text={`pnpm scrape --room ${room.code} --key ${adminKey}`} />
       ) : (
         <Collapsible>

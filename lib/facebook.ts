@@ -69,3 +69,16 @@ export const parseProfileLinks = (links: RawLink[], ownerId: string): Friend[] =
   }
   return [...people.values()].filter((p) => p.name);
 };
+
+const sharedLength = (a: Friend[], b: Friend[]) => {
+  let n = 0;
+  while (n < Math.min(a.length, b.length) && a[n].id === b[n].id) n++;
+  return n;
+};
+
+export const withoutPages = (friends: Friend[], family: Friend[] = []) => {
+  const tail = sharedLength(friends.toReversed(), family.toReversed());
+  const head = Math.min(sharedLength(friends, family), family.length - tail);
+  const pictured = (list: Friend[]) => list.filter((f) => f.photoUrl);
+  return { friends: pictured(friends.slice(0, friends.length - tail)), family: pictured(family.slice(head, family.length - tail)) };
+};

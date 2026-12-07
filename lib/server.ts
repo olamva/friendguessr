@@ -8,6 +8,7 @@ export const keys = {
   me: (code: string) => `room:${code}:me`,
   friends: (code: string, id: string) => `room:${code}:friends:${id}`,
   imports: (code: string) => `room:${code}:imports`,
+  scraper: (code: string) => `room:${code}:scraper`,
   votes: (code: string, turnId: string) => `room:${code}:votes:${turnId}`,
 };
 
@@ -47,7 +48,13 @@ export const currentVotes = async (room: Room) => {
 };
 
 export const view = async (room: Room): Promise<RoomView> => {
-  const [imports, votes] = await Promise.all([store.hgetall(keys.imports(room.code)), currentVotes(room)]);
+  const [imports, votes, beat] = await Promise.all([
+    store.hgetall(keys.imports(room.code)),
+    currentVotes(room),
+    store.get(keys.scraper(room.code)),
+  ]);
+  const scraper = beat ? (JSON.parse(beat) as { at: number; current?: string }) : undefined;
+  const scraperRunning = !!scraper && Date.now() - scraper.at < 15_000;
   const turn = room.turns[room.current];
   const roundTurns = room.turns.filter((t) => t.round === turn?.round && !t.tiebreak);
   const points = scoreboard(room.turns);
@@ -57,7 +64,11 @@ export const view = async (room: Room): Promise<RoomView> => {
     code: room.code,
     phase: room.phase,
     round: room.round,
-    players: room.players.map((p) => ({ ...p, importStatus: (imports[p.id] as ImportStatus) ?? "pending" })),
+    players: room.players.map((p) => ({
+      ...p,
+      importStatus: (imports[p.id] as ImportStatus) ?? (scraperRunning && scraper?.current === p.id ? "importing" : "pending"),
+    })),
+    scraperRunning,
     turn: turn && (turn.status === "revealed" ? { ...hidden, ownerId } : { ...hidden, mystery: { photoUrl: turn.mystery.photoUrl } }),
     turnNumber: turn && !turn.tiebreak ? roundTurns.indexOf(turn) + 1 : 0,
     turnsInRound: roundTurns.length,
