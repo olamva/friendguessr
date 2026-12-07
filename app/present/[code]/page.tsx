@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { nameOf, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
-import { Board, Person, PlayerName, Qr, roundLabel, speakerTint, voteCounts } from "@/components/game";
+import { Board, Person, PlayerName, Presenters, Qr, roundLabel, speakerTint, voteCounts } from "@/components/game";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -44,8 +44,8 @@ const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
             <Button
               variant="ghost"
               size="icon-lg"
-              aria-label="Copy the scraper command"
-              onClick={() => navigator.clipboard.writeText(command).then(() => toast.success("Copied"))}
+              aria-label="Kopier skraperkommandoen"
+              onClick={() => navigator.clipboard.writeText(command).then(() => toast.success("Kopiert"))}
             >
               <Copy />
             </Button>
@@ -54,9 +54,9 @@ const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
         <div className="flex items-center gap-5">
           {origin && <Qr url={`${origin}/admin/${room.code}#${adminKey}`} className="size-32" />}
           <div className="flex flex-col items-start gap-3">
-            <span className="text-xl font-semibold">Host on your phone</span>
+            <span className="text-xl font-semibold">Led spillet fra mobilen</span>
             <Button variant="secondary" size="xl" nativeButton={false} render={<a href={`/admin/${room.code}`} />}>
-              <Smartphone /> Host here
+              <Smartphone /> Led herfra
             </Button>
           </div>
         </div>
@@ -123,7 +123,7 @@ const Turn = ({ room }: ViewProps) => {
         </span>
         {revealed && (
           <span className="text-4xl font-bold">
-            <span className="text-7xl font-black tabular-nums">{counts[id] ?? 0}</span> {counts[id] === 1 ? "vote" : "votes"}
+            <span className="text-7xl font-black tabular-nums">{counts[id] ?? 0}</span> {counts[id] === 1 ? "stemme" : "stemmer"}
           </span>
         )}
       </div>
@@ -147,7 +147,7 @@ const Turn = ({ room }: ViewProps) => {
       </div>
       <div className={cn("mx-auto flex w-full max-w-2xl flex-col items-center gap-3", turn.status !== "voting" && "invisible")}>
         <div className="text-4xl font-bold tabular-nums">
-          {room.voted.length} / {voters} votes
+          {room.voted.length} / {voters} stemmer
         </div>
         <Progress value={voters ? (room.voted.length / voters) * 100 : 0} className="w-full [&_[data-slot=progress-track]]:h-3" />
       </div>
@@ -186,18 +186,24 @@ const PresentPage = ({ params }: PresentPageProps) => {
       <header className="flex h-12 items-center gap-6 text-2xl text-muted-foreground">
         <span className="flex-1">
           {room.phase === "playing" && room.turn && roundLabel(room)}
-          {room.phase === "leaderboard" && `Round ${room.round}`}
+          {room.phase === "leaderboard" && `Runde ${room.round}`}
         </span>
         {room.phase !== "lobby" && <span className="font-mono font-bold tracking-widest">{room.code}</span>}
         {adminKey && room.phase !== "lobby" && (
           <Button variant="secondary" size="xl" nativeButton={false} render={<a href={`/admin/${room.code}`} />}>
-            <Smartphone /> Host
+            <Smartphone /> Vert
           </Button>
         )}
       </header>
       {error && <p className="text-center text-xl text-bad">{error}</p>}
       {room.phase === "lobby" && <Lobby room={room} adminKey={adminKey} />}
-      {room.phase === "playing" && room.turn && <Turn room={room} />}
+      {room.phase === "playing" &&
+        room.turn &&
+        (room.turn.status === "intro" ? (
+          <Presenters room={room} className="mx-auto w-full max-w-6xl flex-1 justify-center text-7xl" />
+        ) : (
+          <Turn room={room} />
+        ))}
       {room.phase === "leaderboard" && (
         <div className="flex flex-1 items-center justify-center">
           <Board room={room} className="w-full max-w-3xl text-4xl [&_td]:px-4 [&_td]:py-4" />

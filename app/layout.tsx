@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-export const metadata: Metadata = { title: "Who Do You Know?" };
+export const metadata: Metadata = { title: "Hvem kjenner du?" };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 interface LayoutProps {
@@ -11,7 +11,7 @@ interface LayoutProps {
 }
 
 const RootLayout = ({ children }: LayoutProps) => (
-  <html lang="en" className="dark">
+  <html lang="nb" className="dark">
     <body>
       {children}
       <Toaster theme="dark" position="top-center" />

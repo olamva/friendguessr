@@ -1,4 +1,4 @@
-import type { Friend, FriendData, Player, Turn } from "./types";
+import type { Friend, FriendData, Player, PublicTurn, Turn } from "./types";
 
 type Rand = () => number;
 type DataMap = Record<string, FriendData | undefined>;
@@ -70,7 +70,7 @@ const newTurn = (round: number, tiebreak: boolean, speakers: string[], ownerId: 
   speakers,
   ownerId,
   mystery,
-  status: "stage",
+  status: "intro",
   manualVotes: {},
   votes: {},
 });
@@ -85,7 +85,7 @@ export const buildRound = (
   rand: Rand = Math.random,
   exclude: string[] = [],
 ): Turn[] => {
-  if (players.length < 3) throw new Error("Add at least three players.");
+  if (players.length < 3) throw new Error("Legg til minst tre spillere.");
   const played = history.filter((t) => !t.tiebreak);
   const pastPairs = new Set(played.map((t) => pairKey(t.speakers[0], t.speakers[1])));
   const talks = countBy(played.flatMap((t) => t.speakers));
@@ -139,7 +139,7 @@ export const buildRound = (
     const turns = assign(pairs);
     if (turns) [best, bestRepeats] = [turns, repeats];
   }
-  if (!best) throw new Error("No valid mystery person for some pairs. Import more friend lists.");
+  if (!best) throw new Error("Fant ingen gyldig mysterieperson for noen par. Importer flere vennelister.");
   return best;
 };
 
@@ -167,7 +167,7 @@ export const buildTiebreak = (
       if (mystery) return newTurn(round, true, shuffle(pair, rand), ownerId, mystery);
     }
   }
-  throw new Error("No valid mystery person for the tiebreaker.");
+  throw new Error("Fant ingen gyldig mysterieperson for omspillet.");
 };
 
 export const scoreboard = (turns: Turn[]) => {
@@ -202,3 +202,8 @@ export const tiebreakWinner = (turn: Turn) => {
   const leaders = turn.speakers.filter((id) => (counts[id] ?? 0) === top);
   return leaders.length === 1 ? leaders[0] : undefined;
 };
+
+export const publicTurn = ({ ownerId, manualVotes, mystery, ...turn }: Turn): PublicTurn =>
+  turn.status === "revealed"
+    ? { ...turn, ownerId, mystery }
+    : { ...turn, mystery: turn.status === "intro" ? {} : { photoUrl: mystery.photoUrl } };

@@ -54,10 +54,11 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 ## Turn flow
 
-1. **Stage** — The screen shows the two players and the photo of the mystery person. The name stays hidden until the reveal. The players talk.
-2. **Vote** — The admin opens the vote. All players not on stage vote on their phones. The screen shows the vote count, but not the split.
-3. **Manual votes** — The admin page lists the voters who did not vote yet. The admin can vote for them. A manual vote replaces the phone vote of that voter.
-4. **Reveal** — The admin closes the vote. The screen shows the real friend, the vote split and the points.
+1. **Intro** — The screen and the phones show the two players who present now. The photo stays hidden. The admin shows the photo.
+2. **Stage** — The screen shows the two players and the photo of the mystery person. The name stays hidden until the reveal. The players talk.
+3. **Vote** — The admin opens the vote. All players not on stage vote on their phones. The screen shows the vote count, but not the split.
+4. **Manual votes** — The admin page lists the voters who did not vote yet. The admin can vote for them. A manual vote replaces the phone vote of that voter.
+5. **Reveal** — The admin closes the vote. The screen shows the real friend, the vote split and the points.
 
 ## Scoring
 
@@ -67,8 +68,8 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 ## Rounds and leaderboard
 
 - A game has 1 round by default.
-- After each round, the screen shows the leaderboard. The admin then picks "Continue playing" or "Finish".
-- "Continue playing" adds one more round.
+- After each round, the screen shows the leaderboard. The admin then picks "Neste runde" or "Avslutt".
+- "Neste runde" adds one more round.
 
 ## Tiebreaker
 
