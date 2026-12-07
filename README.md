@@ -44,6 +44,12 @@ Do these steps on your own laptop, not on the server.
 
 On production, the command includes `--url https://vennegjett.ola-vassbotn.no`. Without `--url` or `APP_URL`, the scraper sends to `http://localhost:3000`.
 
+On production, each new room starts a headless scraper on the VM because the unit sets `SCRAPER_AUTOSTART`. The VM keeps its own Facebook session in `/opt/who-do-you-know/.fb-profile/`. To renew it, run `pnpm scrape login` on your Mac, then copy the cookies:
+
+```sh
+pnpm --silent scrape export | ssh ubuntu@82.70.43.201 'cd /opt/who-do-you-know && sudo -u who-do-you-know -H pnpm --silent scrape import'
+```
+
 The scraper saves each list in `.fb-cache/`. Later runs upload the saved list and do not open Facebook. Add `--force` to read Facebook again.
 
 ## Play

@@ -41,7 +41,7 @@ const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
     <Card className="fixed right-12 bottom-12 w-96">
       <CardContent className="flex flex-col gap-4">
         {stopped && (
-          <div className="flex items-center gap-2 rounded-md bg-muted py-1 pr-1 pl-3 font-mono text-xs">
+          <div className="flex items-center gap-2 rounded-md bg-muted py-1 pr-1 pl-3 font-mono text-[0.75em]">
             <span className="min-w-0 flex-1 truncate">{command}</span>
             <Button
               variant="ghost"
@@ -57,7 +57,7 @@ const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
           <div className="flex items-center gap-5">
             {origin && <Qr url={`${origin}/admin/${room.code}#${adminKey}`} className="size-28" />}
             <div className="flex flex-col items-start gap-3">
-              <span className="text-lg font-medium">Led spillet fra mobilen</span>
+              <span className="text-[1.125em] font-medium">Led spillet fra mobilen</span>
               <Button variant="outline" size="lg" nativeButton={false} render={<a href={`/admin/${room.code}`} />}>
                 <Smartphone /> Led herfra
               </Button>
@@ -78,27 +78,27 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
   const count = room.players.length;
   const layout =
     count > 12
-      ? { max: 7, tile: "w-40", avatar: "size-24", name: "text-2xl" }
+      ? { max: 7, tile: "w-40", avatar: "size-24", name: "text-[1.5em]" }
       : count > 6
-        ? { max: 6, tile: "w-44", avatar: "size-28", name: "text-3xl" }
-        : { max: 6, tile: "w-48", avatar: "size-36", name: "text-3xl" };
+        ? { max: 6, tile: "w-44", avatar: "size-28", name: "text-[1.875em]" }
+        : { max: 6, tile: "w-48", avatar: "size-36", name: "text-[1.875em]" };
   const perRow = Math.ceil(count / Math.ceil(count / layout.max));
   const rows = Array.from({ length: Math.ceil(count / perRow) }, (_, r) => room.players.slice(r * perRow, (r + 1) * perRow));
   return (
     <div className="grid flex-1 grid-cols-[auto_1fr] items-center gap-24">
-      <Card className="w-[30rem]">
+      <Card className="w-120">
         <CardContent className="flex flex-col items-center gap-6">
-          {origin ? <Qr url={`${origin}/play/${room.code}`} className="size-[25rem]" /> : <div className="size-[25rem]" />}
+          {origin ? <Qr url={`${origin}/play/${room.code}`} className="size-100" /> : <div className="size-100" />}
           <div className={cn("flex flex-col items-center gap-1", !origin && "invisible")}>
-            <span className="font-mono text-2xl text-muted-foreground">{origin.replace(/^https?:\/\//, "")}/play/</span>
-            <span className="font-mono text-8xl font-semibold tracking-[0.2em]">{room.code}</span>
+            <span className="font-mono text-[1.5em] break-all text-muted-foreground">{origin.replace(/^https?:\/\//, "")}/play/</span>
+            <span className="font-mono text-[6em] font-semibold tracking-[0.2em]">{room.code}</span>
           </div>
         </CardContent>
       </Card>
       <section className="flex min-w-0 flex-col gap-16">
         <div className="flex flex-col gap-3">
-          <h1 className="text-7xl font-semibold tracking-tight">Hvem kjenner du?</h1>
-          <p className="text-3xl text-muted-foreground">
+          <h1 className="text-[4.5em] font-semibold tracking-tight">Hvem kjenner du?</h1>
+          <p className="text-[1.875em] text-muted-foreground">
             {count ? `${count} ${count === 1 ? "spiller" : "spillere"} er med. Skann koden for å bli med.` : "Skann koden for å bli med."}
           </p>
         </div>
@@ -115,7 +115,7 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
                       <Person
                         name={p.name}
                         photoUrl={p.photoUrl}
-                        className={cn(layout.avatar, "[&_[data-slot=avatar-fallback]]:text-3xl")}
+                        className={cn(layout.avatar, "[&_[data-slot=avatar-fallback]]:text-[1.875em]")}
                       />
                     </Hop>
                     <span className={cn("max-w-full truncate font-medium", layout.name)}>{nameOf(room, p.id)}</span>
@@ -149,15 +149,15 @@ const Turn = ({ room }: ViewProps) => {
     return (
       <Card key={id} className={cn("transition-opacity duration-500", revealed && !owner && "opacity-50")}>
         <CardContent className="flex min-h-80 flex-col items-center justify-center gap-6 text-center">
-          <Person name={player?.name} photoUrl={player?.photoUrl} className="size-36 [&_[data-slot=avatar-fallback]]:text-4xl" />
-          <span className="max-w-full truncate text-6xl font-semibold tracking-tight">{nameOf(room, id)}</span>
+          <Person name={player?.name} photoUrl={player?.photoUrl} className="size-36 [&_[data-slot=avatar-fallback]]:text-[2.25em]" />
+          <span className="max-w-full truncate text-[3.75em] font-semibold tracking-tight">{nameOf(room, id)}</span>
           {revealed && (
             <div className="flex flex-col items-center gap-4">
-              <span className="text-3xl text-muted-foreground tabular-nums">
+              <span className="text-[1.875em] text-muted-foreground tabular-nums">
                 {counts[id] ?? 0} {counts[id] === 1 ? "stemme" : "stemmer"}
               </span>
               {owner && (
-                <Badge className="h-11 gap-2 bg-good px-5 text-2xl text-black">
+                <Badge className="h-11 gap-2 bg-good px-5 text-[1.5em] text-black">
                   <Check className="size-6" strokeWidth={3} /> Ekte venn
                 </Badge>
               )}
@@ -171,15 +171,11 @@ const Turn = ({ room }: ViewProps) => {
     <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-16">
       {speaker(turn.speakers[0])}
       <div key={turn.id} className="flex animate-in flex-col items-center gap-8 duration-500 fade-in">
-        <Person
-          name={turn.mystery.name}
-          photoUrl={turn.mystery.photoUrl}
-          className="size-[min(48vh,30vw)] [&_[data-slot=avatar-fallback]]:text-8xl"
-        />
+        <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-120 [&_[data-slot=avatar-fallback]]:text-[6em]" />
         {revealed ? (
-          <h1 className="max-w-[30vw] text-center text-6xl font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>
+          <h1 className="max-w-120 text-center text-[3.75em] font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>
         ) : (
-          <p className="text-3xl text-muted-foreground">Stem på mobilen</p>
+          <p className="text-[1.875em] text-muted-foreground">Stem på mobilen</p>
         )}
       </div>
       {speaker(turn.speakers[1])}
@@ -194,12 +190,12 @@ const Champion = ({ room }: ViewProps) => {
       {champion && (
         <div className="flex animate-in flex-col items-center gap-6 duration-500 fade-in zoom-in-95">
           <Trophy className="size-24" />
-          <div className="text-8xl font-semibold tracking-tight">
+          <div className="text-[6em] font-semibold tracking-tight">
             <PlayerName room={room} id={champion} />
           </div>
         </div>
       )}
-      <Board room={room} className="w-full max-w-3xl text-4xl [&_td]:px-4 [&_td]:py-4" />
+      <Board room={room} className="w-full max-w-192 text-[2.25em] [&_td]:px-4 [&_td]:py-4" />
     </div>
   );
 };
@@ -214,9 +210,9 @@ const PresentPage = ({ params }: PresentPageProps) => {
   const [adminKey] = useAdminKey(code);
   if (!room) return <main className="grid h-dvh place-items-center text-2xl text-muted-foreground">{error ?? "…"}</main>;
   return (
-    <main className="flex min-h-dvh flex-col gap-8 p-12">
+    <main className="flex min-h-dvh flex-col gap-8 p-12 text-[length:var(--u)] [--radius:calc(var(--u)*0.625)] [--spacing:calc(var(--u)*0.25)] [--u:clamp(8px,min(0.85vw,1.5dvh),32px)]">
       {room.phase !== "lobby" && (
-        <header className="flex h-12 items-center gap-6 text-2xl text-muted-foreground">
+        <header className="flex h-12 items-center gap-6 text-[1.5em] text-muted-foreground">
           <span className="flex-1">
             {room.phase === "playing" && room.turn && roundLabel(room)}
             {room.phase === "leaderboard" && `Runde ${room.round}`}
@@ -229,18 +225,18 @@ const PresentPage = ({ params }: PresentPageProps) => {
           )}
         </header>
       )}
-      {error && <p className="text-center text-xl text-destructive">{error}</p>}
+      {error && <p className="text-center text-[1.25em] text-destructive">{error}</p>}
       {room.phase === "lobby" && <Lobby room={room} adminKey={adminKey} />}
       {room.phase === "playing" &&
         room.turn &&
         (room.turn.status === "intro" ? (
-          <Presenters room={room} className="mx-auto w-full max-w-6xl flex-1 justify-center text-7xl" />
+          <Presenters room={room} className="mx-auto w-full max-w-288 flex-1 justify-center text-[4.5em]" />
         ) : (
           <Turn room={room} />
         ))}
       {room.phase === "leaderboard" && (
         <div className="flex flex-1 items-center justify-center">
-          <Board room={room} className="w-full max-w-3xl text-4xl [&_td]:px-4 [&_td]:py-4" />
+          <Board room={room} className="w-full max-w-192 text-[2.25em] [&_td]:px-4 [&_td]:py-4" />
         </div>
       )}
       {room.phase === "finished" && <Champion room={room} />}
