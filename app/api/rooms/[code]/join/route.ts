@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { profileId, profileUrlOf } from "@/lib/facebook";
-import { fail, keys, loadRoom } from "@/lib/server";
+import { fail, keys, loadRoom, wakeMac } from "@/lib/server";
 import { store } from "@/lib/store";
 
 export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/join">) => {
@@ -13,6 +13,6 @@ export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[c
   if (room.players.some((p) => p.id === id)) return NextResponse.json({ voterId: id });
   if (room.phase !== "lobby" && room.phase !== "leaderboard") return fail("Vent til runden er ferdig.");
   const player = { name: name.trim().slice(0, 40), profileUrl: profileUrlOf(id), at: Date.now() };
-  await store.hsetnx(keys.joins(room.code), id, JSON.stringify(player));
+  if (await store.hsetnx(keys.joins(room.code), id, JSON.stringify(player))) wakeMac();
   return NextResponse.json({ voterId: id });
 };
