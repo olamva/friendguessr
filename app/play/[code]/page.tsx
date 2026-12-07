@@ -3,9 +3,9 @@
 import { Check, Ear, Hourglass, Mic, Trophy, X } from "lucide-react";
 import { use, useEffect, useState } from "react";
 import { cn } from "cn";
-import { nameOf, post, saved, useRoom } from "@/lib/client";
+import { post, saved, useRoom } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
-import { Board, Person, roundLabel, speakerSolid } from "@/components/game";
+import { Board, Person, PlayerName, roundLabel, speakerSolid } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -23,7 +23,7 @@ const Join = ({ room, onJoin }: JoinProps) =>
       <h2 className="py-2 text-center text-xl font-semibold">Who are you?</h2>
       {room.players.map((p) => (
         <Button key={p.id} variant="outline" size="xl" className="h-16 justify-start text-xl" onClick={() => onJoin(p.id)}>
-          {nameOf(room, p.id)}
+          <PlayerName room={room} id={p.id} />
         </Button>
       ))}
     </div>
@@ -81,7 +81,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
               disabled={pending}
               onClick={() => vote(id)}
             >
-              {nameOf(room, id)}
+              <PlayerName room={room} id={id} />
               {myPick === id && <Check className="size-7" strokeWidth={3} />}
             </Button>
           ))}
@@ -92,7 +92,9 @@ const Vote = ({ room, voterId }: VoteProps) => {
         <Card className={cn("mt-auto", !onStage && myPick && (right ? "bg-good/15 ring-good" : "bg-bad/15 ring-bad"))}>
           <CardContent className="flex flex-col items-center gap-2 py-2 text-center">
             <span className="text-sm text-muted-foreground">Real friend</span>
-            <span className="text-3xl font-extrabold">{nameOf(room, turn.ownerId!)}</span>
+            <span className="text-3xl font-extrabold">
+              <PlayerName room={room} id={turn.ownerId!} />
+            </span>
             {onStage ? (
               <Badge variant="secondary" className="h-8 px-3 text-base">
                 {received} {received === 1 ? "vote" : "votes"}
@@ -153,7 +155,9 @@ const PlayPage = ({ params }: PlayPageProps) => {
         <span className="font-mono text-lg font-bold tracking-widest text-muted-foreground">{room.code}</span>
         {known && (
           <div className="flex min-w-0 items-center gap-1">
-            <span className="truncate font-semibold">{nameOf(room, voterId)}</span>
+            <span className="truncate font-semibold">
+              <PlayerName room={room} id={voterId} />
+            </span>
             {room.phase !== "playing" && (
               <Button variant="ghost" size="lg" className="h-11 text-muted-foreground" onClick={() => join(null)}>
                 Switch
@@ -174,7 +178,9 @@ const PlayPage = ({ params }: PlayPageProps) => {
           {room.phase === "finished" && room.ranking[0] && (
             <div className="flex flex-col items-center gap-2 py-4 text-center">
               <Trophy className="size-10 text-primary" />
-              <span className="text-3xl font-black text-primary">{nameOf(room, room.ranking[0])}</span>
+              <span className="text-3xl font-black text-primary">
+                <PlayerName room={room} id={room.ranking[0]} />
+              </span>
             </div>
           )}
           {room.phase === "leaderboard" && <h2 className="text-center text-xl font-semibold">Round {room.round}</h2>}

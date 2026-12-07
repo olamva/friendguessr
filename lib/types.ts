@@ -15,6 +15,7 @@ export interface Player {
   id: string;
   name: string;
   profileUrl: string;
+  photoUrl?: string;
 }
 
 export type TurnStatus = "stage" | "voting" | "revealed";

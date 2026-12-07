@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { nameOf, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
-import { Board, Person, Qr, roundLabel, speakerTint, voteCounts } from "@/components/game";
+import { Board, Person, PlayerName, Qr, roundLabel, speakerTint, voteCounts } from "@/components/game";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -71,17 +71,17 @@ interface LobbyProps extends ViewProps {
 const Lobby = ({ room, adminKey }: LobbyProps) => {
   const origin = useOrigin();
   return (
-    <div className="flex flex-1 items-center justify-center gap-24">
-      <div className="flex flex-col items-center gap-4">
-        {origin && <Qr url={`${origin}/play/${room.code}`} className="size-[min(60vh,40vw)]" />}
-        <span className="text-3xl text-muted-foreground">Scan to join</span>
-      </div>
-      <div className="flex max-w-3xl flex-col gap-10">
-        <div className="font-mono text-9xl font-black tracking-[0.2em] text-primary">{room.code}</div>
+    <div className="flex flex-1 items-center justify-center gap-20">
+      {origin && <Qr url={`${origin}/play/${room.code}`} className="size-[min(60vh,36vw)]" />}
+      <div className="flex max-w-4xl flex-col gap-12">
+        <div className={cn("flex flex-wrap items-baseline", !origin && "invisible")}>
+          <span className="text-4xl text-muted-foreground">{origin.replace(/^https?:\/\//, "")}/play/</span>
+          <span className="font-mono text-9xl font-black tracking-widest text-primary">{room.code}</span>
+        </div>
         <div className="flex flex-wrap gap-3">
           {room.players.map((p) => (
-            <span key={p.id} className="animate-in rounded-full bg-secondary px-6 py-3 text-3xl font-semibold fade-in zoom-in-95">
-              {nameOf(room, p.id)}
+            <span key={p.id} className="animate-in rounded-full bg-secondary py-3 pr-6 pl-3 text-3xl font-semibold fade-in zoom-in-95">
+              <PlayerName room={room} id={p.id} />
             </span>
           ))}
         </div>
@@ -96,6 +96,7 @@ const Turn = ({ room }: ViewProps) => {
   const revealed = turn.status === "revealed";
   const counts = voteCounts(turn.votes);
   const voters = voterIds(room).length;
+  const player = (id: string) => room.players.find((p) => p.id === id);
   const speaker = (i: number) => {
     const id = turn.speakers[i];
     const owner = revealed && id === turn.ownerId;
@@ -109,11 +110,16 @@ const Turn = ({ room }: ViewProps) => {
           revealed && !owner && "bg-card text-muted-foreground",
         )}
       >
+        <Person name={player(id)?.name} photoUrl={player(id)?.photoUrl} className="size-32 [&_[data-slot=avatar-fallback]]:text-4xl" />
         <span className={cn("flex max-w-full items-center gap-3 text-6xl font-black", !revealed && "text-foreground")}>
           {owner && <Check className="size-14 shrink-0" strokeWidth={3} />}
           <span className="text-balance">{nameOf(room, id)}</span>
         </span>
-        {revealed && <span className="text-8xl font-black tabular-nums">{counts[id] ?? 0}</span>}
+        {revealed && (
+          <span className="text-4xl font-bold">
+            <span className="text-7xl font-black tabular-nums">{counts[id] ?? 0}</span> {counts[id] === 1 ? "vote" : "votes"}
+          </span>
+        )}
       </div>
     );
   };
@@ -150,7 +156,9 @@ const Champion = ({ room }: ViewProps) => {
       {champion && (
         <div className="flex animate-in flex-col items-center gap-6 duration-500 fade-in zoom-in-95">
           <Trophy className="size-28 text-primary" />
-          <div className="text-center text-8xl font-black tracking-tight text-primary">{nameOf(room, champion)}</div>
+          <div className="text-center text-8xl font-black tracking-tight text-primary">
+            <PlayerName room={room} id={champion} />
+          </div>
         </div>
       )}
       <Board room={room} className="w-full max-w-3xl text-4xl [&_td]:px-4 [&_td]:py-4" />

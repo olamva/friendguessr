@@ -3,7 +3,7 @@
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { cn } from "cn";
-import { playerRows } from "@/lib/client";
+import { nameOf } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,7 +17,7 @@ export const speakerPressed = [
 ];
 
 export const roundLabel = (room: RoomView) =>
-  room.turn?.tiebreak ? "Tiebreaker" : `Round ${room.turn?.round} · Turn ${room.turnNumber}/${room.turnsInRound}`;
+  room.turn?.tiebreak ? "Tiebreaker" : `Round ${room.turn?.round}, turn ${room.turnNumber} of ${room.turnsInRound}`;
 
 export const voteCounts = (votes: Record<string, string>) =>
   Object.values(votes).reduce<Record<string, number>>((acc, id) => ({ ...acc, [id]: (acc[id] ?? 0) + 1 }), {});
@@ -54,35 +54,21 @@ export const Qr = ({ url, className }: QrProps) => {
   return src ? <img src={src} alt={url} className={cn("rounded-xl bg-white", className)} /> : null;
 };
 
-interface BoardRow {
+interface PlayerNameProps {
+  room: Pick<RoomView, "players">;
   id: string;
-  name: string;
-  points: number;
-  place: number;
-}
-
-interface LeaderboardProps {
-  rows: BoardRow[];
-  highlight?: string;
   className?: string;
 }
 
-export const Leaderboard = ({ rows, highlight, className }: LeaderboardProps) =>
-  rows.length === 0 ? (
-    <p className="py-6 text-center text-muted-foreground">—</p>
-  ) : (
-    <Table className={cn("text-[length:inherit]", className)}>
-      <TableBody>
-        {rows.map((row) => (
-          <TableRow key={row.id} className={cn(row.id === highlight && "bg-primary/15")}>
-            <TableCell className="w-10 text-muted-foreground tabular-nums">{row.place}</TableCell>
-            <TableCell className="w-full truncate font-medium">{row.name}</TableCell>
-            <TableCell className="text-right font-bold tabular-nums">{row.points}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+export const PlayerName = ({ room, id, className }: PlayerNameProps) => {
+  const player = room.players.find((p) => p.id === id);
+  return (
+    <span className={cn("inline-flex max-w-full min-w-0 items-center gap-[0.5em]", className)}>
+      <Person name={player?.name} photoUrl={player?.photoUrl} className="size-[1.5em] [&_[data-slot=avatar-fallback]]:text-[0.5em]" />
+      <span className="truncate">{nameOf(room, id)}</span>
+    </span>
   );
+};
 
 interface BoardProps {
   room: RoomView;
@@ -93,7 +79,19 @@ interface BoardProps {
 export const Board = ({ room, highlight, className }: BoardProps) => (
   <Card className={cn("text-[length:inherit]", className)}>
     <CardContent>
-      <Leaderboard rows={playerRows(room)} highlight={highlight} />
+      <Table className="table-fixed text-[length:inherit]">
+        <TableBody>
+          {room.ranking.map((id) => (
+            <TableRow key={id} className={cn(id === highlight && "bg-primary/15")}>
+              <TableCell className="w-[2em] text-muted-foreground tabular-nums">{room.places[id]}</TableCell>
+              <TableCell className="font-medium">
+                <PlayerName room={room} id={id} />
+              </TableCell>
+              <TableCell className="w-[3em] text-right font-bold tabular-nums">{room.points[id] ?? 0}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </CardContent>
   </Card>
 );

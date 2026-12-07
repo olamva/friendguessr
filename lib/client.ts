@@ -97,6 +97,3 @@ export const nameOf = (room: Pick<RoomView, "players">, id: string) => {
 };
 
 export const voterIds = (room: RoomView) => room.players.map((p) => p.id).filter((id) => !room.turn?.speakers.includes(id));
-
-export const playerRows = (room: RoomView) =>
-  room.ranking.map((id) => ({ id, name: nameOf(room, id), points: room.points[id] ?? 0, place: room.places[id] }));

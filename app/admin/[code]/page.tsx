@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { isImporting, nameOf, post, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
-import { Board, Person, roundLabel, speakerPressed, speakerTint, voteCounts } from "@/components/game";
+import { Board, Person, PlayerName, roundLabel, speakerPressed, speakerTint, voteCounts } from "@/components/game";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -132,7 +132,9 @@ const Lobby = ({ room, act, busy, adminKey }: LobbyProps) => {
           <TableBody>
             {room.players.map((p) => (
               <TableRow key={p.id}>
-                <TableCell className="w-full max-w-0 truncate font-medium">{nameOf(room, p.id)}</TableCell>
+                <TableCell className="w-full max-w-0 truncate font-medium">
+                  <PlayerName room={room} id={p.id} />
+                </TableCell>
                 <TableCell>
                   <ImportBadge status={p.importStatus} />
                 </TableCell>
@@ -187,7 +189,9 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
                 owner ? "bg-good/15 text-good ring-2 ring-good" : speakerTint[i],
               )}
             >
-              <span className="text-lg font-bold text-foreground">{nameOf(room, id)}</span>
+              <span className="text-lg font-bold text-foreground">
+                <PlayerName room={room} id={id} />
+              </span>
               {turn.status === "revealed" && (
                 <span className="flex items-center gap-1 text-2xl font-black tabular-nums">
                   {counts[id] ?? 0}
@@ -210,7 +214,9 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
           {waiting.length > 0 && <h3 className="pt-2 text-sm text-muted-foreground">Waiting for</h3>}
           {waiting.map((id) => (
             <div key={id} className="flex min-h-12 items-center gap-3">
-              <span className="min-w-0 flex-1 truncate text-base font-medium">{nameOf(room, id)}</span>
+              <span className="min-w-0 flex-1 truncate text-base font-medium">
+                <PlayerName room={room} id={id} />
+              </span>
               <ToggleGroup
                 variant="outline"
                 spacing={0}
@@ -357,7 +363,9 @@ const AdminPage = ({ params }: AdminPageProps) => {
           {champion && (
             <div className="flex flex-col items-center gap-2 pt-4 text-center">
               <Trophy className="size-10 text-primary" />
-              <span className="text-3xl font-black text-primary">{nameOf(room, champion)}</span>
+              <span className="text-3xl font-black text-primary">
+                <PlayerName room={room} id={champion} />
+              </span>
             </div>
           )}
           <Board room={room} className="text-lg" />
