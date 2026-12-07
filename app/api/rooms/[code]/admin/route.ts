@@ -26,49 +26,54 @@ const startTiebreakOrFinish = async (room: Room) => {
 
 const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> = {
   addPlayer: (room, { name, profileUrl }) => {
-    if (room.phase !== "lobby" && room.phase !== "leaderboard") throw new Error("Add players between rounds.");
+    if (room.phase !== "lobby" && room.phase !== "leaderboard") throw new Error("Legg til spillere mellom rundene.");
     const id = profileUrl && profileId(profileUrl);
-    if (!name?.trim() || !id) throw new Error("Give a name and a valid Facebook profile URL.");
-    if (room.players.some((p) => p.id === id)) throw new Error("That player is already in the game.");
+    if (!name?.trim() || !id) throw new Error("Oppgi et navn og en gyldig Facebook-profillenke.");
+    if (room.players.some((p) => p.id === id)) throw new Error("Spilleren er allerede med.");
     room.players.push({ id, name: name.trim(), profileUrl: profileUrl! });
   },
   removePlayer: (room, { id }) => {
-    if (room.phase !== "lobby") throw new Error("Remove players only before the game starts.");
+    if (room.phase !== "lobby") throw new Error("Fjern spillere før spillet starter.");
     room.players = room.players.filter((p) => p.id !== id);
   },
   startRound: async (room) => {
-    if (room.phase !== "lobby" && room.phase !== "leaderboard") throw new Error("Finish the current round first.");
+    if (room.phase !== "lobby" && room.phase !== "leaderboard") throw new Error("Fullfør runden først.");
     const imports = await store.hgetall(keys.imports(room.code));
     const pending = room.players.filter((p) => !imports[p.id]).map((p) => p.name);
     if (pending.length)
-      throw new Error(`Import the friend lists first: run pnpm scrape players --room ${room.code}. Not imported: ${pending.join(", ")}.`);
+      throw new Error(`Importer vennelistene først. Kjør skraperkommandoen fra storskjermen. Ikke importert: ${pending.join(", ")}.`);
     const turns = buildRound(room.players, await loadData(room), room.turns, room.round + 1, undefined, room.usedMysteries);
     room.round += 1;
     room.current = room.turns.length;
     room.turns.push(...turns);
     room.phase = "playing";
   },
+  showPhoto: (room) => {
+    const turn = room.turns[room.current];
+    if (turn?.status !== "intro") throw new Error("Bildet vises allerede.");
+    turn.status = "stage";
+  },
   openVote: (room) => {
     const turn = room.turns[room.current];
-    if (turn?.status !== "stage") throw new Error("The vote is already open.");
+    if (turn?.status !== "stage") throw new Error("Vis bildet før du åpner avstemningen.");
     turn.status = "voting";
   },
   setVote: (room, { voterId, choice }) => {
     const turn = room.turns[room.current];
-    if (turn?.status !== "voting" || !voterId) throw new Error("Open the vote first.");
-    if (turn.speakers.includes(voterId)) throw new Error("Players on stage cannot vote.");
+    if (turn?.status !== "voting" || !voterId) throw new Error("Åpne avstemningen først.");
+    if (turn.speakers.includes(voterId)) throw new Error("Spillere på scenen kan ikke stemme.");
     if (choice) turn.manualVotes[voterId] = choice;
     else delete turn.manualVotes[voterId];
   },
   reveal: async (room) => {
     const turn = room.turns[room.current];
-    if (turn?.status !== "voting") throw new Error("Open the vote first.");
+    if (turn?.status !== "voting") throw new Error("Åpne avstemningen først.");
     turn.votes = await currentVotes(room);
     turn.status = "revealed";
   },
   next: async (room) => {
     const turn = room.turns[room.current];
-    if (turn?.status !== "revealed") throw new Error("Reveal the answer first.");
+    if (turn?.status !== "revealed") throw new Error("Vis svaret først.");
     if (turn.tiebreak) {
       const winner = tiebreakWinner(turn);
       const left =
@@ -85,12 +90,12 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
     else room.phase = "leaderboard";
   },
   finish: (room) => {
-    if (room.phase !== "leaderboard") throw new Error("Finish the current round first.");
+    if (room.phase !== "leaderboard") throw new Error("Fullfør runden først.");
     return startTiebreakOrFinish(room);
   },
   end: (room) => void (room.phase = "finished"),
   newGame: (room, { keepPlayers }) => {
-    if (room.phase !== "finished") throw new Error("Finish the game first.");
+    if (room.phase !== "finished") throw new Error("Avslutt spillet først.");
     const usedMysteries = [...(room.usedMysteries ?? []), ...room.turns.map((t) => t.mystery.id)];
     Object.assign(room, {
       phase: "lobby",
@@ -106,10 +111,10 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
 
 export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/admin">) => {
   const room = await adminRoom(req, (await params).code);
-  if (!room) return fail("Wrong room code or admin key", 403);
+  if (!room) return fail("Feil romkode eller adminnøkkel", 403);
   const body = (await req.json()) as Body;
   const action = actions[body.action];
-  if (!action) return fail("Unknown action");
+  if (!action) return fail("Ukjent handling");
   try {
     await action(room, body);
   } catch (error) {

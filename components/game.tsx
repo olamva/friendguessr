@@ -17,7 +17,7 @@ export const speakerPressed = [
 ];
 
 export const roundLabel = (room: RoomView) =>
-  room.turn?.tiebreak ? "Tiebreaker" : `Round ${room.turn?.round}, turn ${room.turnNumber} of ${room.turnsInRound}`;
+  room.turn?.tiebreak ? "Omspill" : `Runde ${room.turn?.round}, tur ${room.turnNumber} av ${room.turnsInRound}`;
 
 export const voteCounts = (votes: Record<string, string>) =>
   Object.values(votes).reduce<Record<string, number>>((acc, id) => ({ ...acc, [id]: (acc[id] ?? 0) + 1 }), {});
@@ -30,7 +30,7 @@ interface PersonProps {
 
 export const Person = ({ name, photoUrl, className }: PersonProps) => (
   <Avatar className={className}>
-    <AvatarImage src={photoUrl} alt={name ?? "Mystery person"} referrerPolicy="no-referrer" />
+    <AvatarImage src={photoUrl} alt={name ?? "Mysterieperson"} referrerPolicy="no-referrer" />
     <AvatarFallback className="font-semibold">
       {name
         ? name
@@ -69,6 +69,28 @@ export const PlayerName = ({ room, id, className }: PlayerNameProps) => {
     </span>
   );
 };
+
+interface PresentersProps {
+  room: RoomView;
+  className?: string;
+}
+
+export const Presenters = ({ room, className }: PresentersProps) => (
+  <div className={cn("flex animate-in flex-col items-center gap-[0.75em] text-center duration-500 fade-in zoom-in-95", className)}>
+    <h2 className="text-[0.6em] font-semibold text-muted-foreground">Nå presenterer</h2>
+    <div className="grid w-full grid-cols-2 gap-[0.5em]">
+      {room.turn?.speakers.map((id, i) => {
+        const player = room.players.find((p) => p.id === id);
+        return (
+          <div key={id} className={cn("flex min-w-0 flex-col items-center gap-[0.4em] rounded-[0.5em] p-[0.6em]", speakerTint[i])}>
+            <Person name={player?.name} photoUrl={player?.photoUrl} className="size-[3em] [&_[data-slot=avatar-fallback]]:text-[1em]" />
+            <span className="max-w-full truncate font-black text-foreground">{nameOf(room, id)}</span>
+          </div>
+        );
+      })}
+    </div>
+  </div>
+);
 
 interface BoardProps {
   room: RoomView;

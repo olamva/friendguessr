@@ -16,7 +16,7 @@ export const useRoom = (code: string) => {
         if (res.ok) [setRoom(body), setError(undefined)];
         else setError(body.error);
       } catch {
-        if (alive) setError("Connection lost. Trying again.");
+        if (alive) setError("Mistet forbindelsen. Prøver igjen.");
       }
     };
     load();

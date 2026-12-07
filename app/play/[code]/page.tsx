@@ -5,7 +5,7 @@ import { use, useEffect, useState } from "react";
 import { cn } from "cn";
 import { post, saved, useRoom } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
-import { Board, Person, PlayerName, roundLabel, speakerSolid } from "@/components/game";
+import { Board, Person, PlayerName, Presenters, roundLabel, speakerSolid } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,10 +17,10 @@ interface JoinProps {
 
 const Join = ({ room, onJoin }: JoinProps) =>
   room.players.length === 0 ? (
-    <Status icon={<Hourglass />} text="Waiting for players" />
+    <Status icon={<Hourglass />} text="Venter på spillere" />
   ) : (
     <div className="flex flex-col gap-3">
-      <h2 className="py-2 text-center text-xl font-semibold">Who are you?</h2>
+      <h2 className="py-2 text-center text-xl font-semibold">Hvem er du?</h2>
       {room.players.map((p) => (
         <Button key={p.id} variant="outline" size="xl" className="h-16 justify-start text-xl" onClick={() => onJoin(p.id)}>
           <PlayerName room={room} id={p.id} />
@@ -61,11 +61,15 @@ const Vote = ({ room, voterId }: VoteProps) => {
     <div className="flex flex-1 animate-in flex-col gap-4 fade-in">
       <div className="flex flex-col items-center gap-3 text-center">
         <span className="text-sm text-muted-foreground">{roundLabel(room)}</span>
-        <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-40 [&_[data-slot=avatar-fallback]]:text-4xl" />
+        {turn.status === "intro" ? (
+          <Presenters room={room} className="w-full pt-4 text-3xl" />
+        ) : (
+          <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-40 [&_[data-slot=avatar-fallback]]:text-4xl" />
+        )}
         {turn.mystery.name && <h2 className="text-2xl font-extrabold tracking-tight text-balance">{turn.mystery.name}</h2>}
       </div>
-      {onStage && turn.status !== "revealed" && <Status icon={<Mic />} text="You are on stage" className="text-primary" />}
-      {!onStage && turn.status === "stage" && <Status icon={<Ear />} text="Listen" />}
+      {onStage && turn.status !== "revealed" && <Status icon={<Mic />} text="Du er på scenen" className="text-primary" />}
+      {!onStage && turn.status === "stage" && <Status icon={<Ear />} text="Lytt" />}
       {!onStage && turn.status === "voting" && (
         <div className="mt-auto flex flex-col gap-3">
           {turn.speakers.map((id, i) => (
@@ -91,18 +95,18 @@ const Vote = ({ room, voterId }: VoteProps) => {
       {turn.status === "revealed" && (
         <Card className={cn("mt-auto", !onStage && myPick && (right ? "bg-good/15 ring-good" : "bg-bad/15 ring-bad"))}>
           <CardContent className="flex flex-col items-center gap-2 py-2 text-center">
-            <span className="text-sm text-muted-foreground">Real friend</span>
+            <span className="text-sm text-muted-foreground">Ekte venn</span>
             <span className="text-3xl font-extrabold">
               <PlayerName room={room} id={turn.ownerId!} />
             </span>
             {onStage ? (
               <Badge variant="secondary" className="h-8 px-3 text-base">
-                {received} {received === 1 ? "vote" : "votes"}
+                {received} {received === 1 ? "stemme" : "stemmer"}
               </Badge>
             ) : myPick ? (
               <Badge className={cn("h-8 px-3 text-base", right ? "bg-good text-background" : "bg-bad text-background")}>
                 {right ? <Check /> : <X />}
-                {right ? "+1" : "Wrong"}
+                {right ? "+1" : "Feil"}
               </Badge>
             ) : null}
           </CardContent>
@@ -160,7 +164,7 @@ const PlayPage = ({ params }: PlayPageProps) => {
             </span>
             {room.phase !== "playing" && (
               <Button variant="ghost" size="lg" className="h-11 text-muted-foreground" onClick={() => join(null)}>
-                Switch
+                Bytt
               </Button>
             )}
           </div>
@@ -170,7 +174,7 @@ const PlayPage = ({ params }: PlayPageProps) => {
       {!known ? (
         <Join room={room} onJoin={join} />
       ) : room.phase === "lobby" ? (
-        <Status icon={<Hourglass />} text="Waiting for host" />
+        <Status icon={<Hourglass />} text="Venter på verten" />
       ) : room.phase === "playing" && room.turn ? (
         <Vote key={room.turn.id} room={room} voterId={voterId} />
       ) : (
@@ -183,7 +187,7 @@ const PlayPage = ({ params }: PlayPageProps) => {
               </span>
             </div>
           )}
-          {room.phase === "leaderboard" && <h2 className="text-center text-xl font-semibold">Round {room.round}</h2>}
+          {room.phase === "leaderboard" && <h2 className="text-center text-xl font-semibold">Runde {room.round}</h2>}
           <Board room={room} highlight={voterId} className="text-lg" />
         </>
       )}

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { places, rank, scoreboard, tiedGroup } from "./game";
+import { places, publicTurn, rank, scoreboard, tiedGroup } from "./game";
 import { store } from "./store";
 import type { Friend, FriendData, ImportStatus, Room, RoomView } from "./types";
 
@@ -67,7 +67,6 @@ export const view = async (room: Room): Promise<RoomView> => {
   const roundTurns = room.turns.filter((t) => t.round === turn?.round && !t.tiebreak);
   const points = scoreboard(room.turns);
   const ids = room.players.map((p) => p.id);
-  const { ownerId, manualVotes, ...hidden } = turn ?? ({} as never);
   return {
     code: room.code,
     phase: room.phase,
@@ -77,7 +76,7 @@ export const view = async (room: Room): Promise<RoomView> => {
       importStatus: (imports[p.id] as ImportStatus) ?? (scraperRunning && scraper?.current === p.id ? "importing" : "pending"),
     })),
     scraperRunning,
-    turn: turn && (turn.status === "revealed" ? { ...hidden, ownerId } : { ...hidden, mystery: { photoUrl: turn.mystery.photoUrl } }),
+    turn: turn && publicTurn(turn),
     turnNumber: turn && !turn.tiebreak ? roundTurns.indexOf(turn) + 1 : 0,
     turnsInRound: roundTurns.length,
     voted: Object.keys(votes),
