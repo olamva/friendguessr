@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { RoomView } from "./types";
+import type { Friend, RoomView } from "./types";
 
 export const useRoom = (code: string) => {
   const [room, setRoom] = useState<RoomView>();
@@ -56,6 +56,37 @@ export const saved = {
   },
 };
 
+export const useAdminKey = (code: string) => {
+  const [adminKey, setAdminKey] = useState<string | null>();
+  useEffect(() => {
+    const fromLink = location.hash.slice(1);
+    if (fromLink) [saved.set(`admin:${code}`, fromLink), history.replaceState(null, "", location.pathname)];
+    setAdminKey(saved.get(`admin:${code}`));
+  }, [code]);
+  const save = (key: string) => [saved.set(`admin:${code}`, key), setAdminKey(key)];
+  return [adminKey, save] as const;
+};
+
+export const useFriends = (code: string, adminKey?: string | null) => {
+  const [friends, setFriends] = useState<Friend[]>();
+  useEffect(() => {
+    if (!adminKey) return;
+    const load = () =>
+      fetch(`/api/rooms/${code}/import`, { headers: { "x-admin-key": adminKey } })
+        .then((r) => (r.ok ? r.json() : undefined))
+        .then(setFriends, () => {});
+    load();
+    const timer = setInterval(load, 5000);
+    return () => clearInterval(timer);
+  }, [code, adminKey]);
+  return friends;
+};
+
+export const isImporting = (room: RoomView) => room.players.some((p) => p.importStatus === "pending" || p.importStatus === "importing");
+
+export const scraperStopped = (room: RoomView, friends?: Friend[]) =>
+  !room.scraperRunning && !!friends && (!friends.length || isImporting(room));
+
 const firstName = (name: string) => name.split(/\s+/)[0];
 
 export const nameOf = (room: Pick<RoomView, "players">, id: string) => {
@@ -66,6 +97,3 @@ export const nameOf = (room: Pick<RoomView, "players">, id: string) => {
 };
 
 export const voterIds = (room: RoomView) => room.players.map((p) => p.id).filter((id) => !room.turn?.speakers.includes(id));
-
-export const playerRows = (room: RoomView) =>
-  room.ranking.map((id) => ({ id, name: nameOf(room, id), points: room.points[id] ?? 0, place: room.places[id] }));

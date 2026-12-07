@@ -6,11 +6,13 @@ Two players argue on stage. A mystery person shows on the big screen. Each playe
 
 ## Roles
 
-| Role   | Device                            | Actions                                                                                            |
-| ------ | --------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Admin  | Laptop (`/admin/CODE`)            | Creates the room, adds players, runs the scraper, starts turns, closes votes, enters votes by hand |
-| Screen | TV or projector (`/present/CODE`) | Shows the join QR code, the turn, the reveal and the leaderboard. It has no controls               |
-| Player | Phone (`/play/CODE`)              | Picks their name, talks on stage, votes when not on stage                                          |
+| Role   | Device                                    | Actions                                                                                                                   |
+| ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Screen | TV or projector (`/` and `/present/CODE`) | Creates the room. Shows the join QR code, the host QR code, the scraper command, the turn, the reveal and the leaderboard |
+| Admin  | Phone (`/admin/CODE`)                     | Adds players, starts turns, closes votes, votes for a player who has no phone                                             |
+| Player | Phone (`/play/CODE`)                      | Picks their name, talks on stage, votes when not on stage                                                                 |
+
+The host QR code opens the admin page on the phone of the host and carries the admin key. Only the browser that created the room shows it.
 
 ## Stack
 
@@ -22,9 +24,9 @@ Two players argue on stage. A mystery person shows on the big screen. Each playe
 ## Friend data import
 
 1. Run `pnpm scrape login`. A browser opens with a persistent profile in `.fb-profile/`. Log in to Facebook by hand. The profile folder holds your session, so `.gitignore` must contain it.
-2. Run `pnpm scrape me --room ABCD`. The script reads your own friend list and uploads it. The web app uses this list for the player autocomplete.
-3. Add players in the web app. Pick friends from the autocomplete, or paste a profile URL for a player who is not your friend.
-4. Run `pnpm scrape players --room ABCD`. The script gets the player list from the room. For each player, it reads the friends page and the "Family and relationships" page, then uploads the result.
+2. Run the scrape command that the screen shows. The script reads your own friend list and uploads it. The web app uses this list for the player search.
+3. Add players on the admin page. Pick friends from the search. When the search finds no friend, paste the profile URL of the player.
+4. The script keeps running and reads the room. For each new player, it reads the friends page and the "Family and relationships" page, then uploads the result.
 5. The admin screen marks each player as `imported`, `hidden list` or `failed`. A player with a hidden list must share the list with you, or the game cannot use that player as the real friend.
 
 The script authenticates with the room admin key in `ROOM_ADMIN_KEY`. Put the value in `.env.local`, which `.gitignore` must contain.
@@ -52,9 +54,9 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 ## Turn flow
 
-1. **Stage** — The screen shows the two players and the mystery person (photo and name). The players talk.
+1. **Stage** — The screen shows the two players and the photo of the mystery person. The name stays hidden until the reveal. The players talk.
 2. **Vote** — The admin opens the vote. All players not on stage vote on their phones. The screen shows the vote count, but not the split.
-3. **Manual votes** — The admin can enter or change a vote for any voter. A manual vote replaces the phone vote of that voter.
+3. **Manual votes** — The admin page lists the voters who did not vote yet. The admin can vote for them. A manual vote replaces the phone vote of that voter.
 4. **Reveal** — The admin closes the vote. The screen shows the real friend, the vote split and the points.
 
 ## Scoring

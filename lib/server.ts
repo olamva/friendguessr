@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { places, rank, scoreboard, tiedGroup } from "./game";
 import { store } from "./store";
-import type { FriendData, ImportStatus, Room, RoomView } from "./types";
+import type { Friend, FriendData, ImportStatus, Room, RoomView } from "./types";
 
 export const keys = {
   room: (code: string) => `room:${code}`,
@@ -35,6 +35,14 @@ export const loadData = async (room: Room): Promise<Record<string, FriendData | 
       }),
     ),
   );
+
+export const fillPhotos = async (room: Room) => {
+  if (room.players.every((p) => p.photoUrl)) return;
+  const mine = JSON.parse((await store.get(keys.me(room.code))) ?? "[]") as Friend[];
+  const theirs = Object.values(await loadData(room)).flatMap((data) => data?.friends ?? []);
+  const photos = new Map([...theirs, ...mine].filter((f) => f.photoUrl).map((f) => [f.id, f.photoUrl]));
+  for (const player of room.players) player.photoUrl ??= photos.get(player.id);
+};
 
 export const currentVotes = async (room: Room) => {
   const turn = room.turns[room.current];

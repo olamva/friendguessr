@@ -28,15 +28,15 @@ Run `pnpm scrape` only from the main checkout. The Facebook session in `.fb-prof
 Do these steps on your own laptop, not on the server.
 
 1. Run `pnpm exec playwright install chromium` and `pnpm scrape login` one time. Log in to Facebook in the browser that opens, then close it. The session stays in `.fb-profile/`.
-2. Open the app and click **Create room**.
-3. Run the scrape command that the admin page shows. It loads your friends into the player search, then imports each player when you add them. Keep it running while you add players.
+2. Open the app on the big screen and click **Create room**. Scan the host QR code with your phone to open the admin page.
+3. Run the scrape command that the big screen shows. It loads your friends into the player search, then imports each player when you add them. Keep it running while you add players.
 
 The scraper saves each list in `.fb-cache/`. Later runs upload the saved list and do not open Facebook. Add `--force` to read Facebook again.
 
 ## Play
 
-1. Show the presenter view on the big screen. Players scan the QR code and pick their name. A game needs at least 3 players.
-2. Run each turn from the admin view: open the vote, reveal, then go to the next turn.
+1. Players scan the join QR code on the big screen and pick their name. A game needs at least 3 players.
+2. Run each turn from the admin page on your phone: open the vote, reveal, then go to the next turn.
 3. After the round, play one more round or finish. A tie for 1st place starts a tiebreaker: two tied players go on stage, and the other players vote. The loser drops out until one player is left.
 
 ## Test

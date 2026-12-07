@@ -1,12 +1,12 @@
 "use client";
 
-import { Check, ChevronDown, Copy, Loader2, Monitor, Trash2, X } from "lucide-react";
-import { use, useEffect, useState } from "react";
+import { Check, Loader2, Monitor, Trash2, Trophy } from "lucide-react";
+import { use, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { nameOf, post, saved, useRoom, voterIds } from "@/lib/client";
+import { isImporting, nameOf, post, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
-import { Board, Person, roundLabel, speakerTint, voteCounts } from "@/components/game";
+import { Board, Person, PlayerName, roundLabel, speakerPressed, speakerTint, voteCounts } from "@/components/game";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,9 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
+import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
@@ -31,7 +29,7 @@ type Act = (action: string, extra?: Record<string, unknown>) => Promise<boolean>
 
 const profileUrlOf = (id: string) => `https://www.facebook.com/${id.startsWith("id=") ? `profile.php?${id}` : id}`;
 
-const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success("Copied"));
+const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 interface ImportBadgeProps {
   status: ImportStatus;
@@ -39,25 +37,22 @@ interface ImportBadgeProps {
 
 const ImportBadge = ({ status }: ImportBadgeProps) =>
   status === "imported" ? (
-    <Check aria-label="Imported" className="size-4 text-good" />
+    <Check aria-label="Imported" className="size-5 text-good" />
   ) : status === "importing" ? (
-    <Loader2 aria-label="Importing" className="size-4 animate-spin text-muted-foreground" />
+    <Loader2 aria-label="Importing" className="size-5 animate-spin text-muted-foreground" />
   ) : status === "pending" ? (
     <Badge variant="secondary">Queued</Badge>
   ) : (
     <Badge className="bg-bad/15 text-bad">{status === "hidden" ? "Hidden list" : "Failed"}</Badge>
   );
 
-interface CommandProps {
-  text: string;
+interface DockProps {
+  children: ReactNode;
 }
 
-const Command = ({ text }: CommandProps) => (
-  <div className="flex items-center gap-2 rounded-lg bg-card py-1 pr-1 pl-3 font-mono text-xs ring-1 ring-foreground/10">
-    <span className="min-w-0 flex-1 truncate">{text}</span>
-    <Button variant="ghost" size="icon-sm" aria-label="Copy" onClick={() => copy(text)}>
-      <Copy />
-    </Button>
+const Dock = ({ children }: DockProps) => (
+  <div className="fixed inset-x-0 bottom-0 border-t bg-background/90 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
+    <div className="mx-auto flex max-w-md gap-3 *:flex-1">{children}</div>
   </div>
 );
 
@@ -72,138 +67,98 @@ interface LobbyProps extends ViewProps {
 }
 
 const Lobby = ({ room, act, busy, adminKey }: LobbyProps) => {
-  const [friends, setFriends] = useState<Friend[]>([]);
+  const loaded = useFriends(room.code, adminKey);
+  const friends = loaded ?? [];
   const [search, setSearch] = useState("");
-  const [name, setName] = useState("");
+  const [open, setOpen] = useState(false);
   const [profileUrl, setProfileUrl] = useState("");
-  useEffect(() => {
-    const load = () =>
-      fetch(`/api/rooms/${room.code}/import`, { headers: { "x-admin-key": adminKey } })
-        .then((r) => r.json())
-        .then(setFriends, () => {});
-    load();
-    const timer = setInterval(load, 5000);
-    return () => clearInterval(timer);
-  }, [room.code, adminKey]);
 
-  const candidates = friends.filter((f) => !room.players.some((p) => p.id === f.id));
-  const importing = room.players.some((p) => p.importStatus === "pending" || p.importStatus === "importing");
-  const stopped = !room.scraperRunning && (friends.length === 0 || importing);
+  const query = fold(search.trim());
+  const matches = friends.filter((f) => !room.players.some((p) => p.id === f.id) && fold(f.name).includes(query));
+  const importing = isImporting(room);
+  const add = (name: string, url: string) =>
+    act("addPlayer", { name, profileUrl: url }).then((ok) => ok && [setSearch(""), setProfileUrl("")]);
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-      {stopped && <p className="-mb-4 text-sm text-bad">Scraper not running. Run this command:</p>}
-      {friends.length === 0 || stopped ? (
-        <Command text={`pnpm scrape --room ${room.code} --key ${adminKey}`} />
-      ) : (
-        <Collapsible>
-          <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="group -ml-2 text-muted-foreground" />}>
-            Scraper <ChevronDown className="transition-transform group-data-panel-open:rotate-180" />
-          </CollapsibleTrigger>
-          <CollapsibleContent className="pt-2">
-            <Command text={`pnpm scrape --room ${room.code} --key ${adminKey}`} />
-          </CollapsibleContent>
-        </Collapsible>
-      )}
-      <Card>
-        <CardHeader>
-          <CardTitle>Players</CardTitle>
-          <CardAction className="text-sm text-muted-foreground tabular-nums">{room.players.length}</CardAction>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <Combobox
-            items={candidates}
-            itemToStringLabel={(f: Friend) => f.name}
-            value={null}
-            onValueChange={(f: Friend | null) =>
-              f && act("addPlayer", { name: f.name, profileUrl: profileUrlOf(f.id) }).then((ok) => ok && setSearch(""))
-            }
-            inputValue={search}
-            onInputValueChange={setSearch}
-            limit={8}
-            autoHighlight
-          >
-            <ComboboxInput
-              className="h-10"
-              placeholder={friends.length ? "Add a friend" : "Waiting for scraper…"}
-              disabled={!friends.length}
-              showTrigger={false}
-            />
-            <ComboboxContent>
-              <ComboboxEmpty>No match</ComboboxEmpty>
-              <ComboboxList>
-                {(f: Friend) => (
-                  <ComboboxItem key={f.id} value={f}>
-                    <Person name={f.name} photoUrl={f.photoUrl} className="size-7" />
-                    {f.name}
-                  </ComboboxItem>
-                )}
-              </ComboboxList>
-            </ComboboxContent>
-          </Combobox>
-          {room.players.length > 0 && (
-            <Table>
-              <TableBody>
-                {room.players.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="w-full truncate font-medium">{nameOf(room, p.id)}</TableCell>
-                    <TableCell>
-                      <ImportBadge status={p.importStatus} />
-                    </TableCell>
-                    <TableCell className="w-8 p-0">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Remove ${nameOf(room, p.id)}`}
-                        onClick={() => act("removePlayer", { id: p.id })}
-                      >
-                        <Trash2 />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-          <Collapsible>
-            <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="group -ml-2 text-muted-foreground" />}>
-              Not a friend? <ChevronDown className="transition-transform group-data-panel-open:rotate-180" />
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <form
-                className="flex flex-col gap-2 pt-2 sm:flex-row"
-                onSubmit={(e) => [
-                  e.preventDefault(),
-                  act("addPlayer", { name, profileUrl }).then((ok) => ok && [setName(""), setProfileUrl("")]),
-                ]}
-              >
-                <Input aria-label="Name" className="h-9" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" />
-                <Input
-                  aria-label="Profile URL"
-                  className="h-9"
-                  value={profileUrl}
-                  onChange={(e) => setProfileUrl(e.target.value)}
-                  placeholder="Profile URL"
-                />
-                <Button type="submit" size="lg" disabled={!name.trim() || !profileUrl || busy}>
-                  Add
-                </Button>
-              </form>
-            </CollapsibleContent>
-          </Collapsible>
-        </CardContent>
-        <CardFooter>
-          <Button
-            size="lg"
-            className="h-11 w-full text-base"
-            onClick={() => act("startRound")}
-            disabled={room.players.length < 3 || importing || busy}
-          >
-            {room.players.length < 3 ? `Add ${3 - room.players.length} more` : importing ? "Importing…" : "Start"}
+    <>
+      {scraperStopped(room, loaded) && <p className="text-bad">Scraper not running. Run the command on the big screen.</p>}
+      <Combobox
+        items={matches}
+        filter={null}
+        itemToStringLabel={(f: Friend) => f.name}
+        value={null}
+        onValueChange={(f: Friend | null) => f && add(f.name, profileUrlOf(f.id))}
+        inputValue={search}
+        onInputValueChange={(value, { reason }) => reason !== "input-clear" && setSearch(value)}
+        open={open && matches.length > 0}
+        onOpenChange={setOpen}
+        limit={8}
+        autoHighlight
+      >
+        <ComboboxInput
+          className="h-12 [&_input]:text-base"
+          placeholder={friends.length ? "Add a player" : "Waiting for the scraper"}
+          disabled={!friends.length}
+          showTrigger={false}
+        />
+        <ComboboxContent>
+          <ComboboxList>
+            {(f: Friend) => (
+              <ComboboxItem key={f.id} value={f} className="min-h-12 text-base">
+                <Person name={f.name} photoUrl={f.photoUrl} className="size-8" />
+                {f.name}
+              </ComboboxItem>
+            )}
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>
+      {query && !matches.length && friends.length > 0 && (
+        <form className="flex gap-2" onSubmit={(e) => [e.preventDefault(), add(search.trim(), profileUrl)]}>
+          <Input
+            aria-label={`Facebook profile URL for ${search.trim()}`}
+            className="h-12 text-base"
+            value={profileUrl}
+            onChange={(e) => setProfileUrl(e.target.value)}
+            placeholder={`Profile URL for ${search.trim()}`}
+            inputMode="url"
+          />
+          <Button type="submit" size="xl" disabled={!profileUrl || busy}>
+            Add
           </Button>
-        </CardFooter>
-      </Card>
-    </div>
+        </form>
+      )}
+      {room.players.length > 0 && (
+        <Table className="text-base">
+          <TableBody>
+            {room.players.map((p) => (
+              <TableRow key={p.id}>
+                <TableCell className="w-full max-w-0 truncate font-medium">
+                  <PlayerName room={room} id={p.id} />
+                </TableCell>
+                <TableCell>
+                  <ImportBadge status={p.importStatus} />
+                </TableCell>
+                <TableCell className="w-12 p-0">
+                  <Button
+                    variant="ghost"
+                    size="icon-xl"
+                    aria-label={`Remove ${nameOf(room, p.id)}`}
+                    onClick={() => act("removePlayer", { id: p.id })}
+                  >
+                    <Trash2 />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      <Dock>
+        <Button size="xl" onClick={() => act("startRound")} disabled={room.players.length < 3 || importing || busy}>
+          {room.players.length < 3 ? `Add ${3 - room.players.length} more` : importing ? "Importing…" : "Start"}
+        </Button>
+      </Dock>
+    </>
   );
 };
 
@@ -214,132 +169,93 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
   const [manual, setManual] = useState<Record<string, string>>({});
   const setVote = (voterId: string, choice: string | null) =>
     act("setVote", { voterId, choice }).then((ok) => ok && setManual((m) => ({ ...m, [voterId]: choice ?? "" })));
+  const waiting = voters.filter((id) => !room.voted.includes(id) || id in manual);
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[1fr_400px]">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-muted-foreground">{roundLabel(room)}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col items-center gap-5">
-          <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-28 [&_[data-slot=avatar-fallback]]:text-3xl" />
-          {turn.mystery.name && <h2 className="text-center text-2xl font-extrabold tracking-tight">{turn.mystery.name}</h2>}
-          <div className="grid w-full grid-cols-2 gap-3">
-            {turn.speakers.map((id, i) => {
-              const owner = turn.status === "revealed" && id === turn.ownerId;
-              return (
-                <div
-                  key={id}
-                  className={cn(
-                    "flex flex-col items-center gap-1 rounded-xl p-3 text-center",
-                    owner ? "bg-good/15 text-good ring-1 ring-good" : speakerTint[i],
-                  )}
-                >
-                  <span className="font-bold text-foreground">{nameOf(room, id)}</span>
-                  {turn.status === "revealed" && (
-                    <span className="flex items-center gap-1 text-lg font-bold tabular-nums">
-                      {counts[id] ?? 0}
-                      {owner && <Check className="size-4" />}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="flex flex-col gap-4">
-          {turn.status === "stage" && (
-            <Button size="lg" className="h-12 text-base" onClick={() => act("openVote")} disabled={busy}>
-              Open vote
-            </Button>
-          )}
-          {turn.status === "voting" && (
-            <>
-              <div className="flex items-baseline justify-between">
-                <span className="text-sm text-muted-foreground">Votes</span>
-                <span className="text-2xl font-bold tabular-nums">
-                  {room.voted.length} / {voters.length}
+    <>
+      <p className="text-center text-sm text-muted-foreground">{roundLabel(room)}</p>
+      <div className="flex flex-col items-center gap-3">
+        <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-36 [&_[data-slot=avatar-fallback]]:text-4xl" />
+        {turn.mystery.name && <h2 className="text-center text-2xl font-extrabold tracking-tight">{turn.mystery.name}</h2>}
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        {turn.speakers.map((id, i) => {
+          const owner = turn.status === "revealed" && id === turn.ownerId;
+          return (
+            <div
+              key={id}
+              className={cn(
+                "flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl p-3 text-center",
+                owner ? "bg-good/15 text-good ring-2 ring-good" : speakerTint[i],
+              )}
+            >
+              <span className="text-lg font-bold text-foreground">
+                <PlayerName room={room} id={id} />
+              </span>
+              {turn.status === "revealed" && (
+                <span className="flex items-center gap-1 text-2xl font-black tabular-nums">
+                  {counts[id] ?? 0}
+                  {owner && <Check className="size-5" strokeWidth={3} />}
                 </span>
-              </div>
-              <Progress value={voters.length ? (room.voted.length / voters.length) * 100 : 0} />
-              {room.voted.length < voters.length && (
-                <div className="flex flex-wrap gap-1.5">
-                  {voters
-                    .filter((id) => !room.voted.includes(id))
-                    .map((id) => (
-                      <Badge key={id} variant="secondary">
-                        {nameOf(room, id)}
-                      </Badge>
-                    ))}
-                </div>
               )}
-              <Button size="lg" className="h-12 text-base" onClick={() => act("reveal")} disabled={busy}>
-                Reveal
-              </Button>
-              <Collapsible>
-                <CollapsibleTrigger
-                  render={<Button variant="ghost" size="sm" className="group w-full justify-between text-muted-foreground" />}
-                >
-                  Manual votes <ChevronDown className="transition-transform group-data-panel-open:rotate-180" />
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <Table>
-                    <TableBody>
-                      {voters.map((id) => (
-                        <TableRow key={id}>
-                          <TableCell className="w-5 p-0">{room.voted.includes(id) && <Check className="size-4 text-good" />}</TableCell>
-                          <TableCell className="w-full max-w-0 truncate">{nameOf(room, id)}</TableCell>
-                          <TableCell className="p-1">
-                            <ToggleGroup
-                              size="sm"
-                              variant="outline"
-                              spacing={0}
-                              className="ml-auto"
-                              value={manual[id] ? [manual[id]] : []}
-                              onValueChange={(v) => setVote(id, v[0] ?? null)}
-                            >
-                              {turn.speakers.map((choice) => (
-                                <ToggleGroupItem key={choice} value={choice} className="max-w-24 truncate">
-                                  {nameOf(room, choice).split(" ")[0]}
-                                </ToggleGroupItem>
-                              ))}
-                            </ToggleGroup>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </CollapsibleContent>
-              </Collapsible>
-            </>
-          )}
-          {turn.status === "revealed" && (
-            <>
-              <Button size="lg" className="h-12 text-base" onClick={() => act("next")} disabled={busy}>
-                Next
-              </Button>
-              {Object.keys(turn.votes).length > 0 && (
-                <Table>
-                  <TableBody>
-                    {Object.entries(turn.votes).map(([voter, choice]) => (
-                      <TableRow key={voter}>
-                        <TableCell className="truncate">{nameOf(room, voter)}</TableCell>
-                        <TableCell className="truncate text-muted-foreground">{nameOf(room, choice)}</TableCell>
-                        <TableCell className="w-6">
-                          {choice === turn.ownerId ? <Check className="size-4 text-good" /> : <X className="size-4 text-bad" />}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+            </div>
+          );
+        })}
+      </div>
+      {turn.status === "voting" && (
+        <section className="flex flex-col gap-3">
+          <div className="flex items-baseline justify-between">
+            <span className="text-muted-foreground">Votes</span>
+            <span className="text-2xl font-bold tabular-nums">
+              {room.voted.length} / {voters.length}
+            </span>
+          </div>
+          <Progress value={voters.length ? (room.voted.length / voters.length) * 100 : 0} />
+          {waiting.length > 0 && <h3 className="pt-2 text-sm text-muted-foreground">Waiting for</h3>}
+          {waiting.map((id) => (
+            <div key={id} className="flex min-h-12 items-center gap-3">
+              <span className="min-w-0 flex-1 truncate text-base font-medium">
+                <PlayerName room={room} id={id} />
+              </span>
+              <ToggleGroup
+                variant="outline"
+                spacing={0}
+                value={manual[id] ? [manual[id]] : []}
+                onValueChange={(v) => setVote(id, v[0] ?? null)}
+              >
+                {turn.speakers.map((choice, i) => (
+                  <ToggleGroupItem
+                    key={choice}
+                    value={choice}
+                    aria-label={`${nameOf(room, id)} votes for ${nameOf(room, choice)}`}
+                    className={cn("h-11 max-w-28 min-w-20 truncate px-3 text-base", speakerPressed[i])}
+                  >
+                    {nameOf(room, choice)}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
+          ))}
+        </section>
+      )}
+      <Dock>
+        {turn.status === "stage" && (
+          <Button size="xl" onClick={() => act("openVote")} disabled={busy}>
+            Open vote
+          </Button>
+        )}
+        {turn.status === "voting" && (
+          <Button size="xl" onClick={() => act("reveal")} disabled={busy}>
+            Reveal
+          </Button>
+        )}
+        {turn.status === "revealed" && (
+          <Button size="xl" onClick={() => act("next")} disabled={busy}>
+            Next
+          </Button>
+        )}
+      </Dock>
+    </>
   );
 };
 
@@ -350,20 +266,20 @@ interface KeyFormProps {
 const KeyForm = ({ onSave }: KeyFormProps) => {
   const [value, setValue] = useState("");
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Admin key</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form className="flex gap-2" onSubmit={(e) => [e.preventDefault(), onSave(value.trim())]}>
-            <Input aria-label="Admin key" className="h-9 font-mono" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
-            <Button type="submit" size="lg" disabled={!value.trim()}>
-              Save
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-4">
+      <h1 className="text-xl font-bold">Admin key</h1>
+      <form className="flex gap-2" onSubmit={(e) => [e.preventDefault(), onSave(value.trim())]}>
+        <Input
+          aria-label="Admin key"
+          className="h-12 font-mono text-base"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          autoFocus
+        />
+        <Button type="submit" size="xl" disabled={!value.trim()}>
+          Save
+        </Button>
+      </form>
     </main>
   );
 };
@@ -375,12 +291,11 @@ interface AdminPageProps {
 const AdminPage = ({ params }: AdminPageProps) => {
   const { code } = use(params);
   const { room, setRoom, error } = useRoom(code);
-  const [adminKey, setAdminKey] = useState<string | null>();
+  const [adminKey, saveKey] = useAdminKey(code);
   const [busy, setBusy] = useState(false);
-  useEffect(() => setAdminKey(saved.get(`admin:${code}`)), [code]);
 
   if (adminKey === undefined) return null;
-  if (!adminKey) return <KeyForm onSave={(key) => [saved.set(`admin:${code}`, key), setAdminKey(key)]} />;
+  if (!adminKey) return <KeyForm onSave={saveKey} />;
   if (!room) return <main className="grid min-h-dvh place-items-center text-muted-foreground">{error ?? "…"}</main>;
 
   const act: Act = async (action, extra) => {
@@ -399,69 +314,69 @@ const AdminPage = ({ params }: AdminPageProps) => {
   const live = room.phase === "playing" || room.phase === "leaderboard";
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-5">
-      <header className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline" className="h-8 px-3 font-mono text-base tracking-widest">
-          {code}
-        </Badge>
-        <div className="flex-1" />
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 px-4 pt-2 pb-28">
+      <header className="flex h-12 items-center gap-1">
+        <span className="flex-1 font-mono text-lg font-bold tracking-widest text-muted-foreground">{code}</span>
+        <Button variant="ghost" size="lg" className="hidden md:inline-flex" nativeButton={false} render={<a href={`/present/${code}`} />}>
+          <Monitor /> TV view
+        </Button>
         {live && (
           <AlertDialog>
-            <AlertDialogTrigger render={<Button variant="ghost" className="text-muted-foreground" />}>End game</AlertDialogTrigger>
+            <AlertDialogTrigger render={<Button variant="ghost" size="lg" className="h-11 text-muted-foreground" />}>
+              End game
+            </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>End game now?</AlertDialogTitle>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={() => act("end")}>
+                <AlertDialogCancel size="lg" className="h-11">
+                  Cancel
+                </AlertDialogCancel>
+                <AlertDialogAction variant="destructive" size="lg" className="h-11" onClick={() => act("end")}>
                   End game
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
         )}
-        <Button variant="secondary" nativeButton={false} render={<a href={`/present/${code}`} target="_blank" rel="noreferrer" />}>
-          <Monitor /> Present
-        </Button>
       </header>
       {error && <p className="text-sm text-bad">{error}</p>}
       {room.phase === "lobby" && <Lobby room={room} act={act} busy={busy} adminKey={adminKey} />}
       {room.phase === "playing" && room.turn && <TurnControls key={room.turn.id} room={room} act={act} busy={busy} />}
       {room.phase === "leaderboard" && (
         <>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="flex-1 text-2xl font-bold">Round {room.round}</h1>
-            <Button variant="outline" size="lg" onClick={() => act("finish")} disabled={busy}>
+          <h1 className="text-center text-xl font-bold">Round {room.round}</h1>
+          <Board room={room} className="text-lg" />
+          <Dock>
+            <Button variant="secondary" size="xl" onClick={() => act("finish")} disabled={busy}>
               Finish
             </Button>
-            <Button size="lg" onClick={() => act("startRound")} disabled={busy}>
-              Continue
+            <Button size="xl" onClick={() => act("startRound")} disabled={busy}>
+              Next round
             </Button>
-          </div>
-          <Board room={room} />
+          </Dock>
         </>
       )}
       {room.phase === "finished" && (
         <>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="flex-1 text-2xl font-bold">
-              {champion ? (
-                <>
-                  Champion: <span className="text-primary">{nameOf(room, champion)}</span>
-                </>
-              ) : (
-                "Game over"
-              )}
-            </h1>
-            <Button variant="outline" size="lg" onClick={() => act("newGame", { keepPlayers: false })} disabled={busy}>
-              New game
+          {champion && (
+            <div className="flex flex-col items-center gap-2 pt-4 text-center">
+              <Trophy className="size-10 text-primary" />
+              <span className="text-3xl font-black text-primary">
+                <PlayerName room={room} id={champion} />
+              </span>
+            </div>
+          )}
+          <Board room={room} className="text-lg" />
+          <Dock>
+            <Button variant="secondary" size="xl" onClick={() => act("newGame", { keepPlayers: false })} disabled={busy}>
+              New players
             </Button>
-            <Button size="lg" onClick={() => act("newGame", { keepPlayers: true })} disabled={busy}>
+            <Button size="xl" onClick={() => act("newGame", { keepPlayers: true })} disabled={busy}>
               Play again
             </Button>
-          </div>
-          <Board room={room} />
+          </Dock>
         </>
       )}
     </main>
