@@ -34,7 +34,7 @@ interface HostPanelProps extends ViewProps {
 }
 
 const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
-  const friends = useFriends(room.code, adminKey);
+  const friends = useFriends(room, adminKey);
   const url = ["localhost", "127.0.0.1"].includes(location.hostname) ? "" : ` --url ${location.origin}`;
   const command = `pnpm scrape --room ${room.code} --key ${adminKey}${url}`;
   const stopped = scraperStopped(room, friends);

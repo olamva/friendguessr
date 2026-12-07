@@ -7,23 +7,31 @@ export const useRoom = (code: string, adminKey?: string | null) => {
   const [room, setRoom] = useState<RoomView>();
   const [error, setError] = useState<string>();
   useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      try {
-        const res = await fetch(`/api/rooms/${code}`, { cache: "no-store", headers: adminKey ? { "x-admin-key": adminKey } : {} });
-        const body = await res.json();
-        if (!alive) return;
-        if (res.ok) [setRoom(body), setError(undefined)];
-        else setError(body.error);
-      } catch {
-        if (alive) setError("Mistet forbindelsen. Prøver igjen.");
-      }
+    let ws: WebSocket;
+    let timer: ReturnType<typeof setTimeout>;
+    const connect = () => {
+      ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/rooms/${code}/ws`);
+      ws.onopen = () => adminKey && ws.send(adminKey);
+      ws.onmessage = (event) => {
+        const body = JSON.parse(event.data);
+        if (body.error) setError(body.error);
+        else [setRoom(body), setError(undefined)];
+      };
+      ws.onclose = () => [setError("Mistet forbindelsen. Prøver igjen."), (timer = setTimeout(connect, 1000))];
     };
-    load();
-    const timer = setInterval(load, 1000);
+    const reconnect = () => {
+      if (document.visibilityState !== "visible") return;
+      ws.onclose = null;
+      ws.close();
+      connect();
+    };
+    connect();
+    document.addEventListener("visibilitychange", reconnect);
     return () => {
-      alive = false;
-      clearInterval(timer);
+      document.removeEventListener("visibilitychange", reconnect);
+      clearTimeout(timer);
+      ws.onclose = null;
+      ws.close();
     };
   }, [code, adminKey]);
   return { room, setRoom, error };
@@ -67,18 +75,14 @@ export const useAdminKey = (code: string) => {
   return [adminKey, save] as const;
 };
 
-export const useFriends = (code: string, adminKey?: string | null) => {
+export const useFriends = (room: RoomView, adminKey?: string | null) => {
   const [friends, setFriends] = useState<Friend[]>();
   useEffect(() => {
     if (!adminKey) return;
-    const load = () =>
-      fetch(`/api/rooms/${code}/import`, { headers: { "x-admin-key": adminKey } })
-        .then((r) => (r.ok ? r.json() : undefined))
-        .then(setFriends, () => {});
-    load();
-    const timer = setInterval(load, 5000);
-    return () => clearInterval(timer);
-  }, [code, adminKey]);
+    fetch(`/api/rooms/${room.code}/import`, { headers: { "x-admin-key": adminKey } })
+      .then((r) => (r.ok ? r.json() : undefined))
+      .then(setFriends, () => {});
+  }, [room.code, room.friendsVersion, adminKey]);
   return friends;
 };
 

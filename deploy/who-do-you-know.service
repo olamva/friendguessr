@@ -5,9 +5,9 @@ After=network.target
 [Service]
 User=who-do-you-know
 WorkingDirectory=/opt/who-do-you-know
-Environment=NODE_ENV=production STORE_PATH=/var/lib/who-do-you-know/store.db
+Environment=NODE_ENV=production STORE_PATH=/var/lib/who-do-you-know/store.db HOSTNAME=127.0.0.1 PORT=3100
 StateDirectory=who-do-you-know
-ExecStart=/opt/who-do-you-know/node_modules/.bin/next start --hostname 127.0.0.1 --port 3100
+ExecStart=/usr/local/bin/node server.ts
 Restart=always
 
 [Install]

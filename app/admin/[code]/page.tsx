@@ -66,7 +66,7 @@ interface LobbyProps extends ViewProps {
 }
 
 const Lobby = ({ room, act, busy, adminKey }: LobbyProps) => {
-  const loaded = useFriends(room.code, adminKey);
+  const loaded = useFriends(room, adminKey);
   const friends = loaded ?? [];
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);

@@ -21,7 +21,7 @@ Run `pnpm scrape` only from the main checkout. The Facebook session in `.fb-prof
 
 Production runs at https://vennegjett.ola-vassbotn.no on the Oracle Always Free VM `minecraft` (`ssh ubuntu@82.70.43.201`), next to the Minecraft server.
 
-- The unit `who-do-you-know` runs `next start` on `127.0.0.1:3100` as the user `who-do-you-know` from `/opt/who-do-you-know`.
+- The unit `who-do-you-know` runs `node server.ts` (Next.js and the room WebSocket) on `127.0.0.1:3100` as the user `who-do-you-know` from `/opt/who-do-you-know`.
 - Caddy serves the domain with HTTPS. The site block is in `cloud-init.yaml` of the `minecraft-server` repository.
 - The timer `who-do-you-know-deploy` runs `deploy/deploy.sh` every minute. When `origin/main` has a new commit, the script installs, builds, copies the units in `deploy/` and restarts the app. Read the log with `sudo journalctl -u who-do-you-know-deploy -n 50`.
 - The game state is in the SQLite file `/var/lib/who-do-you-know/store.db`, so a restart keeps the rooms. A deploy makes the app unavailable for a short time.
