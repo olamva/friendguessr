@@ -56,6 +56,8 @@ export const profilePage = (profileUrl: string, section: string) => {
   return `https://www.facebook.com/${url.pathname.split("/").filter(Boolean)[0]}/${section}`;
 };
 
+export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
 const isName = (text: string) => text.length > 1 && !/\d|mutual|friends?$|followers?$/i.test(text);
 
 export const parseProfileLinks = (links: RawLink[], ownerId: string): Friend[] => {

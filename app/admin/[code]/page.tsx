@@ -4,7 +4,7 @@ import { Check, Loader2, Monitor, Trash2, Trophy } from "lucide-react";
 import { use, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { profileUrlOf } from "@/lib/facebook";
+import { fold, profileUrlOf } from "@/lib/facebook";
 import { isImporting, nameOf, post, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
 import { Board, Person, PlayerName, Presenters, roundLabel, voteCounts } from "@/components/game";
@@ -27,8 +27,6 @@ import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 type Act = (action: string, extra?: Record<string, unknown>) => Promise<boolean>;
-
-const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 interface ImportBadgeProps {
   status: ImportStatus;

@@ -1,14 +1,16 @@
 "use client";
 
 import { Check, Eye, EyeOff, Mic, Trophy, X } from "lucide-react";
-import { use, useEffect, useState, type FormEvent } from "react";
+import { use, useEffect, useState } from "react";
 import { cn } from "cn";
+import { profileUrlOf } from "@/lib/facebook";
 import { post, saved, useRoom } from "@/lib/client";
-import type { RoomView } from "@/lib/types";
+import type { Friend, RoomView } from "@/lib/types";
 import { BallotDrop, Board, ChasingShapes, Person, PlayerName, Presenters, roundLabel, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 
 interface JoinProps {
@@ -19,16 +21,31 @@ interface JoinProps {
 
 const Join = ({ room, onJoin, onRefresh }: JoinProps) => {
   const open = room.phase === "lobby" || room.phase === "leaderboard";
-  const [name, setName] = useState("");
+  const [search, setSearch] = useState("");
+  const [found, setFound] = useState<{ query: string; people: Friend[] }>();
+  const [listOpen, setListOpen] = useState(false);
   const [profileUrl, setProfileUrl] = useState("");
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/rooms/${room.code}/people?q=${encodeURIComponent(search)}`)
+      .then((r) => r.json())
+      .then(
+        (people: Friend[]) => live && setFound({ query: search, people }),
+        () => {},
+      );
+    return () => void (live = false);
+  }, [room.code, search]);
+
+  const matches = found?.people ?? [];
+  const notFound = search.trim().length > 1 && found?.query === search && !matches.length;
+
+  const join = async (name: string, url: string) => {
     setPending(true);
     try {
-      const { voterId } = await post<{ voterId: string }>(`/api/rooms/${room.code}/join`, { name, profileUrl });
+      const { voterId } = await post<{ voterId: string }>(`/api/rooms/${room.code}/join`, { name, profileUrl: url });
       onJoin(voterId);
       await onRefresh();
     } catch (err) {
@@ -44,44 +61,62 @@ const Join = ({ room, onJoin, onRefresh }: JoinProps) => {
         <Card>
           <CardHeader>
             <CardTitle className="text-xl">Bli med</CardTitle>
-            <CardDescription>Skriv navnet ditt og lim inn lenken til Facebook-profilen din.</CardDescription>
+            <CardDescription>Søk etter navnet ditt.</CardDescription>
           </CardHeader>
-          <CardContent>
-            <form className="flex flex-col gap-4" onSubmit={submit}>
-              <div className="flex flex-col gap-2">
-                <label htmlFor="join-name" className="text-sm font-medium">
-                  Navn
+          <CardContent className="flex flex-col gap-4">
+            <Combobox
+              items={matches}
+              filter={null}
+              itemToStringLabel={(f: Friend) => f.name}
+              value={null}
+              onValueChange={(f: Friend | null) => f && join(f.name, profileUrlOf(f.id))}
+              inputValue={search}
+              onInputValueChange={(value, { reason }) => reason !== "input-clear" && [setSearch(value), setError(undefined)]}
+              open={listOpen && matches.length > 0}
+              onOpenChange={setListOpen}
+              autoHighlight
+            >
+              <ComboboxInput
+                className="h-12 [&_input]:text-base"
+                placeholder="Fornavn og etternavn"
+                autoComplete="name"
+                disabled={pending}
+                showTrigger={false}
+              />
+              <ComboboxContent>
+                <ComboboxList>
+                  {(f: Friend) => (
+                    <ComboboxItem key={f.id} value={f} className="min-h-12 text-base">
+                      <Person name={f.name} photoUrl={f.photoUrl} className="size-8" />
+                      {f.name}
+                    </ComboboxItem>
+                  )}
+                </ComboboxList>
+              </ComboboxContent>
+            </Combobox>
+            {notFound && (
+              <form className="flex flex-col gap-2" onSubmit={(e) => [e.preventDefault(), join(search.trim(), profileUrl)]}>
+                <label htmlFor="join-url" className="text-sm text-muted-foreground">
+                  Fant vi deg ikke? Lim inn lenken til Facebook-profilen din.
                 </label>
-                <Input
-                  id="join-name"
-                  className="h-12 text-base"
-                  placeholder="Fornavn og etternavn"
-                  autoComplete="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <label htmlFor="join-url" className="text-sm font-medium">
-                  Facebook-profil
-                </label>
-                <Input
-                  id="join-url"
-                  className="h-12 text-base"
-                  placeholder="facebook.com/navn"
-                  inputMode="url"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  value={profileUrl}
-                  onChange={(e) => setProfileUrl(e.target.value)}
-                />
-                <p className="text-sm text-muted-foreground">Åpne profilen din på Facebook og kopier adressen.</p>
-              </div>
-              {error && <p className="text-sm text-destructive">{error}</p>}
-              <Button type="submit" size="xl" disabled={pending || !name.trim() || !profileUrl.trim()}>
-                Bli med
-              </Button>
-            </form>
+                <div className="flex gap-2">
+                  <Input
+                    id="join-url"
+                    className="h-12 text-base"
+                    placeholder="facebook.com/navn"
+                    inputMode="url"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    value={profileUrl}
+                    onChange={(e) => setProfileUrl(e.target.value)}
+                  />
+                  <Button type="submit" size="xl" disabled={pending || !profileUrl.trim()}>
+                    Bli med
+                  </Button>
+                </div>
+              </form>
+            )}
+            {error && <p className="text-sm text-destructive">{error}</p>}
           </CardContent>
         </Card>
       )}
