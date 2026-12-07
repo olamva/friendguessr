@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRound, buildTiebreak, pickMystery, places, scoreboard, tiebreakWinner, tiedGroup } from "./game";
+import { buildRound, buildTiebreak, pickMystery, places, publicTurn, scoreboard, tiebreakWinner, tiedGroup } from "./game";
 import type { Friend, FriendData, Player, Turn } from "./types";
 
 const player = (id: string, name: string): Player => ({ id, name, profileUrl: `https://www.facebook.com/${id}` });
@@ -146,6 +146,25 @@ describe("places", () => {
     const points = { a: 5, b: 5, c: 5, d: 1 };
     expect(places(["a", "b", "c", "d"], points, {})).toEqual({ a: 1, b: 1, c: 1, d: 4 });
     expect(places(["a", "b", "c", "d"], points, { b: -2, c: -1 })).toEqual({ a: 1, c: 2, b: 3, d: 4 });
+  });
+});
+
+describe("publicTurn", () => {
+  const turn = (status: Turn["status"]): Turn => ({
+    ...revealed("ola", {}),
+    status,
+    mystery: { id: "secret-id", name: "Secret Name", photoUrl: "https://cdn/secret.jpg" },
+  });
+  const secrets = ["secret-id", "Secret Name", "https://cdn/secret.jpg", "ownerId"];
+
+  it.each([
+    ["intro", []],
+    ["stage", ["https://cdn/secret.jpg"]],
+    ["voting", ["https://cdn/secret.jpg"]],
+    ["revealed", secrets],
+  ] as const)("shows only the allowed mystery data in the %s step", (status, shown) => {
+    const json = JSON.stringify(publicTurn(turn(status)));
+    expect(secrets.filter((s) => json.includes(s))).toEqual(shown);
   });
 });
 
