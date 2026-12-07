@@ -76,19 +76,16 @@ interface PresentersProps {
 }
 
 export const Presenters = ({ room, className }: PresentersProps) => (
-  <div className={cn("flex animate-in flex-col items-center gap-[0.75em] text-center duration-500 fade-in zoom-in-95", className)}>
-    <h2 className="text-[0.6em] font-semibold text-muted-foreground">Nå presenterer</h2>
-    <div className="grid w-full grid-cols-2 gap-[0.5em]">
-      {room.turn?.speakers.map((id, i) => {
-        const player = room.players.find((p) => p.id === id);
-        return (
-          <div key={id} className={cn("flex min-w-0 flex-col items-center gap-[0.4em] rounded-[0.5em] p-[0.6em]", speakerTint[i])}>
-            <Person name={player?.name} photoUrl={player?.photoUrl} className="size-[3em] [&_[data-slot=avatar-fallback]]:text-[1em]" />
-            <span className="max-w-full truncate font-black text-foreground">{nameOf(room, id)}</span>
-          </div>
-        );
-      })}
-    </div>
+  <div className={cn("grid animate-in grid-cols-2 content-center gap-[0.5em] text-center duration-500 fade-in zoom-in-95", className)}>
+    {room.turn?.speakers.map((id, i) => {
+      const player = room.players.find((p) => p.id === id);
+      return (
+        <div key={id} className={cn("flex min-w-0 flex-col items-center gap-[0.4em] rounded-[0.5em] p-[0.6em]", speakerTint[i])}>
+          <Person name={player?.name} photoUrl={player?.photoUrl} className="size-[3em] [&_[data-slot=avatar-fallback]]:text-[1em]" />
+          <span className="max-w-full truncate font-black text-foreground">{nameOf(room, id)}</span>
+        </div>
+      );
+    })}
   </div>
 );
 

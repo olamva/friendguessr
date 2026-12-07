@@ -68,7 +68,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
         )}
         {turn.mystery.name && <h2 className="text-2xl font-extrabold tracking-tight text-balance">{turn.mystery.name}</h2>}
       </div>
-      {onStage && turn.status !== "revealed" && <Status icon={<Mic />} text="Du er på scenen" className="text-primary" />}
+      {onStage && turn.status !== "revealed" && <Status icon={<Mic />} text="Din tur!" className="text-primary" />}
       {!onStage && turn.status === "stage" && <Status icon={<Ear />} text="Lytt" />}
       {!onStage && turn.status === "voting" && (
         <div className="mt-auto flex flex-col gap-3">
