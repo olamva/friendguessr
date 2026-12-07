@@ -333,7 +333,6 @@ const AdminPage = ({ params }: AdminPageProps) => {
         <>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="flex-1 text-2xl font-bold">Round {room.round}</h1>
-            {room.tiedGroup && <Badge variant="secondary">Tie: {room.tiedGroup.map((id) => nameOf(room, id)).join(", ")}</Badge>}
             <Button variant="outline" size="lg" onClick={() => act("finish")} disabled={busy}>Finish</Button>
             <Button size="lg" onClick={() => act("startRound")} disabled={busy}>Continue</Button>
           </div>

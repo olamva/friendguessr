@@ -98,7 +98,7 @@ const Champion = ({ room }: ViewProps) => {
           <div className="text-center text-6xl font-black tracking-tight text-primary lg:text-8xl">{nameOf(room, champion)}</div>
         </div>
       )}
-      <Board room={room} className="w-full max-w-3xl text-3xl" />
+      <Board room={room} className="w-full max-w-4xl text-4xl [&_td]:px-4 [&_td]:py-4" />
     </div>
   );
 };
@@ -125,7 +125,7 @@ const PresentPage = ({ params }: PresentPageProps) => {
       {room.phase === "lobby" && <Lobby room={room} />}
       {room.phase === "playing" && room.turn && <Turn room={room} />}
       {room.phase === "leaderboard" && (
-        <div className="flex flex-1 items-center justify-center"><Board room={room} className="w-full max-w-3xl text-3xl" /></div>
+        <div className="flex flex-1 items-center justify-center"><Board room={room} className="w-full max-w-4xl text-4xl [&_td]:px-4 [&_td]:py-4" /></div>
       )}
       {room.phase === "finished" && <Champion room={room} />}
     </main>
