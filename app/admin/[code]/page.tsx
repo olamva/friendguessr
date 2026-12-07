@@ -7,7 +7,7 @@ import { cn } from "cn";
 import { profileUrlOf } from "@/lib/facebook";
 import { isImporting, nameOf, post, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
-import { Board, Person, PlayerName, Presenters, roundLabel, speakerPressed, speakerTint, voteCounts } from "@/components/game";
+import { Board, Person, PlayerName, Presenters, roundLabel, voteCounts } from "@/components/game";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -179,14 +179,14 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
         {turn.mystery.name && <h2 className="text-center text-2xl font-extrabold tracking-tight">{turn.mystery.name}</h2>}
       </div>
       <div className={cn("grid grid-cols-2 gap-3", turn.status === "intro" && "hidden")}>
-        {turn.speakers.map((id, i) => {
+        {turn.speakers.map((id) => {
           const owner = turn.status === "revealed" && id === turn.ownerId;
           return (
             <div
               key={id}
               className={cn(
-                "flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl p-3 text-center",
-                owner ? "bg-good/15 text-good ring-2 ring-good" : speakerTint[i],
+                "flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border bg-card p-3 text-center",
+                owner && "text-good",
               )}
             >
               <span className="text-lg font-bold text-foreground">
@@ -223,12 +223,12 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
                 value={manual[id] ? [manual[id]] : []}
                 onValueChange={(v) => setVote(id, v[0] ?? null)}
               >
-                {turn.speakers.map((choice, i) => (
+                {turn.speakers.map((choice) => (
                   <ToggleGroupItem
                     key={choice}
                     value={choice}
                     aria-label={`${nameOf(room, id)} stemmer på ${nameOf(room, choice)}`}
-                    className={cn("h-11 max-w-28 min-w-20 truncate px-3 text-base", speakerPressed[i])}
+                    className="h-11 max-w-28 min-w-20 truncate px-3 text-base"
                   >
                     {nameOf(room, choice)}
                   </ToggleGroupItem>

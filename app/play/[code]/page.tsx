@@ -1,17 +1,15 @@
 "use client";
 
-import { Check, Eye, EyeOff, Hourglass, Lock, Mic, Sparkles, Trophy, UserPlus, Users, X } from "lucide-react";
+import { Check, Eye, EyeOff, Mic, Trophy, X } from "lucide-react";
 import { use, useEffect, useState, type FormEvent } from "react";
 import { cn } from "cn";
-import { nameOf, post, saved, useRoom } from "@/lib/client";
+import { nameOf, post, saved, useRoom, voterIds } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
-import { Board, Person, PlayerName, StageBackdrop, roundLabel, speakerSolid, speakerTint, voteCounts } from "@/components/game";
+import { Board, HopRow, Person, PlayerName, Presenters, roundLabel, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-
-const voteButtonSize = "h-[76px] w-full rounded-2xl px-5 text-xl font-extrabold";
 
 interface JoinProps {
   room: RoomView;
@@ -20,7 +18,7 @@ interface JoinProps {
 }
 
 const Join = ({ room, onJoin, onRefresh }: JoinProps) => {
-  const canSelfJoin = room.phase === "lobby" || room.phase === "leaderboard";
+  const open = room.phase === "lobby" || room.phase === "leaderboard";
   const [name, setName] = useState("");
   const [profileUrl, setProfileUrl] = useState("");
   const [error, setError] = useState<string>();
@@ -29,7 +27,6 @@ const Join = ({ room, onJoin, onRefresh }: JoinProps) => {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setPending(true);
-    setError(undefined);
     try {
       const { voterId } = await post<{ voterId: string }>(`/api/rooms/${room.code}/join`, { name, profileUrl });
       onJoin(voterId);
@@ -41,212 +38,110 @@ const Join = ({ room, onJoin, onRefresh }: JoinProps) => {
     }
   };
 
-  if (!canSelfJoin) {
-    return room.players.length === 0 ? (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-muted-foreground">
-        <Hourglass className="size-10" />
-        <p className="font-display text-2xl font-bold text-foreground">Venter på spillere</p>
-      </div>
-    ) : (
-      <div className="flex flex-1 flex-col gap-4 pt-2">
-        <div className="flex flex-col gap-1 text-center">
-          <h1 className="font-display text-3xl font-extrabold tracking-tight">Hvem er du?</h1>
-          <p className="text-sm text-muted-foreground">Velg navnet ditt for å bli med tilbake</p>
-        </div>
-        <div className="flex flex-col gap-2.5">
+  return (
+    <div className="flex flex-col gap-8 pt-2">
+      {open && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xl">Bli med</CardTitle>
+            <CardDescription>Skriv navnet ditt og lim inn lenken til Facebook-profilen din.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="flex flex-col gap-4" onSubmit={submit}>
+              <div className="flex flex-col gap-2">
+                <label htmlFor="join-name" className="text-sm font-medium">
+                  Navn
+                </label>
+                <Input
+                  id="join-name"
+                  className="h-12 text-base"
+                  placeholder="Fornavn og etternavn"
+                  autoComplete="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <label htmlFor="join-url" className="text-sm font-medium">
+                  Facebook-profil
+                </label>
+                <Input
+                  id="join-url"
+                  className="h-12 text-base"
+                  placeholder="facebook.com/navn"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  value={profileUrl}
+                  onChange={(e) => setProfileUrl(e.target.value)}
+                />
+                <p className="text-sm text-muted-foreground">Åpne profilen din på Facebook og kopier adressen.</p>
+              </div>
+              {error && <p className="text-sm text-destructive">{error}</p>}
+              <Button type="submit" size="xl" disabled={pending || !name.trim() || !profileUrl.trim()}>
+                Bli med
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+      {room.players.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm text-muted-foreground">{open ? "Allerede lagt til? Velg navnet ditt." : "Hvem er du?"}</h2>
           {room.players.map((p) => (
-            <Button
-              key={p.id}
-              variant="outline"
-              size="xl"
-              className="h-16 justify-start rounded-2xl bg-card/80 px-4 text-lg font-bold ring-1 ring-white/10 backdrop-blur-sm"
-              onClick={() => onJoin(p.id)}
-            >
+            <Button key={p.id} variant="outline" size="xl" className="h-14 justify-start text-base" onClick={() => onJoin(p.id)}>
               <PlayerName room={room} id={p.id} />
             </Button>
           ))}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-1 flex-col gap-6 pt-1">
-      <div className="flex flex-col gap-1.5 text-center">
-        <span className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-primary/14 px-3.5 py-1 text-xs font-bold tracking-[0.16em] text-primary uppercase ring-1 ring-primary/30">
-          <Sparkles className="size-3.5" /> Hvem kjenner du?
-        </span>
-        <h1 className="font-display text-3xl font-extrabold tracking-tight">Bli med i rommet</h1>
-      </div>
-
-      <Card className="rounded-3xl bg-card/85 shadow-2xl ring-1 ring-white/10 backdrop-blur-md">
-        <CardContent>
-          <form className="flex flex-col gap-4" onSubmit={submit}>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="join-name" className="text-sm font-semibold text-foreground/90">
-                Navn
-              </label>
-              <Input
-                id="join-name"
-                className="h-12 rounded-xl bg-background/70 px-4 text-base"
-                placeholder="Fornavn og etternavn"
-                autoComplete="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="join-url" className="text-sm font-semibold text-foreground/90">
-                Facebook-profillenke
-              </label>
-              <Input
-                id="join-url"
-                className="h-12 rounded-xl bg-background/70 px-4 text-base"
-                placeholder="facebook.com/navn"
-                inputMode="url"
-                autoCapitalize="none"
-                autoCorrect="off"
-                value={profileUrl}
-                onChange={(e) => setProfileUrl(e.target.value)}
-              />
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Åpne profilen din i Facebook og kopier adressen, for eksempel facebook.com/navn.
-              </p>
-            </div>
-            {error && <p className="rounded-xl bg-bad/14 px-3.5 py-2.5 text-sm font-medium text-bad ring-1 ring-bad/30">{error}</p>}
-            <Button type="submit" size="xl" className="h-14 rounded-2xl font-display text-lg font-extrabold" disabled={pending}>
-              <UserPlus /> {pending ? "Blir med…" : "Bli med"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      {room.players.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <div className="flex items-center gap-3">
-            <span className="h-px flex-1 bg-border/80" />
-            <span className="text-xs font-bold tracking-[0.14em] text-muted-foreground uppercase">Allerede lagt til?</span>
-            <span className="h-px flex-1 bg-border/80" />
-          </div>
-          <div className="grid grid-cols-1 gap-2">
-            {room.players.map((p) => (
-              <Button
-                key={p.id}
-                variant="outline"
-                size="xl"
-                className="h-14 justify-start rounded-2xl bg-card/65 px-4 text-base font-semibold ring-1 ring-white/8"
-                onClick={() => onJoin(p.id)}
-              >
-                <PlayerName room={room} id={p.id} />
-              </Button>
-            ))}
-          </div>
         </section>
       )}
     </div>
   );
 };
 
-interface LobbyWaitingProps {
+interface WaitingProps {
   room: RoomView;
-  voterId: string;
+  ids: string[];
+  title: string;
+  text: string;
+  children?: React.ReactNode;
 }
 
-const LobbyWaiting = ({ room, voterId }: LobbyWaitingProps) => {
-  const me = room.players.find((p) => p.id === voterId);
-  const others = room.players.filter((p) => p.id !== voterId);
-  return (
-    <div className="flex flex-1 flex-col gap-5 pt-2">
-      <div className="relative flex flex-col items-center gap-3 overflow-hidden rounded-3xl bg-card/85 px-6 py-7 text-center shadow-2xl ring-1 ring-primary/35 backdrop-blur-md">
-        <div
-          aria-hidden="true"
-          className="spotlight-pulse pointer-events-none absolute -top-12 left-1/2 -z-10 size-48 -translate-x-1/2 rounded-full bg-primary/20 blur-3xl"
-        />
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-good/16 px-3.5 py-1 text-xs font-bold tracking-[0.14em] text-good uppercase ring-1 ring-good/35">
-          <Check className="size-3.5" strokeWidth={3} /> Du er med
-        </span>
-        <Person
-          name={me?.name}
-          photoUrl={me?.photoUrl}
-          className="size-24 shadow-xl ring-4 ring-primary/50 [&_[data-slot=avatar-fallback]]:text-3xl"
-        />
-        <h1 className="max-w-full truncate font-display text-3xl font-extrabold tracking-tight">{nameOf(room, voterId)}</h1>
-        <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-          <Hourglass className="size-4 text-primary" /> Venter på at verten starter spillet
-        </p>
-      </div>
-
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between px-1">
-          <span className="flex items-center gap-2 text-sm font-bold text-foreground/90">
-            <Users className="size-4 text-muted-foreground" /> I rommet
-          </span>
-          <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-bold text-muted-foreground tabular-nums">
-            {room.players.length}
-          </span>
-        </div>
-        {others.length === 0 ? (
-          <div className="rounded-2xl bg-card/55 px-4 py-6 text-center text-sm text-muted-foreground ring-1 ring-white/8">
-            Flere spillere dukker opp her når de blir med.
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-2.5">
-            {others.map((p) => (
-              <div
-                key={p.id}
-                className="player-enter flex min-w-0 items-center gap-2.5 rounded-2xl bg-card/75 px-3 py-2.5 ring-1 ring-white/10 backdrop-blur-sm"
-              >
-                <Person name={p.name} photoUrl={p.photoUrl} className="size-9 shrink-0 [&_[data-slot=avatar-fallback]]:text-xs" />
-                <span className="truncate text-sm font-semibold">{nameOf(room, p.id)}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+const Waiting = ({ room, ids, title, text, children }: WaitingProps) => (
+  <div className="flex flex-1 animate-in flex-col items-center justify-center gap-12 text-center fade-in">
+    <HopRow room={room} ids={ids} className="max-w-xs" />
+    <div className="flex flex-col gap-2">
+      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      <p className="text-muted-foreground">{text}</p>
     </div>
-  );
-};
+    {children}
+  </div>
+);
 
-interface StageTurnBannerProps {
+interface OnStageProps {
   room: RoomView;
   voterId: string;
-  showMystery: boolean;
 }
 
-const StageTurnBanner = ({ room, voterId, showMystery }: StageTurnBannerProps) => {
+const OnStage = ({ room, voterId }: OnStageProps) => {
   const turn = room.turn!;
-  const opponentId = turn.speakers.find((id) => id !== voterId);
-  const opponent = room.players.find((p) => p.id === opponentId);
+  const rival = turn.speakers.find((id) => id !== voterId)!;
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
-      <div className="relative flex w-full flex-col items-center gap-4 overflow-hidden rounded-3xl bg-card/85 px-6 py-8 shadow-2xl ring-2 ring-primary/45 backdrop-blur-md">
-        <div
-          aria-hidden="true"
-          className="spotlight-pulse pointer-events-none absolute top-1/3 left-1/2 -z-10 size-60 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/22 blur-3xl"
-        />
-        <div className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_0_40px_rgba(250,204,72,0.4)]">
-          <Mic className="size-8" />
-        </div>
-        <h1 className="font-display text-5xl font-extrabold tracking-tight text-primary">Din tur!</h1>
-        <p className="text-base font-medium text-muted-foreground">
-          {showMystery ? "Overbevis de andre om at du kjenner personen" : "Gå frem til scenen"}
+    <div className="flex flex-1 animate-in flex-col items-center justify-center gap-8 text-center fade-in">
+      {turn.status === "voting" ? (
+        <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-40 [&_[data-slot=avatar-fallback]]:text-5xl" />
+      ) : (
+        <Mic className="size-12" />
+      )}
+      <div className="flex flex-col gap-2">
+        <h1 className="text-5xl font-semibold tracking-tight">Din tur!</h1>
+        <p className="text-muted-foreground">
+          {turn.status === "voting" ? "Overbevis de andre om at du kjenner personen." : "Gå frem til TV-en."}
         </p>
-        {showMystery && (
-          <Person
-            name={turn.mystery.name}
-            photoUrl={turn.mystery.photoUrl}
-            className="mt-1 size-40 shadow-2xl ring-4 ring-primary/45 [&_[data-slot=avatar-fallback]]:text-5xl"
-          />
-        )}
-        {opponentId && (
-          <div className="mt-2 inline-flex max-w-full items-center gap-2.5 rounded-full bg-secondary/90 py-1.5 pr-4 pl-2 text-sm font-semibold ring-1 ring-white/10">
-            <Person name={opponent?.name} photoUrl={opponent?.photoUrl} className="size-7 [&_[data-slot=avatar-fallback]]:text-xs" />
-            <span className="truncate text-muted-foreground">
-              Mot <strong className="text-foreground">{nameOf(room, opponentId)}</strong>
-            </span>
-          </div>
-        )}
       </div>
+      <Badge variant="secondary" className="h-9 px-3 text-sm">
+        Mot <PlayerName room={room} id={rival} />
+      </Badge>
     </div>
   );
 };
@@ -258,290 +153,140 @@ interface VoteProps {
 
 const Vote = ({ room, voterId }: VoteProps) => {
   const turn = room.turn!;
-  const [savedChoice, setSavedChoice] = useState<string | null>(() => saved.get(`vote:${turn.id}`));
-  const [selected, setSelected] = useState<string | null>(null);
+  const [choice, setChoice] = useState(() => saved.get(`vote:${turn.id}`));
+  const [selected, setSelected] = useState<string>();
   const [locked, setLocked] = useState(false);
-  const [showChoice, setShowChoice] = useState(false);
+  const [shown, setShown] = useState(false);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
 
-  const onStage = turn.speakers.includes(voterId);
-  const hasVoted = locked || !!savedChoice || room.voted.includes(voterId);
-  const myPick = turn.votes[voterId] ?? savedChoice;
-  const right = myPick === turn.ownerId;
-  const counts = voteCounts(turn.votes);
-  const received = counts[voterId] ?? 0;
-
-  const confirmVote = async () => {
-    if (!selected) return;
+  const confirm = async () => {
     setPending(true);
-    setError(undefined);
     try {
       const res = await fetch(`/api/rooms/${room.code}/vote`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ voterId, choice: selected }),
       });
-      const json = (await res.json()) as { ok?: boolean; error?: string };
-      if (res.status === 409) {
-        setLocked(true);
-        setSelected(null);
-        return;
-      }
-      if (!res.ok) throw new Error(json.error ?? "Kunne ikke lagre stemmen.");
-      saved.set(`vote:${turn.id}`, selected);
-      setSavedChoice(selected);
-      setLocked(true);
-      setShowChoice(false);
-    } catch (err) {
-      setError((err as Error).message);
+      if (res.ok) [saved.set(`vote:${turn.id}`, selected!), setChoice(selected!)];
+      if (res.ok || res.status === 409) setLocked(true);
+      else setError((await res.json()).error);
+    } catch {
+      setError("Mistet forbindelsen. Prøv igjen.");
     } finally {
       setPending(false);
     }
   };
 
-  const chosenIndex = savedChoice ? turn.speakers.indexOf(savedChoice) : -1;
-
-  if (turn.status === "intro") {
+  if (locked || choice || room.voted.includes(voterId))
     return (
-      <div className="flex flex-1 animate-in flex-col gap-4 fade-in">
-        <span className="mx-auto rounded-full bg-card/85 px-4 py-1 text-xs font-bold tracking-[0.12em] text-muted-foreground uppercase ring-1 ring-white/10">
-          {roundLabel(room)}
-        </span>
-        {onStage ? (
-          <StageTurnBanner room={room} voterId={voterId} showMystery={false} />
-        ) : (
-          <div className="flex flex-1 flex-col items-center justify-center gap-5">
-            <div className="flex flex-col items-center gap-1 text-center">
-              <span className="text-xs font-bold tracking-[0.16em] text-primary uppercase">På scenen neste</span>
-              <h1 className="font-display text-3xl font-extrabold tracking-tight">Gjør deg klar til å stemme</h1>
+      <Waiting room={room} ids={voterIds(room)} title="Stemmen er levert" text="Venter på de andre.">
+        {choice && (
+          <div className="flex w-full flex-col items-center gap-3">
+            <div className={cn("flex h-12 items-center text-lg font-medium", !shown && "invisible")}>
+              <PlayerName room={room} id={choice} />
             </div>
-            <div className="relative grid w-full grid-cols-2 gap-3">
-              {turn.speakers.map((id, i) => {
-                const player = room.players.find((p) => p.id === id);
-                return (
-                  <div
-                    key={id}
-                    className={cn(
-                      "flex min-w-0 flex-col items-center gap-3 rounded-3xl px-4 py-7 text-center shadow-xl backdrop-blur-md",
-                      speakerTint[i % speakerTint.length],
-                    )}
-                  >
-                    <Person
-                      name={player?.name}
-                      photoUrl={player?.photoUrl}
-                      className="size-20 shadow-lg ring-2 ring-white/15 [&_[data-slot=avatar-fallback]]:text-2xl"
-                    />
-                    <span className="max-w-full truncate font-display text-xl font-extrabold text-foreground">{nameOf(room, id)}</span>
-                  </div>
-                );
-              })}
-              <span className="pointer-events-none absolute top-1/2 left-1/2 flex size-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary font-display text-xs font-black text-primary-foreground shadow-lg ring-4 ring-background">
-                VS
-              </span>
-            </div>
-            <p className="text-sm text-muted-foreground">Følg med på storskjermen</p>
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  if (turn.status === "voting" && onStage) {
-    return (
-      <div className="flex flex-1 animate-in flex-col gap-4 fade-in">
-        <span className="mx-auto rounded-full bg-card/85 px-4 py-1 text-xs font-bold tracking-[0.12em] text-muted-foreground uppercase ring-1 ring-white/10">
-          {roundLabel(room)}
-        </span>
-        <StageTurnBanner room={room} voterId={voterId} showMystery />
-      </div>
-    );
-  }
-
-  if (turn.status === "voting") {
-    return (
-      <div className="flex flex-1 animate-in flex-col gap-4 fade-in">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <span className="rounded-full bg-card/85 px-4 py-1 text-xs font-bold tracking-[0.12em] text-muted-foreground uppercase ring-1 ring-white/10">
-            {roundLabel(room)}
-          </span>
-          <div className="relative">
-            <div
-              aria-hidden="true"
-              className="spotlight-pulse pointer-events-none absolute -inset-3 -z-10 rounded-full bg-primary/20 blur-2xl"
-            />
-            <Person
-              name={turn.mystery.name}
-              photoUrl={turn.mystery.photoUrl}
-              className="size-40 shadow-2xl ring-4 ring-primary/40 [&_[data-slot=avatar-fallback]]:text-5xl"
-            />
-          </div>
-          {!hasVoted && <p className="font-display text-xl font-extrabold tracking-tight">Hvem kjenner personen?</p>}
-        </div>
-
-        {hasVoted ? (
-          <div className="my-auto flex flex-col gap-4">
-            <div className="winner-pop flex flex-col items-center gap-3.5 rounded-3xl bg-card/90 px-6 py-7 text-center shadow-2xl ring-1 ring-good/35 backdrop-blur-md">
-              <div className="flex size-14 items-center justify-center rounded-full bg-good/18 text-good ring-1 ring-good/40">
-                <Lock className="size-6" />
-              </div>
-              <div className="flex flex-col gap-1">
-                <h2 className="font-display text-2xl font-extrabold tracking-tight">Du har stemt</h2>
-                <p className="text-sm text-muted-foreground">Valget er låst. Venter på fasit.</p>
-              </div>
-              {savedChoice && (
-                <div className="flex w-full flex-col items-center gap-3 pt-1">
-                  {showChoice && (
-                    <div
-                      className={cn(
-                        "flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-lg font-extrabold",
-                        speakerTint[chosenIndex >= 0 ? chosenIndex % speakerTint.length : 0],
-                      )}
-                    >
-                      <PlayerName room={room} id={savedChoice} className="text-foreground" />
-                    </div>
-                  )}
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="xl"
-                    className="h-12 w-full rounded-xl text-base font-semibold"
-                    onClick={() => setShowChoice((v) => !v)}
-                  >
-                    {showChoice ? <EyeOff /> : <Eye />}
-                    {showChoice ? "Skjul" : "Vis valget mitt"}
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="mt-auto flex flex-col gap-3">
-            {turn.speakers.map((id, i) => {
-              const isSelected = selected === id;
-              return (
-                <Button
-                  key={id}
-                  type="button"
-                  className={cn(
-                    voteButtonSize,
-                    "justify-between transition-all",
-                    speakerSolid[i % speakerSolid.length],
-                    selected && !isSelected && "opacity-45",
-                    isSelected && "scale-[1.01] shadow-xl ring-4 ring-foreground",
-                  )}
-                  aria-pressed={isSelected}
-                  disabled={pending}
-                  onClick={() => [setSelected(id), setError(undefined)]}
-                >
-                  <PlayerName room={room} id={id} />
-                  <span
-                    className={cn(
-                      "flex size-8 shrink-0 items-center justify-center rounded-full",
-                      isSelected ? "bg-background/25" : "bg-background/12",
-                    )}
-                  >
-                    {isSelected && <Check className="size-5" strokeWidth={3} />}
-                  </span>
-                </Button>
-              );
-            })}
-            <Button
-              type="button"
-              className={cn(
-                voteButtonSize,
-                "font-display tracking-tight transition-all",
-                selected
-                  ? "bg-primary text-primary-foreground shadow-[0_12px_36px_rgba(250,204,72,0.3)] hover:bg-primary/90"
-                  : "bg-secondary/85 text-muted-foreground ring-1 ring-white/10 disabled:opacity-75",
-              )}
-              disabled={!selected || pending}
-              onClick={confirmVote}
-            >
-              {pending ? "Lagrer…" : "Stem"}
+            <Button variant="outline" size="lg" className="h-11 px-4" onClick={() => setShown((v) => !v)}>
+              {shown ? <EyeOff /> : <Eye />}
+              {shown ? "Skjul valget" : "Vis valget mitt"}
             </Button>
-            {error && <p className="text-center text-sm font-medium text-bad">{error}</p>}
           </div>
         )}
-      </div>
+      </Waiting>
     );
-  }
 
-  const ownerPlayer = room.players.find((p) => p.id === turn.ownerId);
   return (
-    <div className="flex flex-1 animate-in flex-col gap-4 fade-in">
-      <div className="flex flex-col items-center gap-3 text-center">
-        <span className="rounded-full bg-card/85 px-4 py-1 text-xs font-bold tracking-[0.12em] text-muted-foreground uppercase ring-1 ring-white/10">
-          {roundLabel(room)}
-        </span>
-        <Person
-          name={turn.mystery.name}
-          photoUrl={turn.mystery.photoUrl}
-          className="size-36 shadow-2xl ring-4 ring-good/50 [&_[data-slot=avatar-fallback]]:text-4xl"
-        />
-        {turn.mystery.name && <h1 className="font-display text-3xl font-extrabold tracking-tight text-balance">{turn.mystery.name}</h1>}
+    <div className="flex flex-1 animate-in flex-col gap-6 fade-in">
+      <div className="flex flex-col items-center gap-4 pt-2 text-center">
+        <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-40 [&_[data-slot=avatar-fallback]]:text-5xl" />
+        <h1 className="text-xl font-semibold tracking-tight">Hvem kjenner personen?</h1>
       </div>
+      <div className="mt-auto flex flex-col gap-3">
+        {turn.speakers.map((id) => (
+          <Button
+            key={id}
+            variant={selected === id ? "secondary" : "outline"}
+            className={cn("h-20 justify-between rounded-xl px-5 text-xl", selected === id && "ring-2 ring-ring")}
+            aria-pressed={selected === id}
+            disabled={pending}
+            onClick={() => [setSelected(id), setError(undefined)]}
+          >
+            <PlayerName room={room} id={id} />
+            {selected === id && <Check className="size-6" />}
+          </Button>
+        ))}
+        <Button className="h-20 rounded-xl text-xl" disabled={!selected || pending} onClick={confirm}>
+          Stem
+        </Button>
+        {error && <p className="text-center text-sm text-destructive">{error}</p>}
+      </div>
+    </div>
+  );
+};
 
-      <Card
-        className={cn(
-          "winner-pop my-auto rounded-3xl shadow-2xl backdrop-blur-md",
-          onStage
-            ? "bg-card/90 ring-1 ring-white/12"
-            : myPick
-              ? right
-                ? "bg-good/16 ring-2 ring-good"
-                : "bg-bad/16 ring-2 ring-bad"
-              : "bg-card/90 ring-1 ring-white/12",
-        )}
-      >
-        <CardContent className="flex flex-col items-center gap-3.5 py-2 text-center">
-          <span className="text-xs font-bold tracking-[0.16em] text-muted-foreground uppercase">Ekte venn</span>
-          <div className="flex items-center gap-3">
-            <Person
-              name={ownerPlayer?.name}
-              photoUrl={ownerPlayer?.photoUrl}
-              className="size-12 ring-2 ring-good/60 [&_[data-slot=avatar-fallback]]:text-base"
-            />
-            <span className="font-display text-3xl font-extrabold">{nameOf(room, turn.ownerId!)}</span>
-          </div>
-
+const Reveal = ({ room, voterId }: VoteProps) => {
+  const turn = room.turn!;
+  const onStage = turn.speakers.includes(voterId);
+  const pick = turn.votes[voterId];
+  const counts = voteCounts(turn.votes);
+  const received = counts[voterId] ?? 0;
+  return (
+    <div className="flex flex-1 animate-in flex-col items-center justify-center gap-8 text-center fade-in">
+      <div className="flex flex-col items-center gap-4">
+        <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-32 [&_[data-slot=avatar-fallback]]:text-4xl" />
+        <h1 className="text-2xl font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>
+      </div>
+      <Card className="w-full">
+        <CardContent className="flex flex-col items-center gap-4">
+          <span className="text-sm text-muted-foreground">Ekte venn</span>
+          <span className="text-3xl font-semibold">
+            <PlayerName room={room} id={turn.ownerId!} />
+          </span>
           {onStage ? (
-            <Badge className="h-10 rounded-full bg-primary/18 px-5 font-display text-lg font-extrabold text-primary ring-1 ring-primary/35">
+            <Badge variant="secondary" className="h-8 px-3 text-base">
               Du fikk {received} {received === 1 ? "stemme" : "stemmer"}
             </Badge>
-          ) : myPick ? (
+          ) : pick ? (
             <Badge
-              className={cn("h-10 rounded-full px-5 font-display text-lg font-extrabold text-background", right ? "bg-good" : "bg-bad")}
+              variant={pick === turn.ownerId ? "default" : "destructive"}
+              className={cn("h-8 gap-1.5 px-3 text-base", pick === turn.ownerId && "bg-good text-black")}
             >
-              {right ? <Check className="size-5" strokeWidth={3} /> : <X className="size-5" strokeWidth={3} />}
-              {right ? "Riktig! +1" : "Feil"}
+              {pick === turn.ownerId ? <Check /> : <X />}
+              {pick === turn.ownerId ? "Riktig, +1" : "Feil"}
             </Badge>
           ) : (
-            <Badge variant="secondary" className="h-9 rounded-full px-4 text-sm font-semibold">
+            <Badge variant="outline" className="h-8 px-3 text-base">
               Ingen stemme
             </Badge>
           )}
-
-          <div className="grid w-full grid-cols-2 gap-2 pt-2">
-            {turn.speakers.map((id) => {
-              const isOwner = id === turn.ownerId;
-              const count = counts[id] ?? 0;
-              return (
-                <div
-                  key={id}
-                  className={cn(
-                    "flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-sm font-semibold",
-                    isOwner ? "bg-good/18 text-foreground ring-1 ring-good/45" : "bg-secondary/75 text-muted-foreground",
-                  )}
-                >
-                  <span className="truncate">{nameOf(room, id)}</span>
-                  <span className="font-display text-base font-extrabold tabular-nums">{count}</span>
-                </div>
-              );
-            })}
+          <div className="flex w-full flex-col border-t pt-3 text-sm">
+            {turn.speakers.map((id) => (
+              <div key={id} className="flex items-center justify-between py-1">
+                <PlayerName room={room} id={id} />
+                <span className="text-muted-foreground tabular-nums">
+                  {counts[id] ?? 0} {counts[id] === 1 ? "stemme" : "stemmer"}
+                </span>
+              </div>
+            ))}
           </div>
         </CardContent>
       </Card>
+    </div>
+  );
+};
+
+const Turn = ({ room, voterId }: VoteProps) => {
+  const turn = room.turn!;
+  if (turn.status === "revealed") return <Reveal room={room} voterId={voterId} />;
+  if (turn.speakers.includes(voterId)) return <OnStage room={room} voterId={voterId} />;
+  if (turn.status === "voting") return <Vote room={room} voterId={voterId} />;
+  return (
+    <div className="flex flex-1 animate-in flex-col justify-center gap-8 text-center fade-in">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">Neste på scenen</h1>
+        <p className="text-muted-foreground">Gjør deg klar til å stemme.</p>
+      </div>
+      <Presenters room={room} className="text-2xl" />
     </div>
   );
 };
@@ -557,94 +302,58 @@ const PlayPage = ({ params }: PlayPageProps) => {
   useEffect(() => setVoterId(saved.get(`voter:${code}`)), [code]);
 
   if (voterId === undefined) return null;
-  if (!room) {
-    return (
-      <main className="relative grid min-h-dvh place-items-center text-muted-foreground">
-        <StageBackdrop />
-        {error ?? "…"}
-      </main>
-    );
-  }
+  if (!room) return <main className="grid min-h-dvh place-items-center text-muted-foreground">{error ?? "…"}</main>;
 
-  const join = (id: string | null) => {
-    saved.set(`voter:${code}`, id);
-    setVoterId(id);
-  };
-
-  const refreshRoom = async () => {
+  const join = (id: string | null) => [saved.set(`voter:${code}`, id), setVoterId(id)];
+  const refresh = async () => {
     const res = await fetch(`/api/rooms/${code}`, { cache: "no-store" });
-    if (res.ok) setRoom((await res.json()) as RoomView);
+    if (res.ok) setRoom(await res.json());
   };
-
   const known = voterId && room.players.some((p) => p.id === voterId);
   const champion = room.ranking[0];
-  const winner = room.players.find((p) => p.id === champion);
-  const myPlace = known ? room.places[voterId] : undefined;
-  const myPoints = known ? (room.points[voterId] ?? 0) : 0;
 
   return (
-    <main className="relative mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-      <StageBackdrop />
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <header className="flex h-12 items-center justify-between gap-2">
-        <span className="rounded-full bg-card/85 px-3.5 py-1 font-mono text-sm font-extrabold tracking-[0.22em] text-primary ring-1 ring-primary/30">
-          {room.code}
-        </span>
+        <span className="font-mono text-lg font-semibold tracking-widest text-muted-foreground">{room.code}</span>
         {known && (
           <div className="flex min-w-0 items-center gap-1">
-            <span className="truncate text-sm font-bold">
+            <span className="truncate font-medium">
               <PlayerName room={room} id={voterId} />
             </span>
             {room.phase !== "playing" && (
-              <Button variant="ghost" size="lg" className="h-11 rounded-xl px-3 text-muted-foreground" onClick={() => join(null)}>
+              <Button variant="ghost" size="lg" className="h-11 text-muted-foreground" onClick={() => join(null)}>
                 Bytt
               </Button>
             )}
           </div>
         )}
       </header>
-
-      {error && <p className="rounded-xl bg-bad/14 px-3 py-2 text-center text-sm font-medium text-bad">{error}</p>}
-
+      {error && <p className="text-center text-sm text-destructive">{error}</p>}
       {!known ? (
-        <Join room={room} onJoin={join} onRefresh={refreshRoom} />
+        <Join room={room} onJoin={join} onRefresh={refresh} />
       ) : room.phase === "lobby" ? (
-        <LobbyWaiting room={room} voterId={voterId} />
+        <Waiting
+          room={room}
+          ids={room.players.map((p) => p.id)}
+          title="Du er med"
+          text={`Venter på at verten starter. ${room.players.length} ${room.players.length === 1 ? "spiller" : "spillere"} i rommet.`}
+        />
       ) : room.phase === "playing" && room.turn ? (
-        <Vote key={room.turn.id} room={room} voterId={voterId} />
+        <Turn key={room.turn.id} room={room} voterId={voterId} />
       ) : (
-        <div className="flex flex-1 flex-col gap-4 pt-1">
+        <div className="flex flex-col gap-6 pt-2">
           {room.phase === "finished" && champion && (
-            <div className="winner-pop relative flex flex-col items-center gap-2.5 overflow-hidden rounded-3xl bg-card/85 px-5 py-6 text-center shadow-2xl ring-2 ring-primary/40 backdrop-blur-md">
-              <div
-                aria-hidden="true"
-                className="spotlight-pulse pointer-events-none absolute -top-10 left-1/2 -z-10 size-48 -translate-x-1/2 rounded-full bg-primary/25 blur-3xl"
-              />
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1 font-display text-xs font-extrabold tracking-widest text-primary-foreground uppercase">
-                <Trophy className="size-3.5" /> {champion === voterId ? "Du vant!" : "Vinner"}
+            <div className="flex flex-col items-center gap-3 py-4 text-center">
+              <Trophy className="size-10" />
+              <span className="text-3xl font-semibold tracking-tight">
+                <PlayerName room={room} id={champion} />
               </span>
-              <Person
-                name={winner?.name}
-                photoUrl={winner?.photoUrl}
-                className="size-20 shadow-xl ring-4 ring-primary [&_[data-slot=avatar-fallback]]:text-2xl"
-              />
-              <span className="max-w-full truncate font-display text-3xl font-extrabold text-primary">{nameOf(room, champion)}</span>
-              <span className="text-sm font-bold text-muted-foreground tabular-nums">{room.points[champion] ?? 0} poeng</span>
+              <span className="text-muted-foreground">{champion === voterId ? "Du vant!" : "Vinneren"}</span>
             </div>
           )}
-
-          {room.phase === "leaderboard" && (
-            <div className="flex flex-col items-center gap-1 text-center">
-              <span className="text-xs font-bold tracking-[0.16em] text-primary uppercase">Etter runde {room.round}</span>
-              <h1 className="font-display text-3xl font-extrabold tracking-tight">Stillingsoversikt</h1>
-              {myPlace && (
-                <p className="text-sm font-medium text-muted-foreground tabular-nums">
-                  Du ligger på {myPlace}. plass · {myPoints} poeng
-                </p>
-              )}
-            </div>
-          )}
-
-          <Board room={room} highlight={voterId} className="rounded-3xl text-base" />
+          {room.phase === "leaderboard" && <h1 className="text-center text-2xl font-semibold tracking-tight">Etter runde {room.round}</h1>}
+          <Board room={room} highlight={voterId} className="text-lg" />
         </div>
       )}
     </main>
