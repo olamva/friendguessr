@@ -6,11 +6,11 @@ Two players argue on stage. A mystery person shows on the big screen. Each playe
 
 ## Roles
 
-| Role | Device | Actions |
-|---|---|---|
-| Admin | Laptop (`/admin/CODE`) | Creates the room, adds players, runs the scraper, starts turns, closes votes, enters votes by hand |
-| Screen | TV or projector (`/present/CODE`) | Shows the join QR code, the turn, the reveal and the leaderboard. It has no controls |
-| Player | Phone (`/play/CODE`) | Picks their name, talks on stage, votes when not on stage |
+| Role   | Device                            | Actions                                                                                            |
+| ------ | --------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Admin  | Laptop (`/admin/CODE`)            | Creates the room, adds players, runs the scraper, starts turns, closes votes, enters votes by hand |
+| Screen | TV or projector (`/present/CODE`) | Shows the join QR code, the turn, the reveal and the leaderboard. It has no controls               |
+| Player | Phone (`/play/CODE`)              | Picks their name, talks on stage, votes when not on stage                                          |
 
 ## Stack
 
@@ -78,22 +78,22 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 ## Redis keys
 
-| Key | Type | Content |
-|---|---|---|
-| `room:{code}` | JSON | Settings, players, rounds, turns, phase |
+| Key                              | Type | Content                                   |
+| -------------------------------- | ---- | ----------------------------------------- |
+| `room:{code}`                    | JSON | Settings, players, rounds, turns, phase   |
 | `room:{code}:friends:{playerId}` | JSON | Friend list and family list of one player |
-| `room:{code}:votes:{turnId}` | Hash | `voterId → playerId` |
+| `room:{code}:votes:{turnId}`     | Hash | `voterId → playerId`                      |
 
 Only the admin writes `room:{code}`. Phones write only the votes hash, so there are no write conflicts.
 
 ## Environment variables
 
-| Name | Where | Value |
-|---|---|---|
-| `UPSTASH_REDIS_REST_URL` | Vercel | `<fill in from the Upstash console>` |
-| `UPSTASH_REDIS_REST_TOKEN` | Vercel | `<fill in from the Upstash console>` |
-| `APP_URL` | Admin laptop | `<the deployed URL>` |
-| `ROOM_ADMIN_KEY` | Admin laptop | `<shown when you create a room>` |
+| Name                       | Where        | Value                                |
+| -------------------------- | ------------ | ------------------------------------ |
+| `UPSTASH_REDIS_REST_URL`   | Vercel       | `<fill in from the Upstash console>` |
+| `UPSTASH_REDIS_REST_TOKEN` | Vercel       | `<fill in from the Upstash console>` |
+| `APP_URL`                  | Admin laptop | `<the deployed URL>`                 |
+| `ROOM_ADMIN_KEY`           | Admin laptop | `<shown when you create a room>`     |
 
 ## Risks
 

@@ -82,7 +82,9 @@ describe("buildRound", () => {
   });
 
   it("skips people used in an earlier game", () => {
-    const exclude = many("ola").slice(0, 19).map((f) => f.id);
+    const exclude = many("ola")
+      .slice(0, 19)
+      .map((f) => f.id);
     const turns = Array.from({ length: 10 }, () => buildRound(players.slice(0, 3), all, [], 1, Math.random, exclude)).flat();
     expect(new Set(turns.filter((t) => t.ownerId === "ola").map((t) => t.mystery.id))).toEqual(new Set(["ola19"]));
   });
@@ -109,8 +111,15 @@ describe("buildTiebreak", () => {
 });
 
 const revealed = (ownerId: string, votes: Record<string, string>, tiebreak = false): Turn => ({
-  id: crypto.randomUUID(), round: 1, tiebreak, speakers: ["ola", "kari"], ownerId,
-  mystery: friend("x", "X"), status: "revealed", manualVotes: {}, votes,
+  id: crypto.randomUUID(),
+  round: 1,
+  tiebreak,
+  speakers: ["ola", "kari"],
+  ownerId,
+  mystery: friend("x", "X"),
+  status: "revealed",
+  manualVotes: {},
+  votes,
 });
 
 describe("scoreboard", () => {

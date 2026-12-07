@@ -2,12 +2,15 @@
   "name": "who-do-you-know",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.5.1",
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/dev.ts",
     "build": "next build",
     "start": "next start",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "test": "prettier --check . && vitest run lib && node --test 'test/**/*.test.ts'",
+    "typecheck": "next typegen && tsc --noEmit",
+    "format": "prettier --write .",
+    "worktree:cleanup": "node scripts/worktree-cleanup.ts",
     "scrape": "tsx scraper/scrape.ts"
   },
   "dependencies": {
@@ -34,6 +37,7 @@
     "@types/react-dom": "^19.3.0",
     "playwright": "^1.65.2",
     "postcss": "^8.5.34",
+    "prettier": "^3.10.2",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

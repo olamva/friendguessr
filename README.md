@@ -11,6 +11,12 @@ pnpm dev
 
 Without Upstash variables, the app keeps all state in memory. A restart deletes all rooms.
 
+## Worktrees
+
+A worktree needs no secret file. `pnpm dev` runs without `.env.local`. To use Upstash in a worktree, copy `.env.example` to `.env.local` and fill in the values.
+Run a second dev server on another port with `PORT=3001 pnpm dev`. `pnpm dev` stops when its port is in use.
+Run `pnpm scrape` only from the main checkout. The Facebook session in `.fb-profile/` and the lists in `.fb-cache/` exist only there.
+
 ## Deploy to Vercel
 
 1. Import the repository in Vercel.

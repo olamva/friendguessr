@@ -18,7 +18,9 @@ const Lobby = ({ room }: ViewProps) => {
   const [origin, setOrigin] = useState("");
   useEffect(() => {
     if (!["localhost", "127.0.0.1"].includes(location.hostname)) return setOrigin(location.origin);
-    fetch("/api/lan").then((res) => res.json()).then(({ origin }) => setOrigin(origin));
+    fetch("/api/lan")
+      .then((res) => res.json())
+      .then(({ origin }) => setOrigin(origin));
   }, []);
   const joinUrl = `${origin}/play/${room.code}`;
   return (
@@ -29,7 +31,9 @@ const Lobby = ({ room }: ViewProps) => {
       </div>
       <div className="flex max-w-6xl flex-wrap justify-center gap-3">
         {room.players.map((p) => (
-          <Badge key={p.id} variant="secondary" className="h-auto animate-in px-5 py-3 text-2xl fade-in zoom-in-95 lg:text-3xl">{nameOf(room, p.id)}</Badge>
+          <Badge key={p.id} variant="secondary" className="h-auto animate-in px-5 py-3 text-2xl fade-in zoom-in-95 lg:text-3xl">
+            {nameOf(room, p.id)}
+          </Badge>
         ))}
       </div>
     </div>
@@ -44,12 +48,18 @@ const Turn = ({ room }: ViewProps) => {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-12 lg:gap-16">
       <div key={turn.id} className="flex animate-in flex-col items-center gap-6 duration-300 fade-in zoom-in-95">
-        <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-48 ring-4 ring-border lg:size-64 [&_[data-slot=avatar-fallback]]:text-6xl" />
+        <Person
+          name={turn.mystery.name}
+          photoUrl={turn.mystery.photoUrl}
+          className="size-48 ring-4 ring-border lg:size-64 [&_[data-slot=avatar-fallback]]:text-6xl"
+        />
         {turn.mystery.name && <h1 className="text-center text-5xl font-black tracking-tight lg:text-7xl">{turn.mystery.name}</h1>}
       </div>
       {turn.status === "voting" && (
         <div className="flex w-full max-w-2xl flex-col items-center gap-3">
-          <div className="text-3xl font-bold tabular-nums lg:text-4xl">{room.voted.length} / {voters} votes</div>
+          <div className="text-3xl font-bold tabular-nums lg:text-4xl">
+            {room.voted.length} / {voters} votes
+          </div>
           <Progress value={voters ? (room.voted.length / voters) * 100 : 0} className="w-full [&_[data-slot=progress-track]]:h-3" />
         </div>
       )}
@@ -67,7 +77,9 @@ const Turn = ({ room }: ViewProps) => {
               )}
             >
               <CardContent className="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
-                <span className={cn("flex max-w-full items-center gap-3 text-4xl font-extrabold lg:text-5xl", !revealed && "text-foreground")}>
+                <span
+                  className={cn("flex max-w-full items-center gap-3 text-4xl font-extrabold lg:text-5xl", !revealed && "text-foreground")}
+                >
                   {owner && <Check className="size-12 shrink-0" strokeWidth={3} />}
                   <span className="text-balance">{nameOf(room, id)}</span>
                 </span>
@@ -108,9 +120,9 @@ const PresentPage = ({ params }: PresentPageProps) => {
     <main className="flex min-h-dvh flex-col gap-8 p-8 lg:p-12">
       <header className="flex items-center justify-between text-xl text-muted-foreground lg:text-2xl">
         <span>
-          {room.phase === "playing" && room.turn && (
-            room.turn.tiebreak ? <Badge className="h-auto px-3 py-1 text-xl">Tiebreaker</Badge> : roundLabel(room)
-          )}
+          {room.phase === "playing" &&
+            room.turn &&
+            (room.turn.tiebreak ? <Badge className="h-auto px-3 py-1 text-xl">Tiebreaker</Badge> : roundLabel(room))}
           {room.phase === "leaderboard" && `Round ${room.round}`}
         </span>
         {room.phase !== "lobby" && <span className="font-mono font-bold tracking-widest">{room.code}</span>}
@@ -119,7 +131,9 @@ const PresentPage = ({ params }: PresentPageProps) => {
       {room.phase === "lobby" && <Lobby room={room} />}
       {room.phase === "playing" && room.turn && <Turn room={room} />}
       {room.phase === "leaderboard" && (
-        <div className="flex flex-1 items-center justify-center"><Board room={room} className="w-full max-w-4xl text-4xl [&_td]:px-4 [&_td]:py-4" /></div>
+        <div className="flex flex-1 items-center justify-center">
+          <Board room={room} className="w-full max-w-4xl text-4xl [&_td]:px-4 [&_td]:py-4" />
+        </div>
       )}
       {room.phase === "finished" && <Champion room={room} />}
     </main>
