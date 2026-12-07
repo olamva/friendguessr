@@ -25,6 +25,7 @@ Production runs at https://vennegjett.ola-vassbotn.no on the Oracle Always Free 
 - Caddy serves the domain with HTTPS. The site block is in `cloud-init.yaml` of the `minecraft-server` repository.
 - The timer `who-do-you-know-deploy` runs `deploy/deploy.sh` every minute. When `origin/main` has a new commit, the script installs, builds, copies the units in `deploy/` and restarts the app. Read the log with `sudo journalctl -u who-do-you-know-deploy -n 50`.
 - The game state is in the SQLite file `/var/lib/who-do-you-know/store.db`, so a restart keeps the rooms. A deploy makes the app unavailable for a short time.
+- The master admin overview at `/admin` requires `MASTER_ADMIN_KEY` in production. Put `MASTER_ADMIN_KEY=<secret>` in `/etc/who-do-you-know/env` on the VM and restart the service. Locally, `/admin` is open when `MASTER_ADMIN_KEY` is unset.
 - The VM reads the private repository with a read-only deploy key in `/home/who-do-you-know/.ssh`.
 
 Set up a new VM one time:
@@ -51,7 +52,7 @@ cp scraper/com.olavassbotn.who-do-you-know.scraper.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.olavassbotn.who-do-you-know.scraper.plist
 ```
 
-The agent runs `pnpm scrape rooms` in the main checkout. It reads the room list with the `SCRAPER_KEY` in `.env.local`, and the VM reads the same key from `/etc/who-do-you-know.env`. The log is in `~/Library/Logs/who-do-you-know-scraper.log`. Facebook never sees the VM, because the scraper runs on your Mac.
+The agent runs `pnpm scrape rooms` in the main checkout. It reads the room list with the `SCRAPER_KEY` in `.env.local`, and the VM reads the same key from `/etc/who-do-you-know/env`. The log is in `~/Library/Logs/who-do-you-know-scraper.log`. Facebook never sees the VM, because the scraper runs on your Mac.
 
 The scraper saves each list in `.fb-cache/`. Later runs upload the saved list and do not open Facebook. Add `--force` to read Facebook again.
 

@@ -65,3 +65,35 @@ export interface RoomView {
   places: Record<string, number>;
   tiedGroup?: string[];
 }
+
+export interface MasterGame {
+  code: string;
+  adminKey: string;
+  phase: Phase;
+  round: number;
+  turnStatus?: TurnStatus;
+  tiebreak?: boolean;
+  turnNumber: number;
+  turnsInRound: number;
+  playerCount: number;
+  importedCount: number;
+  hostOnline: boolean;
+  scraperRunning: boolean;
+  updatedAt: number;
+}
+
+export interface MasterImportedPlayer {
+  id: string;
+  name: string;
+  photoUrl?: string;
+  friendCount: number;
+  familyCount: number;
+  rooms: string[];
+  updatedAt: number;
+}
+
+export interface MasterOverview {
+  authRequired: boolean;
+  games: MasterGame[];
+  importedPlayers: MasterImportedPlayer[];
+}
