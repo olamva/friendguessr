@@ -5,7 +5,7 @@ After=network.target
 [Service]
 User=who-do-you-know
 WorkingDirectory=/opt/who-do-you-know
-Environment=NODE_ENV=production STORE_PATH=/var/lib/who-do-you-know/store.db HOSTNAME=127.0.0.1 PORT=3100 SCRAPER_AUTOSTART=1
+Environment=NODE_ENV=production STORE_PATH=/var/lib/who-do-you-know/store.db HOSTNAME=127.0.0.1 PORT=3100
 EnvironmentFile=-/etc/who-do-you-know/env
 StateDirectory=who-do-you-know
 ExecStart=/usr/local/bin/node server.ts
