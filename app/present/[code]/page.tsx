@@ -1,11 +1,11 @@
 "use client";
 
-import { Check, Trophy, X } from "lucide-react";
+import { Check, Trophy } from "lucide-react";
 import { use, useEffect, useState } from "react";
 import { cn } from "cn";
 import { nameOf, useRoom, voterIds } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
-import { Board, Person, Qr, roundLabel, speakerSolid, speakerTint, voteCounts } from "@/components/game";
+import { Board, Person, Qr, roundLabel, speakerTint, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -37,10 +37,9 @@ const Turn = ({ room }: ViewProps) => {
   const turn = room.turn!;
   const revealed = turn.status === "revealed";
   const counts = voteCounts(turn.votes);
-  const total = Object.keys(turn.votes).length;
   const voters = voterIds(room).length;
   return (
-    <div className="flex flex-1 flex-col items-center justify-between gap-8">
+    <div className="flex flex-1 flex-col items-center justify-center gap-12 lg:gap-16">
       <div key={turn.id} className="flex animate-in flex-col items-center gap-6 duration-300 fade-in zoom-in-95">
         <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-48 ring-4 ring-border lg:size-64 [&_[data-slot=avatar-fallback]]:text-6xl" />
         <h1 className="text-center text-5xl font-black tracking-tight lg:text-7xl">{turn.mystery.name}</h1>
@@ -60,25 +59,16 @@ const Turn = ({ room }: ViewProps) => {
               className={cn(
                 "transition-all duration-500",
                 speakerTint[i],
-                owner && "scale-[1.02] bg-good/15 text-good ring-2 ring-good",
-                revealed && !owner && "opacity-50",
+                owner && "scale-[1.03] bg-good/20 text-good ring-4 ring-good",
+                revealed && !owner && "bg-card text-muted-foreground",
               )}
             >
-              <CardContent className="flex flex-col items-center gap-4 py-4 text-center">
-                <div className="flex items-center gap-3">
-                  <span className={cn("grid size-10 place-items-center rounded-full text-xl font-black text-background", owner ? "bg-good" : speakerSolid[i])}>{"AB"[i]}</span>
-                  <span className="text-3xl font-extrabold text-foreground lg:text-4xl">{nameOf(room, id)}</span>
-                </div>
-                {revealed && (
-                  <>
-                    <div className="text-6xl font-black tabular-nums text-foreground">{counts[id] ?? 0}</div>
-                    <Progress value={total ? ((counts[id] ?? 0) / total) * 100 : 0} className="w-full [&_[data-slot=progress-indicator]]:bg-current [&_[data-slot=progress-track]]:h-2" />
-                    <Badge className={cn("h-auto px-4 py-1.5 text-2xl [&>svg]:size-6!", owner ? "bg-good text-background" : "bg-bad/20 text-bad")}>
-                      {owner ? <Check /> : <X />}
-                      {owner ? "Real friend" : "Bluff"}
-                    </Badge>
-                  </>
-                )}
+              <CardContent className="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
+                <span className={cn("flex max-w-full items-center gap-3 text-4xl font-extrabold lg:text-5xl", !revealed && "text-foreground")}>
+                  {owner && <Check className="size-12 shrink-0" strokeWidth={3} />}
+                  <span className="text-balance">{nameOf(room, id)}</span>
+                </span>
+                {revealed && <span className="text-7xl font-black tabular-nums">{counts[id] ?? 0}</span>}
               </CardContent>
             </Card>
           );
@@ -114,11 +104,12 @@ const PresentPage = ({ params }: PresentPageProps) => {
   return (
     <main className="flex min-h-dvh flex-col gap-8 p-8 lg:p-12">
       <header className="flex items-center justify-between text-xl text-muted-foreground lg:text-2xl">
-        <span className="font-bold text-foreground">Who Do You Know?</span>
-        {room.phase === "playing" && room.turn && (
-          room.turn.tiebreak ? <Badge className="h-auto px-3 py-1 text-xl">Tiebreaker</Badge> : <span>{roundLabel(room)}</span>
-        )}
-        {room.phase === "leaderboard" && <span>Round {room.round}</span>}
+        <span>
+          {room.phase === "playing" && room.turn && (
+            room.turn.tiebreak ? <Badge className="h-auto px-3 py-1 text-xl">Tiebreaker</Badge> : roundLabel(room)
+          )}
+          {room.phase === "leaderboard" && `Round ${room.round}`}
+        </span>
         {room.phase !== "lobby" && <span className="font-mono font-bold tracking-widest">{room.code}</span>}
       </header>
       {error && <p className="text-center text-xl text-bad">{error}</p>}

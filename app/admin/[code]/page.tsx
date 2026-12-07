@@ -85,7 +85,18 @@ const Lobby = ({ room, act, busy, adminKey }: LobbyProps) => {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-      <Command text={`pnpm scrape --room ${room.code} --key ${adminKey}`} />
+      {friends.length === 0 ? (
+        <Command text={`pnpm scrape --room ${room.code} --key ${adminKey}`} />
+      ) : (
+        <Collapsible>
+          <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="group -ml-2 text-muted-foreground" />}>
+            Scraper <ChevronDown className="transition-transform group-data-panel-open:rotate-180" />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-2">
+            <Command text={`pnpm scrape --room ${room.code} --key ${adminKey}`} />
+          </CollapsibleContent>
+        </Collapsible>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Players</CardTitle>
@@ -196,6 +207,11 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
                 <span className="text-2xl font-bold tabular-nums">{room.voted.length} / {voters.length}</span>
               </div>
               <Progress value={voters.length ? (room.voted.length / voters.length) * 100 : 0} />
+              {room.voted.length < voters.length && (
+                <div className="flex flex-wrap gap-1.5">
+                  {voters.filter((id) => !room.voted.includes(id)).map((id) => <Badge key={id} variant="secondary">{nameOf(room, id)}</Badge>)}
+                </div>
+              )}
               <Button size="lg" className="h-12 text-base" onClick={() => act("reveal")} disabled={busy}>Reveal</Button>
               <Collapsible>
                 <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="group w-full justify-between text-muted-foreground" />}>
@@ -207,7 +223,7 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
                       {voters.map((id) => (
                         <TableRow key={id}>
                           <TableCell className="w-5 p-0">{room.voted.includes(id) && <Check className="size-4 text-good" />}</TableCell>
-                          <TableCell className="max-w-28 truncate">{nameOf(room, id)}</TableCell>
+                          <TableCell className="w-full max-w-0 truncate">{nameOf(room, id)}</TableCell>
                           <TableCell className="p-1">
                             <ToggleGroup
                               size="sm"
