@@ -10,7 +10,7 @@ interface LayoutProps {
 }
 
 const RootLayout = ({ children }: LayoutProps) => (
-  <html lang="en">
+  <html lang="en" className="dark">
     <body>{children}</body>
   </html>
 );
