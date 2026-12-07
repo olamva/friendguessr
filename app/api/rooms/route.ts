@@ -1,8 +1,14 @@
-import { spawn } from "node:child_process";
 import { NextResponse } from "next/server";
-import { loadRoom, saveRoom } from "@/lib/server";
+import { fail, loadRoom, saveRoom } from "@/lib/server";
+import { store } from "@/lib/store";
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+export const GET = async (req: Request) => {
+  if (!process.env.SCRAPER_KEY || req.headers.get("x-scraper-key") !== process.env.SCRAPER_KEY) return fail("Feil skrapernøkkel", 403);
+  const rooms = await Promise.all((await store.scan("room:????")).map((key) => loadRoom(key.slice(5))));
+  return NextResponse.json(rooms.flatMap((r) => (r && r.phase !== "finished" ? [{ code: r.code, adminKey: r.adminKey }] : [])));
+};
 
 export const POST = async () => {
   let code = "";
@@ -10,13 +16,5 @@ export const POST = async () => {
   while (await loadRoom(code));
   const adminKey = crypto.randomUUID();
   await saveRoom({ code, adminKey, phase: "lobby", round: 0, players: [], turns: [], current: 0, tiebreakPoints: {} });
-  if (process.env.SCRAPER_AUTOSTART)
-    spawn(
-      "node_modules/.bin/tsx",
-      ["scraper/scrape.ts", "--room", code, "--key", adminKey, "--url", `http://127.0.0.1:${process.env.PORT}`, "--headless"],
-      {
-        stdio: "inherit",
-      },
-    );
   return NextResponse.json({ code, adminKey });
 };

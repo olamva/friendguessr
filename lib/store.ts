@@ -20,4 +20,8 @@ export const store = {
   set: async (key: string, value: string) => write(key, "", value),
   hset: async (key: string, field: string, value: string) => write(key, field, value),
   hgetall: async (key: string) => Object.fromEntries(rows(key).flatMap((r) => (r.field ? [[r.field, r.value]] : []))),
+  scan: async (glob: string) =>
+    (db.prepare("SELECT DISTINCT key FROM kv WHERE key GLOB ? AND expires > ?").all(glob, Date.now()) as { key: string }[]).map(
+      (r) => r.key,
+    ),
 };

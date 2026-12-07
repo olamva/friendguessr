@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium, type BrowserContext } from "playwright";
 import { parseProfileLinks, profileId, profilePage, withoutPages, type RawLink } from "../lib/facebook";
@@ -13,11 +14,10 @@ const room = flag("--room")?.toUpperCase();
 const force = args.includes("--force");
 const appUrl = (flag("--url") ?? process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const adminKey = flag("--key") ?? process.env.ROOM_ADMIN_KEY ?? "";
-const headless = args.includes("--headless");
 
 const wait = (min: number, max: number) => new Promise((resolve) => setTimeout(resolve, min + Math.random() * (max - min)));
 
-const openBrowser = (headless = false) => chromium.launchPersistentContext(".fb-profile", { headless, viewport: null });
+const openBrowser = () => chromium.launchPersistentContext(".fb-profile", { headless: false, viewport: null });
 
 const collect = async (context: BrowserContext, url: string) => {
   const page = context.pages()[0] ?? (await context.newPage());
@@ -63,7 +63,7 @@ const beat = () =>
   }).catch(() => undefined);
 
 let context: BrowserContext | undefined;
-const browser = async () => (context ??= await openBrowser(headless));
+const browser = async () => (context ??= await openBrowser());
 
 const cached = async <T>(name: string, scrape: () => Promise<T>): Promise<T> => {
   const file = `.fb-cache/${name}.json`;
@@ -110,6 +110,24 @@ const watch = async () => {
   }
 };
 
+const watchRooms = async () => {
+  console.log(`Watching ${appUrl} for new rooms.`);
+  const started = new Set<string>();
+  for (; ; await wait(5000, 5000)) {
+    const res = await fetch(`${appUrl}/api/rooms`, { headers: { "x-scraper-key": process.env.SCRAPER_KEY ?? "" } }).catch(() => undefined);
+    if (res?.status === 403) throw new Error("Set the SCRAPER_KEY of the app in .env.local.");
+    if (!res?.ok) continue;
+    for (const { code, adminKey } of (await res.json()) as { code: string; adminKey: string }[])
+      if (!started.has(code))
+        [
+          started.add(code),
+          spawn(process.execPath, [...process.execArgv, process.argv[1], "--room", code, "--key", adminKey, "--url", appUrl], {
+            stdio: "inherit",
+          }),
+        ];
+  }
+};
+
 const importPlayer = async (player: RoomView["players"][number]) => {
   current = player.id;
   await beat();
@@ -134,20 +152,14 @@ const importPlayer = async (player: RoomView["players"][number]) => {
 
 if (args[0] === "login") {
   await login();
-} else if (args[0] === "export") {
-  const context = await openBrowser();
-  console.log(JSON.stringify(await context.cookies("https://www.facebook.com")));
-  await context.close();
-} else if (args[0] === "import") {
-  const context = await openBrowser(true);
-  await context.addCookies(JSON.parse(readFileSync(0, "utf8")));
-  await context.close();
+} else if (args[0] === "rooms") {
+  await watchRooms();
 } else if (room && adminKey) {
   await watch();
 } else {
   console.log(`Usage:
   pnpm scrape login
-  pnpm --silent scrape export | ssh HOST "pnpm --silent scrape import"
-  pnpm scrape --room ABCD --key KEY [--url http://localhost:3000] [--force] [--headless]`);
+  pnpm scrape rooms [--url http://localhost:3000]
+  pnpm scrape --room ABCD --key KEY [--url http://localhost:3000] [--force]`);
   process.exit(1);
 }

@@ -44,11 +44,14 @@ Do these steps on your own laptop, not on the server.
 
 On production, the command includes `--url https://vennegjett.ola-vassbotn.no`. Without `--url` or `APP_URL`, the scraper sends to `http://localhost:3000`.
 
-On production, each new room starts a headless scraper on the VM because the unit sets `SCRAPER_AUTOSTART`. The VM keeps its own Facebook session in `/opt/who-do-you-know/.fb-profile/`. To renew it, run `pnpm scrape login` on your Mac, then copy the cookies:
+To start the scraper for each new production room automatically, load the launchd agent on your Mac one time:
 
 ```sh
-pnpm --silent scrape export | ssh ubuntu@82.70.43.201 'cd /opt/who-do-you-know && sudo -u who-do-you-know -H pnpm --silent scrape import'
+cp scraper/com.olavassbotn.who-do-you-know.scraper.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.olavassbotn.who-do-you-know.scraper.plist
 ```
+
+The agent runs `pnpm scrape rooms` in the main checkout. It reads the room list with the `SCRAPER_KEY` in `.env.local`, and the VM reads the same key from `/etc/who-do-you-know.env`. The log is in `~/Library/Logs/who-do-you-know-scraper.log`. Facebook never sees the VM, because the scraper runs on your Mac.
 
 The scraper saves each list in `.fb-cache/`. Later runs upload the saved list and do not open Facebook. Add `--force` to read Facebook again.
 
