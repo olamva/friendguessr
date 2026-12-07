@@ -1,3 +1,4 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium, type BrowserContext } from "playwright";
 import { parseProfileLinks, profileId, profilePage, type RawLink } from "../lib/facebook";
 import type { Friend, ImportStatus, RoomView } from "../lib/types";
@@ -15,7 +16,7 @@ const adminKey = process.env.ROOM_ADMIN_KEY ?? "";
 
 const wait = (min: number, max: number) => new Promise((resolve) => setTimeout(resolve, min + Math.random() * (max - min)));
 
-const openBrowser = () => chromium.launchPersistentContext(".fb-profile", { headless: false, viewport: { width: 1280, height: 900 } });
+const openBrowser = () => chromium.launchPersistentContext(".fb-profile", { headless: false, viewport: null });
 
 const collect = async (context: BrowserContext, url: string) => {
   const page = context.pages()[0] ?? (await context.newPage());
@@ -52,20 +53,34 @@ const upload = async (body: { playerId?: string; status: ImportStatus; friends: 
   if (!res.ok) throw new Error(`Upload failed with ${res.status}: ${await res.text()}`);
 };
 
+let context: BrowserContext | undefined;
+const browser = async () => (context ??= await openBrowser());
+
+const cached = async <T>(name: string, scrape: () => Promise<T>): Promise<T> => {
+  const file = `.fb-cache/${name}.json`;
+  if (!force && existsSync(file)) return JSON.parse(readFileSync(file, "utf8")) as T;
+  const data = await scrape();
+  mkdirSync(".fb-cache", { recursive: true });
+  writeFileSync(file, JSON.stringify(data));
+  return data;
+};
+
 const login = async () => {
   const context = await openBrowser();
-  await (context.pages()[0] ?? (await context.newPage())).goto("https://www.facebook.com/");
+  const page = context.pages()[0] ?? (await context.newPage());
+  await page.goto("https://www.facebook.com/");
   console.log("Log in to Facebook in the browser window. Close the window when you are done.");
-  await context.waitForEvent("close", { timeout: 0 });
+  await page.waitForEvent("close", { timeout: 0 });
+  await context.close();
 };
 
 const me = async () => {
-  const context = await openBrowser();
-  const { links, ownerId } = await collect(context, "https://www.facebook.com/me/friends");
-  const friends = parseProfileLinks(links, ownerId);
+  const friends = await cached("me", async () => {
+    const { links, ownerId } = await collect(await browser(), "https://www.facebook.com/me/friends");
+    return parseProfileLinks(links, ownerId);
+  });
   await upload({ status: "imported", friends, family: [] });
   console.log(`Uploaded ${friends.length} of your friends.`);
-  await context.close();
 };
 
 const players = async () => {
@@ -73,13 +88,16 @@ const players = async () => {
   if (!res.ok) throw new Error(`Cannot load room ${room}: ${res.status}`);
   const view = (await res.json()) as RoomView;
   const todo = view.players.filter((p) => force || p.importStatus !== "imported");
-  console.log(`Importing ${todo.length} of ${view.players.length} players. Add --force to import all players again.`);
-  const context = await openBrowser();
+  console.log(`Importing ${todo.length} of ${view.players.length} players. Add --force to scrape all players again.`);
   for (const player of todo) {
     try {
-      const friends = parseProfileLinks((await collect(context, profilePage(player.profileUrl, "friends"))).links, player.id);
-      await wait(2000, 5000);
-      const family = parseProfileLinks((await collect(context, profilePage(player.profileUrl, "about_family"))).links, player.id);
+      const { friends, family } = await cached(player.id, async () => {
+        const friends = parseProfileLinks((await collect(await browser(), profilePage(player.profileUrl, "friends"))).links, player.id);
+        await wait(2000, 5000);
+        const family = parseProfileLinks((await collect(await browser(), profilePage(player.profileUrl, "about_family"))).links, player.id);
+        await wait(2000, 5000);
+        return { friends, family };
+      });
       const status = friends.length ? "imported" : "hidden";
       await upload({ playerId: player.id, status, friends, family });
       console.log(`${player.name}: ${status}, ${friends.length} friends, ${family.length} family members.`);
@@ -87,9 +105,7 @@ const players = async () => {
       console.error(`${player.name}: failed. ${(error as Error).message}`);
       await upload({ playerId: player.id, status: "failed", friends: [], family: [] }).catch(() => undefined);
     }
-    await wait(2000, 5000);
   }
-  await context.close();
 };
 
 const commands: Record<string, () => Promise<void>> = { login, me, players };
@@ -105,3 +121,4 @@ Set APP_URL and ROOM_ADMIN_KEY in .env.local first.`);
 }
 
 await commands[command]();
+await context?.close();

@@ -29,6 +29,8 @@ Do these steps on your own laptop, not on the server.
 6. Add the players on the admin page.
 7. Run `pnpm scrape players --room ABCD`. Run it again to retry failed players. Add `--force` to import all players again.
 
+The scraper saves each list in `.fb-cache/`. Later runs upload the saved list and do not open Facebook. Add `--force` to read Facebook again.
+
 ## Play
 
 1. Show the admin page on the big screen. Viewers scan the QR code and pick a nickname. Players pick their name.
