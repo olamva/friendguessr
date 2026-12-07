@@ -19,12 +19,12 @@ const Lobby = ({ room }: ViewProps) => {
   useEffect(() => setOrigin(location.origin), []);
   const joinUrl = `${origin}/play/${room.code}`;
   return (
-    <div className="grid flex-1 items-center gap-10 lg:grid-cols-[auto_1fr] lg:gap-16">
-      <div className="flex flex-col items-center gap-4">
-        {origin && <Qr url={joinUrl} className="size-64 lg:size-80" />}
-        <div className="font-mono text-6xl font-black tracking-[0.2em] text-primary lg:text-8xl">{room.code}</div>
+    <div className="flex flex-1 flex-col items-center justify-center gap-10">
+      <div className="flex items-center gap-10 lg:gap-16">
+        {origin && <Qr url={joinUrl} className="size-[min(45vh,80vw)]" />}
+        <div className="font-mono text-7xl font-black tracking-[0.2em] text-primary lg:text-9xl">{room.code}</div>
       </div>
-      <div className="flex flex-wrap content-center gap-3">
+      <div className="flex max-w-6xl flex-wrap justify-center gap-3">
         {room.players.map((p) => (
           <Badge key={p.id} variant="secondary" className="h-auto animate-in px-5 py-3 text-2xl fade-in zoom-in-95 lg:text-3xl">{p.name}</Badge>
         ))}
