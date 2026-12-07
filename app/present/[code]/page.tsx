@@ -76,7 +76,7 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
       <div className="flex max-w-4xl flex-col gap-12">
         <div
           className={cn(
-            "flex w-fit max-w-full items-baseline rounded-3xl bg-card px-8 py-4 font-mono font-bold ring-1 ring-border",
+            "flex w-fit max-w-full items-center rounded-3xl bg-card px-8 py-4 font-mono font-bold ring-1 ring-border",
             !origin && "invisible",
           )}
         >
