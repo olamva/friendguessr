@@ -184,6 +184,7 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
     const { x, y, k } = view.current;
     world.current!.style.transform = `translate(${x}px, ${y}px) scale(${k})`;
     viewport.current!.style.setProperty("--k", String(k));
+    viewport.current!.style.setProperty("--edge", String(Math.min(1, k ** -0.7)));
     Object.assign(grid.current!.style, { backgroundSize: `${24 * k}px ${24 * k}px`, backgroundPosition: `${x}px ${y}px` });
     for (const el of world.current!.querySelectorAll<HTMLElement>("[data-node]")) {
       const p = bodies.current.get(el.dataset.node!);
@@ -381,7 +382,7 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
                 data-a={a}
                 data-b={b}
                 strokeDasharray="5 4"
-                strokeWidth={selected && (a === selected || b === selected) ? 1.75 : 1}
+                style={{ strokeWidth: `calc(${selected && (a === selected || b === selected) ? 1.75 : 1}px * var(--edge, 1))` }}
                 className={cn(
                   "animate-in stroke-muted-foreground/25 transition-[opacity,stroke] duration-700 fade-in",
                   selected && (a === selected || b === selected ? "stroke-primary/70" : "opacity-0"),
@@ -393,7 +394,7 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
                 key={`${a}-${b}`}
                 data-a={a}
                 data-b={b}
-                strokeWidth={1.25 + 2.5 * Math.sqrt(mutual / maxMutual)}
+                style={{ strokeWidth: `calc(${1.25 + 2.5 * Math.sqrt(mutual / maxMutual)}px * var(--edge, 1))` }}
                 strokeLinecap="round"
                 className={cn(
                   "animate-in stroke-muted-foreground/30 transition-[opacity,stroke] duration-700 fade-in",

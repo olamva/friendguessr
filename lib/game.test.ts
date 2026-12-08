@@ -75,6 +75,13 @@ describe("buildTurns", () => {
     expect(new Set(turns.flatMap((t) => t.speakers))).toEqual(new Set(players.map((p) => p.id)));
     for (const t of turns) expect(t.speakers).toContain(t.ownerId);
     expect(new Set(turns.map((t) => t.mystery.id)).size).toBe(3);
+    const extra = turns.flatMap((t) => (t.extra ? [t.extra] : []));
+    expect(extra).toHaveLength(1);
+    expect(turns.filter((t) => t.speakers.includes(extra[0]))).toHaveLength(2);
+  });
+
+  it("marks no extra turn with an even count", () => {
+    expect(buildTurns(players.slice(0, 4), all, []).some((t) => t.extra)).toBe(false);
   });
 
   it("gives a late player one turn with a partner who already played", () => {
@@ -148,6 +155,11 @@ describe("scoreboard", () => {
   it("gives a point per vote received and a point per correct guess, and ignores tiebreaks", () => {
     const turns = [revealed("ola", { per: "ola", "v:a": "kari", "v:b": "ola" }), revealed("ola", { per: "kari" }, true)];
     expect(scoreboard(turns)).toEqual({ ola: 2, kari: 1, per: 1, "v:b": 1 });
+  });
+
+  it("gives no points for votes received on an extra turn", () => {
+    const turn = { ...revealed("ola", { per: "ola", liv: "kari" }), extra: "kari" };
+    expect(scoreboard([turn])).toEqual({ ola: 1, per: 1 });
   });
 });
 

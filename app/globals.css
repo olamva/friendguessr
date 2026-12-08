@@ -228,8 +228,11 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    scrollbar-gutter: stable;
+  }
   body {
-    @apply min-h-dvh overflow-x-clip bg-background font-sans text-foreground antialiased;
+    @apply min-h-dvh overflow-x-clip bg-background font-sans text-foreground antialiased transition-colors duration-300;
   }
   :is(button, [role="button"], [role="option"], a[href]):not(:disabled, [aria-disabled="true"], [data-disabled]) {
     @apply cursor-pointer;

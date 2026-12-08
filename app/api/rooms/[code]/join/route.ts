@@ -28,6 +28,8 @@ export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[c
 
 export const DELETE = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/join">) => {
   const code = (await params).code.toUpperCase();
+  const room = await loadRoom(code);
+  if (room?.phase === "playing" || room?.phase === "leaderboard") return fail(dictOf(req).noChangeMidGame, 409);
   const { id, device } = (await req.json()) as { id?: string; device?: string };
   if (id && device && (await store.hgetall(keys.claims(code)))[id] === device) await store.hdel(keys.claims(code), id);
   return NextResponse.json({ ok: true });

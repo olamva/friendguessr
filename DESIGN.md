@@ -11,7 +11,7 @@ Two players argue on stage. A mystery person shows on the big screen. Each playe
 | Screen       | TV or projector (`/` and `/present/CODE`) | Joins a room in TV mode with the room code. Shows the join QR code, the turn, the reveal and the leaderboard                                                                                                                                                                                                        |
 | Admin        | Phone (`/admin/CODE`)                     | Creates the room, adds players, plays and votes in the same view, starts turns, closes votes, votes for a player who has no phone                                                                                                                                                                                   |
 | Master admin | Browser (`/admin`)                        | Lists non-idle games, statuses, and players with imported friend lists. A toggle switches the player list between a table and a graph of the friendships between these players. The node size shows the friend count. The line width shows the mutual friend count. Opens game admin or TV pages, and deletes rooms |
-| Player       | Phone (`/play/CODE`)                      | Joins from the name search, talks on stage, votes when not on stage                                                                                                                                                                                                                                                 |
+| Player       | Phone (`/play/CODE`)                      | Scans the join QR code or types the room code, picks a name from the list or searches for it, talks on stage, votes when not on stage                                                                                                                                                                               |
 
 When the browser that created the room opens `/present/CODE`, the screen also shows the host QR code and the scraper command while no admin page is open or the scraper is stopped. The admin page also shows the scraper command when the scraper is stopped. The admin page sends the admin key on its WebSocket, and the server counts the open admin sockets.
 
@@ -50,7 +50,7 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 - At the start, the server makes turns that give each player at least one turn on stage. A player who joins during the game gets a turn with a partner who already played, after the planned turns.
 - Shuffle the players and pair them. Avoid pairs that played together before.
-- With an odd count, one player talks twice with a new partner. The player with the fewest extra turns gets the next extra turn.
+- With an odd count, one player talks twice with a new partner. The player with the fewest extra turns gets the next extra turn. A player who joins during the game also gives the partner an extra turn.
 - In each turn, pick the real friend from the two players. Balance it so each player is the real friend about half of the time.
 - If no candidate passes the filter, swap the roles of the two players. If that also fails, pick a new pair.
 
@@ -58,13 +58,13 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 1. **Intro** — The screen and the phones show the two players who present now. The photo stays hidden. The admin shows the photo.
 2. **Vote** — The admin shows the photo. This also opens the vote. The screen shows the two players and the photo of the mystery person. The name stays hidden until the reveal. The players talk. All players not on stage vote on their phones. A voter selects a player, then confirms. The server keeps the first confirmed vote and rejects each later vote. The phone hides the choice until the voter shows it. The screen shows no vote count.
-3. **Manual votes** — The admin page lists the voters who did not vote yet. The admin taps the pencil next to a voter to vote for them. A manual vote replaces the phone vote of that voter. Two minutes after the vote opens, the screen shows the voters who did not vote yet in the bottom-left corner.
+3. **Manual votes** — The admin page shows the voters who did not vote yet. The admin opens "Vote for others" and taps the pencil next to a voter to vote for them. A manual vote replaces the phone vote of that voter. Two minutes after the vote opens, the screen shows the voters who did not vote yet in the bottom-left corner.
 4. **Reveal** — The admin closes the vote. The screen shows the real friend, the vote split and the points.
 5. **Podium** — The screen and the phones show the top 3 players on a podium. The admin picks "Fortsett" for the next turn. When each player has been on stage, "Vis sluttresultat" replaces "Fortsett".
 
 ## Scoring
 
-- A player on stage gets 1 point for each vote they receive.
+- A player on stage gets 1 point for each vote they receive. On an extra turn, the votes give the extra player no points, so an odd player count gives nobody an advantage.
 - A voter gets 1 point for each correct guess.
 
 ## Final result
@@ -92,7 +92,7 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 | `room:{code}:photos`         | Hash | `playerId → photoUrl`                     |
 | `room:{code}:claims`         | Hash | `playerId → deviceId`                     |
 
-Only the admin writes `room:{code}`. Phones write only the votes hash, the joins hash and the claims hash. A phone claims a name when it joins or votes. The server rejects a join or a vote for a name that another phone claimed. "Bytt" releases the claim. A phone that joins adds a field to the joins hash. The server merges the joins hash into the player list each time it loads the room, so a join and an admin action do not overwrite each other. When the admin removes a player, the server deletes the player from both. The scraper writes the photos hash when a friend list arrives, because players get their photos from the friend lists of others. So there are no write conflicts.
+Only the admin writes `room:{code}`. Phones write only the votes hash, the joins hash and the claims hash. A phone claims a name when it joins or votes. The server rejects a join or a vote for a name that another phone claimed. "Bytt" releases the claim. The server rejects "Bytt" while a game is in progress. A phone that joins adds a field to the joins hash. The server merges the joins hash into the player list each time it loads the room, so a join and an admin action do not overwrite each other. When the admin removes a player, the server deletes the player from both. The scraper writes the photos hash when a friend list arrives, because players get their photos from the friend lists of others. So there are no write conflicts.
 
 ## Environment variables
 

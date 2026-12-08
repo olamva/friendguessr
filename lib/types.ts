@@ -26,6 +26,7 @@ export interface Turn {
   id: string;
   tiebreak: boolean;
   speakers: string[];
+  extra?: string;
   ownerId: string;
   mystery: Friend;
   status: TurnStatus;

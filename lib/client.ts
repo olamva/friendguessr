@@ -36,17 +36,18 @@ export const useRoom = (code: string, adminKey?: string | null) => {
   const t = useT();
   const [room, setRoom] = useState<RoomView>();
   const [error, setError] = useState<string>();
+  const [missing, setMissing] = useState(false);
   useEffect(
     () =>
       socket(
         `/api/rooms/${code}/ws`,
         adminKey ?? undefined,
-        (body) => (body.error ? setError(body.error as string) : [setRoom(body as unknown as RoomView), setError(undefined)]),
+        (body) => (body.error ? setMissing(true) : [setMissing(false), setRoom(body as unknown as RoomView), setError(undefined)]),
         () => setError(t.lost),
       ),
     [code, adminKey, t],
   );
-  return { room, setRoom, error };
+  return { room, setRoom, error, missing };
 };
 
 export const useMasterAdmin = (adminKey?: string | null, attempt = 0) => {
@@ -178,3 +179,15 @@ export const castVote = async (code: string, turnId: string, voterId: string, ch
 };
 
 export const voterIds = (room: RoomView) => room.players.map((p) => p.id).filter((id) => !room.turn?.speakers.includes(id));
+
+export const roomTarget = (text: string) => {
+  const trimmed = text.trim();
+  if (/^[a-z]{4}$/i.test(trimmed)) return `/play/${trimmed.toUpperCase()}`;
+  try {
+    const url = new URL(trimmed);
+    const [, page, code] = url.pathname.match(/^\/(play|present|admin)\/([a-z]{4})$/i) ?? [];
+    return page && `/${page}/${code.toUpperCase()}${url.hash}`;
+  } catch {
+    return undefined;
+  }
+};
