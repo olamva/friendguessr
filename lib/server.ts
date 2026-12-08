@@ -271,5 +271,11 @@ export const masterOverview = async (): Promise<MasterOverview> => {
     })
     .sort((a, b) => b.updatedAt - a.updatedAt || a.name.localeCompare(b.name, "nb"));
 
-  return { authRequired: !!masterKey(), games, importedPlayers };
+  const friendsOf = new Map(friendEntries.map(({ playerId, data }) => [playerId, new Set(data.friends.map((f) => f.id))]));
+  for (const [id, friends] of friendsOf) for (const friend of friends) friendsOf.get(friend)?.add(id);
+  const pairs = [...friendsOf.keys()].flatMap((a) => [...friendsOf.keys()].filter((b) => a < b).map((b): [string, string] => [a, b]));
+  const friendships = pairs.filter(([a, b]) => friendsOf.get(a)!.has(b));
+  const mutuals = pairs.filter(([a, b]) => !friendsOf.get(a)!.has(b) && [...friendsOf.get(a)!].some((id) => friendsOf.get(b)!.has(id)));
+
+  return { authRequired: !!masterKey(), games, importedPlayers, friendships, mutuals };
 };

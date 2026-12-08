@@ -191,6 +191,18 @@ describe("masterOverview and deleteRoom", () => {
     expect((await view(room2)).players[0].importStatus).toBe("imported");
   });
 
+  it("links friends, and marks other pairs that share a friend as mutuals", async () => {
+    const list = (...ids: string[]) => JSON.stringify({ friends: ids.map((id) => ({ id, name: id })), family: [] });
+    await store.set(keys.friends("ola"), list("kari", "stranger"));
+    await store.set(keys.friends("kari"), list());
+    await store.set(keys.friends("per"), list("kari"));
+    await store.set(keys.friends("lise"), list("stranger"));
+
+    const { friendships, mutuals } = await masterOverview();
+    expect(friendships.map((pair) => pair.join("-")).sort()).toEqual(["kari-ola", "kari-per"]);
+    expect(mutuals.map((pair) => pair.join("-")).sort()).toEqual(["lise-ola", "ola-per"]);
+  });
+
   it("deletes a room without deleting imported friend lists or other rooms", async () => {
     await track(makeRoom("DEL1", { players: [{ id: "ola", name: "Ola", profileUrl: "https://fb/ola" }] }));
     await store.set(keys.friends("ola"), JSON.stringify({ name: "Ola", friends: [{ id: "f1", name: "A" }], family: [] }));
