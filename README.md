@@ -88,7 +88,7 @@ The scraper saves each list that has friends in `.fb-cache/`. Later runs upload 
 
 1. Players scan the join QR code on the big screen. Each player searches for their name and picks it. When the search finds nothing, the player pastes the URL of their Facebook profile. A player that you added picks their name. Only one phone can pick a name. A game needs at least 3 players. Players can also join during the game.
 2. Run each turn from the admin page on your phone: **Vis bilde**, **Vis svar**, then **Neste**. **Vis bilde** also opens the vote. A player can vote one time in each turn.
-3. After each turn, the podium shows. Click **Fortsett** for the next turn or **Vis sluttresultat** to finish. When each player has been on stage, only **Vis sluttresultat** shows. After the result, click **Spill igjen** or **Nye spillere**. A tie for 1st place starts a tiebreaker: two tied players go on stage, and the other players vote. The loser drops out until one player is left.
+3. After each turn, the podium shows. Click **Fortsett** for the next turn. When each player has been on stage, **Vis sluttresultat** replaces **Fortsett**. After the result, click **Spill igjen** or **Nye spillere**. A tie for 1st place starts a tiebreaker: two tied players go on stage, and the other players vote. The loser drops out until one player is left.
 
 ## Test
 
