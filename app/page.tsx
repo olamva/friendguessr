@@ -126,6 +126,10 @@ const Home = () => {
                 autoFocus
                 autoCapitalize="characters"
                 autoComplete="off"
+                data-1p-ignore
+                data-lpignore="true"
+                data-bwignore
+                data-form-type="other"
                 autoCorrect="off"
                 spellCheck={false}
                 enterKeyHint="go"
