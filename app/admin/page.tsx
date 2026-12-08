@@ -1,7 +1,7 @@
 "use client";
 
 import { LogOut, Monitor, SlidersHorizontal, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { toast } from "sonner";
 import { saved, useMasterAdmin } from "@/lib/client";
 import type { Dict } from "@/lib/i18n";
@@ -213,6 +213,24 @@ const MasterKeyForm = ({ error, onSave }: MasterKeyFormProps) => {
   );
 };
 
+const LingeringGraph = ({ shown, ...props }: { shown: boolean } & ComponentProps<typeof FriendGraph>) => {
+  const [kept, setKept] = useState(shown);
+
+  useEffect(() => {
+    if (shown) return void setKept(true);
+    const timer = setTimeout(() => setKept(false), 60_000);
+    return () => clearTimeout(timer);
+  }, [shown]);
+
+  return (
+    (shown || kept) && (
+      <div className={shown ? "mx-[calc(50%-50vw)]" : "invisible fixed inset-x-0 top-0"}>
+        <FriendGraph {...props} />
+      </div>
+    )
+  );
+};
+
 const MasterAdminPage = () => {
   const t = useT();
   const [masterKey, setMasterKey] = useState<string | null>();
@@ -344,17 +362,19 @@ const MasterAdminPage = () => {
         </div>
         {overview.importedPlayers.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t.noLists}</p>
-        ) : showGraph ? (
-          <div className="mx-[calc(50%-50vw)]">
-            <FriendGraph
-              players={overview.importedPlayers}
-              friendships={overview.friendships}
-              mutuals={overview.mutuals}
-              shared={overview.shared}
-            />
-          </div>
         ) : (
-          <ImportedTable players={overview.importedPlayers} deletingId={deletingPlayerId} onDelete={removeImportedList} />
+          <>
+            {canGraph && (
+              <LingeringGraph
+                shown={showGraph}
+                players={overview.importedPlayers}
+                friendships={overview.friendships}
+                mutuals={overview.mutuals}
+                shared={overview.shared}
+              />
+            )}
+            {!showGraph && <ImportedTable players={overview.importedPlayers} deletingId={deletingPlayerId} onDelete={removeImportedList} />}
+          </>
         )}
       </section>
     </main>

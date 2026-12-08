@@ -168,6 +168,7 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
   const bodies = useRef(new Map<string, Body>());
   const links = useRef<Link[]>([]);
   const delays = useRef(new Map<string, number>());
+  const intro = useRef(-Infinity);
   const view = useRef<View & { auto: boolean; goal?: View }>({ x: 0, y: 0, k: 1, auto: true });
   const heat = useRef({ alpha: 1, target: 0, frame: 0 });
   const gesture = useRef({ pointers: new Map<number, { x: number; y: number }>(), node: "", travel: 0, fling: { x: 0, y: 0, t: 0 } });
@@ -176,6 +177,8 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
   const maxMutual = Math.max(1, ...friendships.map(([, , mutual]) => mutual));
   const radius = new Map(players.map((p) => [p.id, 16 + 18 * Math.sqrt(p.friendCount / maxFriends)]));
   const shape = JSON.stringify([[...radius], friendships, mutuals]);
+
+  const elapsed = () => performance.now() - intro.current;
 
   const draw = () => {
     const { x, y, k } = view.current;
@@ -187,14 +190,18 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
       if (p) el.style.transform = `translate(${p.x}px, ${p.y}px)`;
     }
     for (const line of world.current!.querySelectorAll("line")) {
-      const [p, q] = [bodies.current.get(line.dataset.a!), bodies.current.get(line.dataset.b!)];
+      const ends = [line.dataset.a!, line.dataset.b!].sort((a, b) => delays.current.get(a)! - delays.current.get(b)!);
+      const [p, q] = ends.map((id) => bodies.current.get(id));
       if (!p || !q) continue;
+      const grow = 1 - (1 - Math.min(Math.max((elapsed() - delays.current.get(ends[1])! - 350) / 500, 0), 1)) ** 3;
       const [dx, dy] = [q.x - p.x, q.y - p.y];
       const d = Math.hypot(dx, dy) || 1;
-      line.setAttribute("x1", String(p.x + (dx * p.r) / d));
-      line.setAttribute("y1", String(p.y + (dy * p.r) / d));
-      line.setAttribute("x2", String(q.x - (dx * q.r) / d));
-      line.setAttribute("y2", String(q.y - (dy * q.r) / d));
+      const [x1, y1] = [p.x + (dx * p.r) / d, p.y + (dy * p.r) / d];
+      line.setAttribute("x1", String(x1));
+      line.setAttribute("y1", String(y1));
+      line.setAttribute("x2", String(x1 + (q.x - (dx * q.r) / d - x1) * grow));
+      line.setAttribute("y2", String(y1 + (q.y - (dy * q.r) / d - y1) * grow));
+      line.style.visibility = grow ? "" : "hidden";
     }
   };
 
@@ -202,7 +209,11 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
     const [h, v, el] = [heat.current, view.current, viewport.current];
     if (!el) return;
     h.alpha += (h.target - h.alpha) * 0.02;
-    let busy = step(bodies.current, links.current, h.alpha) > 0.05 || h.alpha > 0.003 || h.target > 0;
+    let busy =
+      step(bodies.current, links.current, h.alpha) > 0.05 ||
+      h.alpha > 0.003 ||
+      h.target > 0 ||
+      elapsed() < Math.max(...delays.current.values()) + 850;
     const goal = v.auto && bodies.current.size ? fit(bodies.current, el.clientWidth, el.clientHeight) : v.goal;
     if (goal) {
       [(v.x += (goal.x - v.x) * 0.12), (v.y += (goal.y - v.y) * 0.12), (v.k += (goal.k - v.k) * 0.12)];
@@ -272,6 +283,7 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
     ];
     const el = viewport.current!;
     if (first) Object.assign(view.current, fit(map, el.clientWidth, el.clientHeight));
+    if (first && !matchMedia("(prefers-reduced-motion: reduce)").matches) intro.current = performance.now();
     heat.current.alpha = Math.max(heat.current.alpha, first ? 1 : 0.6);
     draw();
     wake();
@@ -358,98 +370,100 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
       onPointerDown={grab}
       onClick={(e) => clicked(e) && setSelected(undefined)}
     >
-      <div
-        ref={grid}
-        aria-hidden
-        className="absolute inset-0 bg-[radial-gradient(circle,var(--input)_1px,transparent_1.5px)] [mask-image:linear-gradient(to_bottom,transparent,black_12%,black_88%,transparent)]"
-      />
-      <div ref={world} className="absolute top-0 left-0 origin-top-left">
-        <svg className="absolute overflow-visible" width={1} height={1} aria-hidden>
-          {mutuals.map(([a, b]) => (
-            <line
-              key={`${a}-${b}`}
-              data-a={a}
-              data-b={b}
-              strokeDasharray="5 4"
-              strokeWidth={selected && (a === selected || b === selected) ? 1.75 : 1}
-              className={cn(
-                "animate-in stroke-muted-foreground/25 transition-[opacity,stroke] duration-700 fade-in",
-                selected && (a === selected || b === selected ? "stroke-primary/70" : "opacity-0"),
-              )}
-            />
-          ))}
-          {friendships.map(([a, b, mutual]) => (
-            <line
-              key={`${a}-${b}`}
-              data-a={a}
-              data-b={b}
-              strokeWidth={1.25 + 2.5 * Math.sqrt(mutual / maxMutual)}
-              strokeLinecap="round"
-              className={cn(
-                "animate-in stroke-muted-foreground/30 transition-[opacity,stroke] duration-700 fade-in",
-                selected && (a === selected || b === selected ? "stroke-primary" : "opacity-10"),
-              )}
-            />
-          ))}
-        </svg>
-        {players.map((player) => {
-          const r = radius.get(player.id)!;
-          const active = selected === player.id;
-          return (
-            <div key={player.id} data-node={player.id} className={cn("absolute top-0 left-0", hovered?.id === player.id && "z-10")}>
-              <div className="absolute w-20 -translate-x-1/2" style={{ top: -r }}>
-                <button
-                  type="button"
-                  className={cn(
-                    "graph-pop group flex w-full cursor-[inherit] flex-col items-center gap-0.5 transition-opacity duration-300 outline-none",
-                    selected &&
-                      !active &&
-                      (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
-                  )}
-                  style={{ animationDelay: `${delays.current.get(player.id)}ms` }}
-                  aria-pressed={active}
-                  onPointerEnter={(e) => {
-                    if (e.pointerType !== "mouse") return;
-                    const [box, rect] = [e.currentTarget.getBoundingClientRect(), viewport.current!.getBoundingClientRect()];
-                    setHovered({ id: player.id, below: box.top - rect.top < rect.height / 2, flip: box.left - rect.left > rect.width / 2 });
-                  }}
-                  onPointerLeave={() => setHovered(undefined)}
-                  onClick={(e) => [e.stopPropagation(), clicked(e) && setSelected(active ? undefined : player.id)]}
-                >
-                  <div
-                    className={cn(
-                      "relative rounded-full transition-[scale,box-shadow] duration-200 ease-out group-hover:scale-110 group-focus-visible:ring-3 group-focus-visible:ring-ring/50",
-                      dragging === player.id && "scale-115 shadow-xl shadow-black/50",
-                    )}
-                    style={{ width: 2 * r, height: 2 * r }}
-                  >
-                    {active && (
-                      <span className="absolute inset-0 animate-[ping_1s_cubic-bezier(0,0,0.2,1)_forwards] rounded-full bg-primary/25" />
-                    )}
-                    <Person
-                      name={player.name}
-                      photoUrl={player.photoUrl}
-                      className={cn("size-full ring-2 transition-shadow", active ? "ring-primary" : "ring-background")}
-                    />
-                  </div>
-                  <span className="w-full text-center text-[10px] leading-tight text-balance break-words [text-shadow:0_0_3px_var(--background),0_0_3px_var(--background),0_0_3px_var(--background)] sm:text-xs">
-                    {player.name}
-                  </span>
-                </button>
-                {card?.id === player.id && (
-                  <HoverCard
-                    player={card}
-                    partner={partner}
-                    common={common}
-                    place={hovered!}
-                    friendships={count(friendships, card.id)}
-                    mutuals={count(mutuals, card.id)}
-                  />
+      <div className="absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,black_12%,black_88%,transparent)]">
+        <div ref={grid} aria-hidden className="absolute inset-0 bg-[radial-gradient(circle,var(--input)_1px,transparent_1.5px)]" />
+        <div ref={world} className="absolute top-0 left-0 origin-top-left">
+          <svg className="absolute overflow-visible" width={1} height={1} aria-hidden>
+            {mutuals.map(([a, b]) => (
+              <line
+                key={`${a}-${b}`}
+                data-a={a}
+                data-b={b}
+                strokeDasharray="5 4"
+                strokeWidth={selected && (a === selected || b === selected) ? 1.75 : 1}
+                className={cn(
+                  "animate-in stroke-muted-foreground/25 transition-[opacity,stroke] duration-700 fade-in",
+                  selected && (a === selected || b === selected ? "stroke-primary/70" : "opacity-0"),
                 )}
+              />
+            ))}
+            {friendships.map(([a, b, mutual]) => (
+              <line
+                key={`${a}-${b}`}
+                data-a={a}
+                data-b={b}
+                strokeWidth={1.25 + 2.5 * Math.sqrt(mutual / maxMutual)}
+                strokeLinecap="round"
+                className={cn(
+                  "animate-in stroke-muted-foreground/30 transition-[opacity,stroke] duration-700 fade-in",
+                  selected && (a === selected || b === selected ? "stroke-primary" : "opacity-10"),
+                )}
+              />
+            ))}
+          </svg>
+          {players.map((player) => {
+            const r = radius.get(player.id)!;
+            const active = selected === player.id;
+            return (
+              <div key={player.id} data-node={player.id} className={cn("absolute top-0 left-0", hovered?.id === player.id && "z-10")}>
+                <div className="absolute w-20 -translate-x-1/2" style={{ top: -r }}>
+                  <button
+                    type="button"
+                    className={cn(
+                      "graph-pop group flex w-full cursor-[inherit] flex-col items-center gap-0.5 transition-opacity duration-300 outline-none",
+                      selected &&
+                        !active &&
+                        (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
+                    )}
+                    style={{ animationDelay: `${delays.current.get(player.id)}ms` }}
+                    aria-pressed={active}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType !== "mouse") return;
+                      const [box, rect] = [e.currentTarget.getBoundingClientRect(), viewport.current!.getBoundingClientRect()];
+                      setHovered({
+                        id: player.id,
+                        below: box.top - rect.top < rect.height / 2,
+                        flip: box.left - rect.left > rect.width / 2,
+                      });
+                    }}
+                    onPointerLeave={() => setHovered(undefined)}
+                    onClick={(e) => [e.stopPropagation(), clicked(e) && setSelected(active ? undefined : player.id)]}
+                  >
+                    <div
+                      className={cn(
+                        "relative rounded-full transition-[scale,box-shadow] duration-200 ease-out group-hover:scale-110 group-focus-visible:ring-3 group-focus-visible:ring-ring/50",
+                        dragging === player.id && "scale-115 shadow-xl shadow-black/50",
+                      )}
+                      style={{ width: 2 * r, height: 2 * r }}
+                    >
+                      {active && (
+                        <span className="absolute inset-0 animate-[ping_1s_cubic-bezier(0,0,0.2,1)_forwards] rounded-full bg-primary/25" />
+                      )}
+                      <Person
+                        name={player.name}
+                        photoUrl={player.photoUrl}
+                        className={cn("size-full ring-2 transition-shadow", active ? "ring-primary" : "ring-background")}
+                      />
+                    </div>
+                    <span className="w-full text-center text-[10px] leading-tight text-balance break-words [text-shadow:0_0_3px_var(--background),0_0_3px_var(--background),0_0_3px_var(--background)] sm:text-xs">
+                      {player.name}
+                    </span>
+                  </button>
+                  {card?.id === player.id && (
+                    <HoverCard
+                      player={card}
+                      partner={partner}
+                      common={common}
+                      place={hovered!}
+                      friendships={count(friendships, card.id)}
+                      mutuals={count(mutuals, card.id)}
+                    />
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
       <div className="absolute right-4 bottom-4 flex gap-1" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
         <Button variant="outline" size="icon-sm" aria-label={t.zoomOut} onClick={() => zoomBy(1 / 1.4)}>
