@@ -262,7 +262,9 @@ const PresentPage = ({ params }: PresentPageProps) => {
       {room.phase === "finished" && (
         <div className="flex flex-1 items-center justify-center gap-24">
           <Podium room={room} className="w-full max-w-200 text-[2.5em]" />
-          <Board room={room} className="w-full max-w-160 text-[2em] [&_td]:px-4 [&_td]:py-3" />
+          <div className="w-full max-w-160" style={{ fontSize: `min(2em, ${28 / room.ranking.length}dvh)` }}>
+            <Board room={room} className="[&_td]:px-4 [&_td]:py-[0.3em]" />
+          </div>
         </div>
       )}
     </main>
