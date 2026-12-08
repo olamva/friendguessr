@@ -94,6 +94,7 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
   const query = search.trim();
   const matches = friends.filter((f) => !room.players.some((p) => p.id === f.id) && nameMatches(f.name, query));
   const importing = isImporting(room);
+  const importingPlayer = room.players.some((p) => p.importStatus === "importing");
   const command = scrapeCommand(room.code, adminKey);
   const add = (name: string, url: string) =>
     act("addPlayer", { name, profileUrl: url }).then((ok) => ok && [setSearch(""), setProfileUrl("")]);
@@ -189,7 +190,15 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
       )}
       <Dock>
         <Button size="xl" onClick={() => act("start")} disabled={room.players.length < 3 || importing || busy}>
-          {room.players.length < 3 ? `Legg til ${3 - room.players.length} til` : importing ? "Importerer…" : "Start"}
+          {room.players.length < 3
+            ? `Legg til ${3 - room.players.length} til`
+            : importing
+              ? !room.scraperRunning
+                ? "Venter på skraper…"
+                : importingPlayer
+                  ? "Importerer…"
+                  : "Klargjør import…"
+              : "Start"}
         </Button>
       </Dock>
     </>
