@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { profileId } from "@/lib/facebook";
-import { buildTiebreak, buildTurns, scoreboard, tiebreakWinner, tiedGroup, unplayed } from "@/lib/game";
+import { buildTiebreak, buildTurns, rerollMystery, scoreboard, tiebreakWinner, tiedGroup, unplayed } from "@/lib/game";
 import { adminRoom, createRoom, currentVotes, fail, fillPhotos, keys, loadData, readyPlayers, saveRoom, view, wakeMac } from "@/lib/server";
 import { store } from "@/lib/store";
 import type { Room } from "@/lib/types";
@@ -59,6 +59,11 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
     if (room.phase !== "lobby") throw new Error("Spillet er allerede i gang.");
     await addTurns(room);
     room.phase = "playing";
+  },
+  reroll: async (room) => {
+    const turn = room.turns[room.current];
+    if (turn?.status !== "intro") throw new Error("Bildet vises allerede.");
+    room.turns[room.current] = rerollMystery(turn, room.players, await loadData(room), room.turns, room.usedMysteries);
   },
   showPhoto: (room) => {
     const turn = room.turns[room.current];
@@ -120,6 +125,11 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
     if (room.phase !== "finished") throw new Error("Avslutt spillet først.");
     room.nextCode = (await createRoom(room.adminKey)).code;
   },
+};
+
+export const GET = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/admin">) => {
+  const room = await adminRoom(req, (await params).code);
+  return room ? NextResponse.json({ photoUrl: room.turns[room.current]?.mystery.photoUrl }) : fail("Feil romkode eller adminnøkkel", 403);
 };
 
 export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/admin">) => {
