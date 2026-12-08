@@ -7,7 +7,7 @@ import { cn } from "cn";
 import { nameMatches, profileUrlOf } from "@/lib/facebook";
 import { isImporting, nameOf, post, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
-import { Board, Person, PlayerName, Podium, Presenters, voteCounts } from "@/components/game";
+import { Board, CastButton, Person, PlayerName, Podium, Presenters, voteCounts } from "@/components/game";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -331,6 +331,7 @@ const AdminPage = ({ params }: AdminPageProps) => {
         <Button variant="ghost" size="lg" className="hidden md:inline-flex" nativeButton={false} render={<a href={`/present/${code}`} />}>
           <Monitor /> TV-visning
         </Button>
+        <CastButton code={code} />
         {live && (
           <AlertDialog>
             <AlertDialogTrigger render={<Button variant="ghost" size="lg" className="h-11 text-muted-foreground" />}>

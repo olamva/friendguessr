@@ -1,11 +1,13 @@
 "use client";
 
+import { Cast } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "cn";
 import { nameOf } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 
@@ -43,6 +45,33 @@ export const Qr = ({ url, className }: QrProps) => {
   const [src, setSrc] = useState<string>();
   useEffect(() => void QRCode.toDataURL(url, { margin: 2, width: 640 }).then(setSrc), [url]);
   return src ? <img src={src} alt={url} className={cn("rounded-lg bg-white", className)} /> : null;
+};
+
+interface CastButtonProps {
+  code: string;
+}
+
+export const CastButton = ({ code }: CastButtonProps) => {
+  const [request, setRequest] = useState<PresentationRequest>();
+  useEffect(() => {
+    if (!("PresentationRequest" in window)) return;
+    const request = new PresentationRequest(`/present/${code}`);
+    let availability: PresentationAvailability | undefined;
+    request
+      .getAvailability()
+      .then((a) => {
+        availability = a;
+        (a.onchange = () => setRequest(a.value ? request : undefined))();
+      })
+      .catch(() => {});
+    return () => void (availability && (availability.onchange = null));
+  }, [code]);
+  if (!request) return null;
+  return (
+    <Button variant="ghost" size="lg" className="h-11" onClick={() => request.start().catch(() => {})}>
+      <Cast /> Cast
+    </Button>
+  );
 };
 
 interface PlayerNameProps {
