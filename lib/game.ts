@@ -195,15 +195,14 @@ export const rerollMystery = (
 };
 
 export const scoreboard = (turns: Turn[]) => {
-  const points: Record<string, number> = {};
-  const add = (id: string) => (points[id] = (points[id] ?? 0) + 1);
-  for (const t of turns.filter((t) => t.status === "revealed" && !t.tiebreak)) {
-    for (const [voter, choice] of Object.entries(t.votes)) {
-      if (choice !== t.extra) add(choice);
-      if (choice === t.ownerId) add(voter);
-    }
-  }
-  return points;
+  const scored = turns.filter((t) => t.status === "revealed" && !t.tiebreak);
+  const stage = countBy(scored.flatMap((t) => t.speakers));
+  const received = countBy(scored.flatMap((t) => Object.values(t.votes)));
+  const correct = countBy(scored.flatMap((t) => Object.keys(t.votes).filter((voter) => t.votes[voter] === t.ownerId)));
+  const ids = new Set([...Object.keys(received), ...Object.keys(correct)]);
+  return Object.fromEntries(
+    [...ids].map((id) => [id, Math.round(((correct[id] ?? 0) + (received[id] ?? 0) / (stage[id] ?? 1)) * 100) / 100]),
+  );
 };
 
 const compare = (points: Record<string, number>, tb: Record<string, number>) => (a: string, b: string) =>

@@ -13,6 +13,7 @@ import {
   scrapeCommand,
   useAdminKey,
   useFriends,
+  useLater,
   usePlayer,
   useRoom,
   useScraperStopped,
@@ -77,13 +78,11 @@ const RemoveButton = ({ room, id, disabled, onRemove }: RemoveButtonProps) => {
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t.removeNow(name)}</AlertDialogTitle>{" "}
+          <AlertDialogTitle>{t.removeNow(name)}</AlertDialogTitle>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel size="lg" className="h-11">
-            {t.cancel}
-          </AlertDialogCancel>
-          <AlertDialogAction variant="destructive" size="lg" className="h-11" onClick={onRemove}>
+          <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={onRemove}>
             {t.removeAction}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -130,6 +129,7 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
   const importingPlayer = room.players.some((p) => p.importStatus === "importing");
   const command = scrapeCommand(room.code, adminKey);
   const stopped = useScraperStopped(room, loaded);
+  const noFriends = useLater(!!loaded && !loaded.length, 5_000);
   const add = (name: string, url: string) =>
     act("addPlayer", { name, profileUrl: url }).then((ok) => ok && [setSearch(""), setProfileUrl("")]);
   const pick = (f: Friend) => {
@@ -169,7 +169,7 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
       >
         <ComboboxInput
           className="h-12 [&_input]:text-base"
-          placeholder={friends.length ? t.addPlayer : t.waitingForScraper}
+          placeholder={noFriends ? t.waitingForScraper : t.addPlayer}
           disabled={!friends.length}
           showTrigger={false}
         />
@@ -371,10 +371,8 @@ const AdminHeader = ({ room, act, code, playerId, onJoin }: AdminHeaderProps) =>
               <AlertDialogTitle>{t.endGameNow}</AlertDialogTitle>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel size="lg" className="h-11">
-                {t.cancel}
-              </AlertDialogCancel>
-              <AlertDialogAction variant="destructive" size="lg" className="h-11" onClick={() => act("end")}>
+              <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={() => act("end")}>
                 {t.endGame}
               </AlertDialogAction>
             </AlertDialogFooter>

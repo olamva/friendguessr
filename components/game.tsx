@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowLeft, Cast, Hourglass, Loader2, SearchX, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Cast, Hourglass, Loader2, SearchX, SlidersHorizontal, X } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "cn";
-import { nameOf, voterIds } from "@/lib/client";
+import { nameOf, saved, voterIds } from "@/lib/client";
 import { hasPhoto } from "@/lib/facebook";
 import { places as placesOf, rank } from "@/lib/game";
 import { useT } from "@/lib/lang";
@@ -63,14 +63,43 @@ export const Person = ({ name, photoUrl, className }: PersonProps) => {
   );
 };
 
+interface CoachProps {
+  className: string;
+  children: ReactNode;
+}
+
+const Coach = ({ className, children }: CoachProps) => (
+  <span
+    className={cn(
+      "pointer-events-none z-10 w-max max-w-56 animate-in rounded-xl bg-white px-3.5 py-2.5 text-left text-sm font-semibold text-balance text-black shadow-xl shadow-black/40 delay-500 duration-500 fill-mode-both fade-in slide-in-from-top-2 before:absolute before:-top-1.5 before:size-3 before:rotate-45 before:rounded-[2px] before:bg-white",
+      className,
+    )}
+  >
+    {children}
+  </span>
+);
+
+export const squircle = "rounded-[30%] after:rounded-[30%] *:rounded-[30%]";
+
 export const Mystery = ({ name, photoUrl, className }: PersonProps) => {
   const t = useT();
   const [open, setOpen] = useState(false);
-  if (!hasPhoto(photoUrl)) return <Person name={name} photoUrl={photoUrl} className={className} />;
+  const [hint, setHint] = useState(false);
+  useEffect(() => setHint(!saved.get("photoHint")), []);
+  if (!hasPhoto(photoUrl)) return <Person name={name} photoUrl={photoUrl} className={cn(squircle, className)} />;
   return (
     <>
-      <button type="button" aria-label={t.fullscreen} className="rounded-full" onClick={() => setOpen(true)}>
-        <Person name={name} photoUrl={photoUrl} className={className} />
+      <button
+        type="button"
+        aria-label={t.fullscreen}
+        className="flex flex-col items-center gap-5 rounded-[30%]"
+        onClick={() => [setOpen(true), saved.set("photoHint", "1")]}
+      >
+        <span className="relative rounded-[30%]">
+          <Person name={name} photoUrl={photoUrl} className={cn(squircle, className)} />
+          {hint && <span className="coach-pulse pointer-events-none absolute -inset-1.5 rounded-[32%] ring-2 ring-foreground" />}
+        </span>
+        {hint && <Coach className="relative text-center before:left-1/2 before:-translate-x-1/2">{t.photoHint}</Coach>}
       </button>
       {open &&
         createPortal(
@@ -78,7 +107,7 @@ export const Mystery = ({ name, photoUrl, className }: PersonProps) => {
             type="button"
             aria-label={t.closePhoto}
             className="fixed inset-0 z-50 grid animate-in place-items-center bg-black/95 p-4 duration-200 fade-in"
-            onClick={() => setOpen(false)}
+            onClick={() => [setOpen(false), setHint(false)]}
           >
             <img
               src={photoUrl}
@@ -86,6 +115,15 @@ export const Mystery = ({ name, photoUrl, className }: PersonProps) => {
               referrerPolicy="no-referrer"
               className="max-h-full max-w-full animate-in rounded-xl object-contain duration-300 zoom-in-90"
             />
+            <span className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 grid size-11 place-items-center rounded-full bg-white/10 text-white backdrop-blur-md">
+              <X className="size-5" />
+              {hint && (
+                <>
+                  <span className="coach-pulse absolute -inset-1 rounded-full ring-2 ring-white" />
+                  <Coach className="absolute top-full right-0 mt-4 before:right-4">{t.closeHint}</Coach>
+                </>
+              )}
+            </span>
           </button>,
           document.body,
         )}
@@ -348,11 +386,11 @@ export const Board = ({ room, highlight, className }: BoardProps) => {
                 </TableCell>
                 {rounds.map((round, i) => (
                   <TableCell key={i} className="w-[2.5em] text-right text-muted-foreground tabular-nums">
-                    {round[id] ?? 0}
+                    {t.score(round[id] ?? 0)}
                   </TableCell>
                 ))}
                 <TableCell className={cn("text-right font-semibold tabular-nums", room.total ? "w-[3.5em]" : "w-[3em]")}>
-                  {points[id] ?? 0}
+                  {t.score(points[id] ?? 0)}
                 </TableCell>
               </TableRow>
             ))}
@@ -411,7 +449,7 @@ export const Podium = ({ room, highlight, className }: BoardProps) => {
                   id === highlight && "bg-secondary",
                 )}
               >
-                <span className="text-[1.5em] leading-tight font-semibold tabular-nums">{points[id] ?? 0}</span>
+                <span className="text-[1.5em] leading-tight font-semibold tabular-nums">{t.score(points[id] ?? 0)}</span>
                 <span className="text-[0.6em] text-muted-foreground">{t.pointsLabel}</span>
               </div>
             </div>

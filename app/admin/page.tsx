@@ -58,8 +58,8 @@ const DeleteDialog = ({ title, label, onConfirm }: DeleteDialogProps) => {
           <AlertDialogTitle>{title}</AlertDialogTitle>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel size="lg">{t.cancel}</AlertDialogCancel>
-          <AlertDialogAction ref={confirm} variant="destructive" size="lg" onClick={onConfirm}>
+          <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
+          <AlertDialogAction ref={confirm} variant="destructive" onClick={onConfirm}>
             {t.delete}
           </AlertDialogAction>
         </AlertDialogFooter>

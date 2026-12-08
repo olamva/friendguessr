@@ -432,17 +432,17 @@ describe("admin newRoom", () => {
     );
     await postAdmin("AGIN", "key-AGIN", { action: "newGame" });
     const room = (await loadRoom("AGIN"))!;
-    room.turns = [turn({ per: "kari" }), turn({ per: "kari" })];
+    room.turns = [turn({ per: "ola" }), turn({ per: "ola" })];
     room.phase = "finished";
     await saveRoom(room);
 
     const result = await view(room);
     expect(result.rounds).toEqual([{ ola: 1, per: 1 }]);
-    expect(result.points).toEqual({ kari: 2 });
+    expect(result.points).toEqual({ ola: 1, per: 2 });
     expect(result.total).toEqual({
-      points: { ola: 1, kari: 2, per: 1 },
-      ranking: ["kari", "ola", "per"],
-      places: { ola: 2, kari: 1, per: 2 },
+      points: { ola: 2, kari: 0, per: 3 },
+      ranking: ["per", "ola", "kari"],
+      places: { ola: 2, kari: 3, per: 1 },
     });
   });
 

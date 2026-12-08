@@ -157,9 +157,12 @@ describe("scoreboard", () => {
     expect(scoreboard(turns)).toEqual({ ola: 2, kari: 1, per: 1, "v:b": 1 });
   });
 
-  it("gives no points for votes received on an extra turn", () => {
-    const turn = { ...revealed("ola", { per: "ola", liv: "kari" }), extra: "kari" };
-    expect(scoreboard([turn])).toEqual({ ola: 1, per: 1 });
+  it("averages the votes a player receives over their turns on stage", () => {
+    const turns = [
+      revealed("ola", { per: "ola", liv: "kari", eva: "kari" }),
+      { ...revealed("kari", { per: "kari" }), speakers: ["kari", "liv"], extra: "kari" },
+    ];
+    expect(scoreboard(turns)).toEqual({ ola: 1, kari: 1.5, per: 2 });
   });
 });
 
