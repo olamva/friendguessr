@@ -4,7 +4,7 @@ import { Check, Copy, Loader2, Monitor, RotateCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { nameMatches, profileUrlOf, SUGGESTION_PAGE } from "@/lib/facebook";
+import { nameMatches, profileUrlOf } from "@/lib/facebook";
 import {
   isImporting,
   nameOf,
@@ -18,8 +18,8 @@ import {
   useScraperStopped,
 } from "@/lib/client";
 import { useT } from "@/lib/lang";
-import type { Friend, ImportStatus, RoomView } from "@/lib/types";
-import { Board, CastButton, Person, PlayerName, Podium } from "@/components/game";
+import type { ImportStatus, RoomView } from "@/lib/types";
+import { Board, CastButton, PlayerName, Podium } from "@/components/game";
 import { JoinPicker } from "@/components/player";
 import { Dock, TurnControls, type Act, type ViewProps } from "@/components/turn-controls";
 import {
@@ -34,7 +34,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
+import { FriendSearch } from "@/components/friend-search";
+import { ComboboxInput } from "@/components/ui/combobox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
@@ -70,7 +71,6 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
   const loaded = useFriends(room, adminKey);
   const friends = loaded ?? [];
   const [search, setSearch] = useState("");
-  const [limit, setLimit] = useState(SUGGESTION_PAGE);
   const [open, setOpen] = useState(false);
   const [profileUrl, setProfileUrl] = useState("");
 
@@ -101,17 +101,14 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
           </div>
         </div>
       )}
-      <Combobox
+      <FriendSearch
         items={matches}
-        filter={null}
-        itemToStringLabel={(f: Friend) => f.name}
         value={null}
-        onValueChange={(f: Friend | null) => f && add(f.name, profileUrlOf(f.id))}
+        onValueChange={(f) => f && add(f.name, profileUrlOf(f.id))}
         inputValue={search}
-        onInputValueChange={(value, { reason }) => reason !== "input-clear" && [setSearch(value), setLimit(SUGGESTION_PAGE)]}
+        onInputValueChange={(value, { reason }) => reason !== "input-clear" && setSearch(value)}
         open={open && matches.length > 0}
         onOpenChange={(next, { reason }) => reason !== "item-press" && setOpen(next)}
-        limit={limit}
         autoHighlight
       >
         <ComboboxInput
@@ -120,17 +117,7 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
           disabled={!friends.length}
           showTrigger={false}
         />
-        <ComboboxContent>
-          <ComboboxList onEndReached={() => matches.length > limit && setLimit(limit + SUGGESTION_PAGE)}>
-            {(f: Friend) => (
-              <ComboboxItem key={f.id} value={f} className="min-h-12 text-base">
-                <Person name={f.name} photoUrl={f.photoUrl} className="size-8" />
-                {f.name}
-              </ComboboxItem>
-            )}
-          </ComboboxList>
-        </ComboboxContent>
-      </Combobox>
+      </FriendSearch>
       {query && !matches.length && friends.length > 0 && (
         <form className="flex gap-2" onSubmit={(e) => [e.preventDefault(), add(search.trim(), profileUrl)]}>
           <Input

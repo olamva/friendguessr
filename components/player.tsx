@@ -11,7 +11,8 @@ import { Or, Person, PlayerName, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
+import { FriendSearch } from "@/components/friend-search";
+import { ComboboxInput } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { InputGroupAddon } from "@/components/ui/input-group";
 
@@ -88,7 +89,7 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
   const open = room.phase !== "finished";
   const free = room.players.filter((p) => !room.claimed.includes(p.id));
   const [search, setSearch] = useState("");
-  const [limit, setLimit] = useState(SUGGESTION_PAGE);
+  const [pages, setPages] = useState(1);
   const [found, setFound] = useState<{ query: string; people: Friend[] }>();
   const [listOpen, setListOpen] = useState(false);
   const [profileUrl, setProfileUrl] = useState("");
@@ -97,14 +98,16 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/rooms/${room.code}/people?q=${encodeURIComponent(search)}&limit=${limit}`)
+    const offset = (pages - 1) * SUGGESTION_PAGE;
+    fetch(`/api/rooms/${room.code}/people?q=${encodeURIComponent(search)}&offset=${offset}`)
       .then((r) => r.json())
       .then(
-        (people: Friend[]) => live && setFound({ query: search, people }),
+        (people: Friend[]) =>
+          live && setFound((prev) => ({ query: search, people: offset ? [...(prev?.people ?? []), ...people] : people })),
         () => {},
       );
     return () => void (live = false);
-  }, [room.code, search, limit]);
+  }, [room.code, search, pages]);
 
   const matches = found?.people ?? [];
   const notFound = search.trim().length > 1 && found?.query === search && !matches.length;
@@ -126,16 +129,14 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
       {(open || error) && (
         <div className={cn("flex flex-col gap-4", heading && "order-last flex-col-reverse")}>
           {open && (
-            <Combobox
+            <FriendSearch
               items={matches}
-              filter={null}
-              itemToStringLabel={(f: Friend) => f.name}
+              side={heading ? "top" : "bottom"}
+              onEndReached={() => found?.query === search && matches.length === pages * SUGGESTION_PAGE && setPages(pages + 1)}
               value={null}
-              onValueChange={(f: Friend | null) => f && join(f.name, profileUrlOf(f.id))}
+              onValueChange={(f) => f && join(f.name, profileUrlOf(f.id))}
               inputValue={search}
-              onInputValueChange={(value, { reason }) =>
-                reason !== "input-clear" && [setSearch(value), setLimit(SUGGESTION_PAGE), setError(undefined)]
-              }
+              onInputValueChange={(value, { reason }) => reason !== "input-clear" && [setSearch(value), setPages(1), setError(undefined)]}
               open={listOpen && matches.length > 0}
               onOpenChange={setListOpen}
               autoHighlight
@@ -152,17 +153,7 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
                   <Search className="size-5" />
                 </InputGroupAddon>
               </ComboboxInput>
-              <ComboboxContent side={heading ? "top" : "bottom"}>
-                <ComboboxList onEndReached={() => matches.length >= limit && setLimit(limit + SUGGESTION_PAGE)}>
-                  {(f: Friend) => (
-                    <ComboboxItem key={f.id} value={f} className="min-h-12 text-base">
-                      <Person name={f.name} photoUrl={f.photoUrl} className="size-8" />
-                      {f.name}
-                    </ComboboxItem>
-                  )}
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
+            </FriendSearch>
           )}
           {notFound && (
             <Card size="sm">
