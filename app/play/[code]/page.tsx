@@ -55,7 +55,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
       <Waiting visual={<BallotDrop />} title="Stemmen din er levert!">
         {choice && (
           <div className="flex w-full flex-col items-center">
-            <div className="w-full overflow-hidden pb-3" aria-hidden={!shown}>
+            <div className="w-full pb-3 [clip-path:inset(0)]" aria-hidden={!shown}>
               <div
                 className={cn(
                   "flex h-12 items-center justify-center text-lg font-medium transition-transform duration-300 ease-out motion-reduce:transition-none",
