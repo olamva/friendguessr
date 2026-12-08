@@ -1,7 +1,8 @@
 "use client";
 
 import { Check, Copy, Eye, EyeOff, Loader2, Mic, Monitor, Pencil, RotateCw, Trash2 } from "lucide-react";
-import { use, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { use, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { nameMatches, profileUrlOf } from "@/lib/facebook";
@@ -398,11 +399,18 @@ interface AdminPageProps {
 
 const AdminPage = ({ params }: AdminPageProps) => {
   const { code } = use(params);
+  const router = useRouter();
   const [adminKey, saveKey] = useAdminKey(code);
   const { room, setRoom, error } = useRoom(code, adminKey);
   const { ready, playerId, join, leave } = usePlayer(code, room);
   const [busy, setBusy] = useState(false);
   const [joining, setJoining] = useState(false);
+
+  useEffect(() => {
+    if (!room?.nextCode || room.code !== code.toUpperCase() || !adminKey) return;
+    saved.set(`admin:${room.nextCode}`, adminKey);
+    router.replace(`/admin/${room.nextCode}`);
+  }, [room?.code, room?.nextCode, code, adminKey, router]);
 
   if (adminKey === undefined || !ready) return null;
   if (!adminKey) return <KeyForm onSave={saveKey} />;
@@ -507,15 +515,10 @@ const AdminPage = ({ params }: AdminPageProps) => {
           <Podium room={room} highlight={playerId ?? undefined} className="pt-4 text-lg" />
           <Board room={room} highlight={playerId ?? undefined} className="text-lg" />
           <Dock>
-            <Button
-              variant="secondary"
-              size="xl"
-              onClick={() => act("newGame", { keepPlayers: false }).then((ok) => ok && join(null))}
-              disabled={busy}
-            >
+            <Button variant="secondary" size="xl" onClick={() => act("newRoom")} disabled={busy}>
               Nye spillere
             </Button>
-            <Button size="xl" onClick={() => act("newGame", { keepPlayers: true })} disabled={busy}>
+            <Button size="xl" onClick={() => act("newGame")} disabled={busy}>
               Spill igjen
             </Button>
           </Dock>

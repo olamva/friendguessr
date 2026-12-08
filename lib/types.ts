@@ -45,6 +45,7 @@ export interface Room {
   current: number;
   tiebreakPoints: Record<string, number>;
   usedMysteries?: string[];
+  nextCode?: string;
 }
 
 export type PublicTurn = Omit<Turn, "ownerId" | "manualVotes" | "mystery"> & { ownerId?: string; mystery: Partial<Friend> };
@@ -64,6 +65,7 @@ export interface RoomView {
   ranking: string[];
   places: Record<string, number>;
   tiedGroup?: string[];
+  nextCode?: string;
 }
 
 export interface MasterGame {

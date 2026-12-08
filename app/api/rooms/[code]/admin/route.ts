@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { profileId } from "@/lib/facebook";
 import { buildTiebreak, buildTurns, scoreboard, tiebreakWinner, tiedGroup, unplayed } from "@/lib/game";
-import { adminRoom, currentVotes, fail, fillPhotos, keys, loadData, readyPlayers, saveRoom, view, wakeMac } from "@/lib/server";
+import { adminRoom, createRoom, currentVotes, fail, fillPhotos, keys, loadData, readyPlayers, saveRoom, view, wakeMac } from "@/lib/server";
 import { store } from "@/lib/store";
 import type { Room } from "@/lib/types";
 
@@ -12,7 +12,6 @@ interface Body {
   id?: string;
   voterId?: string;
   choice?: string | null;
-  keepPlayers?: boolean;
 }
 
 const startTiebreakOrFinish = async (room: Room) => {
@@ -106,18 +105,20 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
     return startTiebreakOrFinish(room);
   },
   end: (room) => void (room.phase = "finished"),
-  newGame: async (room, { keepPlayers }) => {
+  newGame: (room) => {
     if (room.phase !== "finished") throw new Error("Avslutt spillet først.");
-    if (!keepPlayers) await Promise.all([store.hdel(keys.joins(room.code)), store.hdel(keys.claims(room.code))]);
     const usedMysteries = [...(room.usedMysteries ?? []), ...room.turns.map((t) => t.mystery.id)];
     Object.assign(room, {
       phase: "lobby",
-      players: keepPlayers ? room.players : [],
       turns: [],
       current: 0,
       tiebreakPoints: {},
       usedMysteries,
     });
+  },
+  newRoom: async (room) => {
+    if (room.phase !== "finished") throw new Error("Avslutt spillet først.");
+    room.nextCode = (await createRoom(room.adminKey)).code;
   },
 };
 
@@ -127,6 +128,7 @@ export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[c
   const body = (await req.json()) as Body;
   const action = actions[body.action];
   if (!action) return fail("Ukjent handling");
+  if (room.nextCode) return body.action === "newRoom" ? NextResponse.json(await view(room)) : fail("Rommet er avsluttet.");
   try {
     await action(room, body);
   } catch (error) {

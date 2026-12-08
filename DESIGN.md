@@ -69,7 +69,7 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 ## Final result
 
 - After "Vis sluttresultat", the screen and the phones show the podium and the full leaderboard.
-- "Spill igjen" starts a new game with the same players. "Nye spillere" starts a new game with no players.
+- "Spill igjen" starts a new game in the same room with the same players. "Nye spillere" ends the room and opens a new room with a new code.
 
 ## Tiebreaker
 
