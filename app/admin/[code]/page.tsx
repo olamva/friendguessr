@@ -4,7 +4,7 @@ import { Check, Copy, House, Loader2, Monitor, RotateCw, Trash2 } from "lucide-r
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { nameMatches, profileUrlOf } from "@/lib/facebook";
+import { profileUrlOf, searchByName } from "@/lib/facebook";
 import {
   isImporting,
   nameOf,
@@ -115,7 +115,10 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
 
   const shown = { ...room, players: [...room.players, ...pending.filter((p) => !room.players.some((q) => q.id === p.id))] };
   const query = search.trim();
-  const matches = friends.filter((f) => !shown.players.some((p) => p.id === f.id) && nameMatches(f.name, query));
+  const matches = searchByName(
+    friends.filter((f) => !shown.players.some((p) => p.id === f.id)),
+    query,
+  );
   const importing = isImporting(shown);
   const importingPlayer = room.players.some((p) => p.importStatus === "importing");
   const command = scrapeCommand(room.code, adminKey);

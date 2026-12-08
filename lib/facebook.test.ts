@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nameMatches, parseProfileLinks, profileId, profilePage, withoutPages } from "./facebook";
+import { nameMatches, parseProfileLinks, profileId, profilePage, searchByName, withoutPages } from "./facebook";
 
 describe("profileId", () => {
   it.each([
@@ -31,6 +31,18 @@ describe("nameMatches", () => {
     ["Siri Hansen", false],
   ])("matches %s to Siri Nordmann Dahl: %s", (query, expected) => {
     expect(nameMatches("Siri Nordmann Dahl", query)).toBe(expected);
+  });
+});
+
+describe("searchByName", () => {
+  it("ranks exact and word-start matches before matches inside a word, and keeps the input order for equal matches", () => {
+    const names = ["Nicolai Skjerven", "Per Olaussen", "Olav Berg", "Ola Munthe Vassbotn", "Ola Hansen", "Kari Dahl"];
+    expect(
+      searchByName(
+        names.map((name) => ({ name })),
+        "ola",
+      ).map((p) => p.name),
+    ).toEqual(["Ola Munthe Vassbotn", "Ola Hansen", "Olav Berg", "Per Olaussen", "Nicolai Skjerven"]);
   });
 });
 
