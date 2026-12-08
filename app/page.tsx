@@ -7,6 +7,7 @@ import { cn } from "cn";
 import { post, saved } from "@/lib/client";
 import { useT } from "@/lib/lang";
 import { Or, TopBar } from "@/components/game";
+import { QrScanButton } from "@/components/qr-scan";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -125,9 +126,18 @@ const Home = () => {
               {checking && <Loader2 className="animate-spin" />}
               {t.join}
             </Button>
-            <Button type="button" variant="ghost" size="lg" disabled={code.length !== 4 || checking} onClick={() => join(code, "present")}>
-              <Monitor /> {t.tvView}
-            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <QrScanButton onScan={(target) => router.push(target)} />
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                disabled={code.length !== 4 || checking}
+                onClick={() => join(code, "present")}
+              >
+                <Monitor /> {t.tvView}
+              </Button>
+            </div>
           </form>
         </CardContent>
       </Card>

@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { castVote, nameOf, scrapeCommand } from "./client";
+import { castVote, nameOf, roomTarget, scrapeCommand } from "./client";
 import { dicts } from "./i18n";
 
 const room = {
@@ -59,4 +59,14 @@ test("castVote saves the choice on success, locks on duplicate vote, and reports
     }),
   );
   expect(await castVote("ABCD", "t3", "ola", "per", dicts.nb)).toEqual({ ok: false, error: "Mistet forbindelsen. Prøv igjen." });
+});
+
+test.each([
+  ["a join link", "https://venneguessr.example/play/abcd", "/play/ABCD"],
+  ["a host link with its admin key", "http://192.168.1.5:3000/admin/WXYZ#key", "/admin/WXYZ#key"],
+  ["a bare room code", " qrst ", "/play/QRST"],
+  ["another website", "https://example.com/menu", undefined],
+  ["plain text", "hello world", undefined],
+])("roomTarget reads %s", (_, text, target) => {
+  expect(roomTarget(text)).toBe(target);
 });

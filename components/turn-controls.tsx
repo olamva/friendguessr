@@ -1,15 +1,16 @@
 "use client";
 
-import { Pencil, Shuffle, Users } from "lucide-react";
+import { ChevronDown, Pencil, Shuffle, Users } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "cn";
 import { fullPhoto } from "@/lib/facebook";
 import { useT } from "@/lib/lang";
 import { nameOf, voterIds } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
-import { Mystery, PlayerName, Presenters, voteCounts } from "@/components/game";
+import { MissingVoters, Mystery, PlayerName, Presenters, voteCounts } from "@/components/game";
 import { PlayerTurn } from "@/components/player";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -104,43 +105,54 @@ const ManualVotes = ({ room, act, playerId }: ManualVotesProps) => {
         </span>
       </div>
       <Progress value={voters.length ? (room.voted.length / voters.length) * 100 : 0} />
-      {groups.flatMap(([title, ids]) => [
-        ids.length > 0 && (
-          <h3 key={title} className="pt-2 text-sm text-muted-foreground">
-            {title}
-          </h3>
-        ),
-        ...ids.map((id) => (
-          <div key={id} className="flex min-h-12 items-center gap-3">
-            <PlayerName room={room} id={id} className="min-w-0 flex-1 text-base font-medium" />
-            {manual[id] && <span className="truncate text-muted-foreground">{nameOf(room, manual[id])}</span>}
-            <Popover open={editing === id} onOpenChange={(open) => setEditing(open ? id : undefined)}>
-              <PopoverTrigger render={<Button variant="ghost" size="icon-xl" aria-label={t.voteFor(nameOf(room, id))} />}>
-                <Pencil />
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-auto">
-                <ToggleGroup
-                  variant="outline"
-                  spacing={0}
-                  value={manual[id] ? [manual[id]] : []}
-                  onValueChange={(v) => [setVote(id, v[0] ?? null), setEditing(undefined)]}
-                >
-                  {turn.speakers.map((speaker) => (
-                    <ToggleGroupItem
-                      key={speaker}
-                      value={speaker}
-                      aria-label={t.votesOn(nameOf(room, id), nameOf(room, speaker))}
-                      className="h-11 max-w-28 min-w-20 truncate px-3 text-base"
+      <MissingVoters room={room} className="min-h-10 gap-x-3 pt-1 text-lg" />
+      <Collapsible>
+        <CollapsibleTrigger render={<Button variant="outline" size="lg" className="h-11 w-full justify-between px-4 text-base" />}>
+          <span className="flex items-center gap-2">
+            <Pencil /> {t.manualVotes}
+          </span>
+          <ChevronDown className="transition-transform duration-200 in-data-[panel-open]:rotate-180" />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="flex flex-col">
+          {groups.flatMap(([title, ids]) => [
+            ids.length > 0 && (
+              <h3 key={title} className="pt-2 text-sm text-muted-foreground">
+                {title}
+              </h3>
+            ),
+            ...ids.map((id) => (
+              <div key={id} className="flex min-h-12 items-center gap-3">
+                <PlayerName room={room} id={id} className="min-w-0 flex-1 text-base font-medium" />
+                {manual[id] && <span className="truncate text-muted-foreground">{nameOf(room, manual[id])}</span>}
+                <Popover open={editing === id} onOpenChange={(open) => setEditing(open ? id : undefined)}>
+                  <PopoverTrigger render={<Button variant="ghost" size="icon-xl" aria-label={t.voteFor(nameOf(room, id))} />}>
+                    <Pencil />
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-auto">
+                    <ToggleGroup
+                      variant="outline"
+                      spacing={0}
+                      value={manual[id] ? [manual[id]] : []}
+                      onValueChange={(v) => [setVote(id, v[0] ?? null), setEditing(undefined)]}
                     >
-                      {nameOf(room, speaker)}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </PopoverContent>
-            </Popover>
-          </div>
-        )),
-      ])}
+                      {turn.speakers.map((speaker) => (
+                        <ToggleGroupItem
+                          key={speaker}
+                          value={speaker}
+                          aria-label={t.votesOn(nameOf(room, id), nameOf(room, speaker))}
+                          className="h-11 max-w-28 min-w-20 truncate px-3 text-base"
+                        >
+                          {nameOf(room, speaker)}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </PopoverContent>
+                </Popover>
+              </div>
+            )),
+          ])}
+        </CollapsibleContent>
+      </Collapsible>
     </section>
   );
 };

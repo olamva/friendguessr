@@ -3,18 +3,16 @@
 import { Check, ChevronRight, Eye, EyeOff, Mic, Minus, Search, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "cn";
-import { fullPhoto, profileUrlOf, SUGGESTION_PAGE } from "@/lib/facebook";
+import { fullPhoto, nameMatches, profileUrlOf, SUGGESTION_PAGE } from "@/lib/facebook";
 import { castVote, deviceId, post, saved } from "@/lib/client";
 import { useT } from "@/lib/lang";
 import type { Friend, RoomView } from "@/lib/types";
-import { BallotDrop, HomeButton, Mystery, Or, Person, PlayerName, Presenters, voteCounts } from "@/components/game";
+import { BallotDrop, HomeButton, Mystery, Person, PlayerName, Presenters, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { FriendSearch } from "@/components/friend-search";
-import { ComboboxInput } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
-import { InputGroupAddon } from "@/components/ui/input-group";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 
 interface JoinPickerProps {
   room: RoomView;
@@ -53,35 +51,39 @@ const JoinHeading = ({ room, ended }: JoinHeadingProps) => {
   );
 };
 
-interface FreePlayersProps {
-  room: RoomView;
-  free: RoomView["players"];
-  open: boolean;
-  heading: boolean;
+interface ProfileLinkFormProps {
   pending: boolean;
-  join: (name: string, url: string) => void;
+  onSubmit: (profileUrl: string) => void;
 }
 
-const FreePlayers = ({ room, free, open, heading, pending, join }: FreePlayersProps) => {
+const ProfileLinkForm = ({ pending, onSubmit }: ProfileLinkFormProps) => {
   const t = useT();
+  const [profileUrl, setProfileUrl] = useState("");
   return (
-    <section className={cn("flex flex-col gap-4", heading && "flex-col-reverse")}>
-      {open && <Or>{heading ? t.orSearch : t.orPickName}</Or>}
-      <div className={cn("divide-y divide-border overflow-y-auto rounded-xl border bg-card/50", !heading && "max-h-60")}>
-        {free.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-base transition-colors hover:bg-muted/60 active:bg-muted disabled:pointer-events-none disabled:opacity-50"
-            disabled={pending}
-            onClick={() => join(p.name, p.profileUrl)}
-          >
-            <PlayerName room={room} id={p.id} className="font-medium" />
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-          </button>
-        ))}
-      </div>
-    </section>
+    <Card size="sm">
+      <CardContent>
+        <form className="flex flex-col gap-3" onSubmit={(e) => [e.preventDefault(), onSubmit(profileUrl)]}>
+          <label htmlFor="join-url" className="text-sm text-muted-foreground">
+            {t.notFound}
+          </label>
+          <div className="flex gap-2">
+            <Input
+              id="join-url"
+              className="h-12 text-base"
+              placeholder={t.profilePlaceholder}
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              value={profileUrl}
+              onChange={(e) => setProfileUrl(e.target.value)}
+            />
+            <Button type="submit" size="xl" className="h-12" disabled={pending || !profileUrl.trim()}>
+              {t.join}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
   );
 };
 
@@ -92,8 +94,6 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
   const [search, setSearch] = useState("");
   const [pages, setPages] = useState(1);
   const [found, setFound] = useState<{ query: string; people: Friend[] }>();
-  const [listOpen, setListOpen] = useState(false);
-  const [profileUrl, setProfileUrl] = useState("");
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
 
@@ -110,8 +110,13 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
     return () => void (live = false);
   }, [room.code, search, pages]);
 
-  const matches = found?.people ?? [];
-  const notFound = search.trim().length > 1 && found?.query === search && !matches.length;
+  const query = search.trim();
+  const matches = found?.query === search ? found.people : [];
+  const people = [
+    ...free.filter((p) => nameMatches(p.name, query)),
+    ...matches.filter((f) => !room.players.some((p) => p.id === f.id)).map((f) => ({ ...f, profileUrl: profileUrlOf(f.id) })),
+  ];
+  const notFound = query.length > 1 && found?.query === search && !people.length;
 
   const join = async (name: string, url: string) => {
     setPending(true);
@@ -127,69 +132,67 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
   return (
     <div className={cn("flex flex-col gap-6", heading && "flex-1")}>
       {heading && <JoinHeading room={room} ended={!open && !free.length} />}
-      {(open || error) && (
-        <div className={cn("flex flex-col gap-4", heading && "order-last flex-col-reverse")}>
-          {open && (
-            <FriendSearch
-              items={matches}
-              side={heading ? "top" : "bottom"}
-              onEndReached={() => found?.query === search && matches.length === pages * SUGGESTION_PAGE && setPages(pages + 1)}
-              value={null}
-              onValueChange={(f) => f && join(f.name, profileUrlOf(f.id))}
-              inputValue={search}
-              onInputValueChange={(value, { reason }) => reason !== "input-clear" && [setSearch(value), setPages(1), setError(undefined)]}
-              open={listOpen && matches.length > 0}
-              onOpenChange={setListOpen}
-              autoHighlight
-            >
-              <ComboboxInput
-                className="h-14 w-full rounded-xl px-1 dark:bg-card [&_input]:text-base"
-                placeholder={t.searchName}
-                autoComplete="name"
-                autoFocus={heading}
-                disabled={pending}
-                showTrigger={false}
-              >
-                <InputGroupAddon align="inline-start" className="pl-3">
+      <div className={cn("flex flex-col gap-4", heading && "flex-col-reverse")}>
+        {(open || people.length > 0) && (
+          <div
+            className={cn(
+              "flex flex-col overflow-hidden rounded-xl border border-input bg-card transition-colors has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50",
+              heading && "flex-col-reverse",
+            )}
+          >
+            {open && (
+              <InputGroup className="h-14 shrink-0 rounded-none border-0 has-[[data-slot=input-group-control]:focus-visible]:ring-0 dark:bg-transparent">
+                <InputGroupAddon className="pl-4">
                   <Search className="size-5" />
                 </InputGroupAddon>
-              </ComboboxInput>
-            </FriendSearch>
-          )}
-          {notFound && (
-            <Card size="sm">
-              <CardContent>
-                <form className="flex flex-col gap-3" onSubmit={(e) => [e.preventDefault(), join(search.trim(), profileUrl)]}>
-                  <label htmlFor="join-url" className="text-sm text-muted-foreground">
-                    {t.notFound}
-                  </label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="join-url"
-                      className="h-12 text-base"
-                      placeholder={t.profilePlaceholder}
-                      inputMode="url"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      value={profileUrl}
-                      onChange={(e) => setProfileUrl(e.target.value)}
-                    />
-                    <Button type="submit" size="xl" className="h-12" disabled={pending || !profileUrl.trim()}>
-                      {t.join}
-                    </Button>
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
-          )}
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-        </div>
-      )}
-      {free.length > 0 && <FreePlayers room={room} free={free} open={open} heading={heading} pending={pending} join={join} />}
+                <InputGroupInput
+                  className="text-base"
+                  placeholder={t.searchName}
+                  aria-label={t.searchName}
+                  autoComplete="name"
+                  autoFocus={heading}
+                  disabled={pending}
+                  value={search}
+                  onChange={(e) => [setSearch(e.target.value), setPages(1), setError(undefined)]}
+                  onKeyDown={(e) => e.key === "Enter" && people[0] && join(people[0].name, people[0].profileUrl)}
+                />
+              </InputGroup>
+            )}
+            {people.length > 0 && (
+              <div
+                className={cn("max-h-[45dvh] divide-y overflow-y-auto", open && (heading ? "border-b" : "border-t"))}
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  const more = found?.query === search && found.people.length === pages * SUGGESTION_PAGE;
+                  if (more && el.scrollHeight - el.scrollTop - el.clientHeight < 200) setPages(pages + 1);
+                }}
+              >
+                {people.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-base transition-colors hover:bg-muted/60 active:bg-muted disabled:pointer-events-none disabled:opacity-50"
+                    disabled={pending}
+                    onClick={() => join(p.name, p.profileUrl)}
+                  >
+                    <span className="flex min-w-0 items-center gap-3 font-medium">
+                      <Person name={p.name} photoUrl={p.photoUrl} className="size-8" />
+                      <span className="truncate">{p.name}</span>
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {notFound && <ProfileLinkForm pending={pending} onSubmit={(url) => join(query, url)} />}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+      </div>
     </div>
   );
 };

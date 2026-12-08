@@ -1,16 +1,16 @@
 "use client";
 
-import { Cast, House, Loader2, SearchX, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Cast, Hourglass, Loader2, SearchX, SlidersHorizontal } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "cn";
-import { nameOf } from "@/lib/client";
+import { nameOf, voterIds } from "@/lib/client";
 import { hasPhoto } from "@/lib/facebook";
 import { places as placesOf, rank } from "@/lib/game";
 import { useT } from "@/lib/lang";
 import type { RoomView } from "@/lib/types";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarGroup, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -201,7 +201,7 @@ export const HomeButton = () => {
   const t = useT();
   return (
     <Button size="xl" nativeButton={false} render={<a href="/" />}>
-      <House /> {t.toHome}
+      <ArrowLeft /> {t.toHome}
     </Button>
   );
 };
@@ -250,6 +250,38 @@ export const BallotDrop = () => (
     </div>
   </div>
 );
+
+interface MissingVotersProps {
+  room: RoomView;
+  className?: string;
+}
+
+export const MissingVoters = ({ room, className }: MissingVotersProps) => {
+  const missing = voterIds(room).filter((id) => !room.voted.includes(id));
+  if (!missing.length) return null;
+  return (
+    <div className={cn("flex animate-in flex-wrap items-center gap-x-6 gap-y-3 text-muted-foreground fade-in", className)}>
+      <Hourglass className="hourglass size-[1em]" />
+      {missing.length > 3 ? (
+        <AvatarGroup className="flex-wrap -space-x-[0.4em] gap-y-[0.25em] *:data-[slot=avatar]:ring-[0.1em]">
+          {missing.map((id) => {
+            const player = room.players.find((p) => p.id === id);
+            return (
+              <Person
+                key={id}
+                name={player?.name}
+                photoUrl={player?.photoUrl}
+                className="size-[1.5em] [&_[data-slot=avatar-fallback]]:text-[0.5em]"
+              />
+            );
+          })}
+        </AvatarGroup>
+      ) : (
+        missing.map((id) => <PlayerName key={id} room={room} id={id} />)
+      )}
+    </div>
+  );
+};
 
 interface PresentersProps {
   room: RoomView;

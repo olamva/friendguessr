@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
+const GRAY = "rgba(115, 115, 115, ";
+
 const W = 136;
 const H = 216;
 const FLOOR = 178;
@@ -44,6 +46,8 @@ const kinds = [
     sym: Math.PI / 2,
     below: S * 0.6,
     above: S * 0.6,
+    lie: Math.PI / 4,
+    flat: S * 0.6 * Math.SQRT1_2,
     draw: (ctx: CanvasRenderingContext2D) => polygon(ctx, S * 0.6, [-90, 0, 90, 180]),
   },
   {
@@ -68,6 +72,9 @@ interface Body {
   w: number;
   wv: number;
   land: number;
+  rest?: number;
+  gray?: number;
+  done?: boolean;
 }
 
 interface Speck {
@@ -96,8 +103,14 @@ const body = (kind: Body["kind"], x = 0, y = 0): Body => ({
   land: -Infinity,
 });
 
-export const StackingShapes = () => {
+interface StackingShapesProps {
+  broken?: boolean;
+}
+
+export const StackingShapes = ({ broken = false }: StackingShapesProps) => {
   const ref = useRef<HTMLCanvasElement>(null);
+  const collapse = useRef<() => void>(undefined);
+  useEffect(() => void (broken && collapse.current?.()), [broken]);
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
@@ -116,6 +129,7 @@ export const StackingShapes = () => {
     let next = 0.3;
     let last = performance.now();
     let frame = 0;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const layout = () => {
       let base = 0;
@@ -182,6 +196,72 @@ export const StackingShapes = () => {
       sway = swayV = 0;
     };
 
+    const world = () => {
+      const [c, s] = [Math.cos(sway), Math.sin(sway)];
+      return [
+        ...layout().map(({ b, at, sy }) => {
+          const h = at + b.kind.below * sy;
+          return { ...b, x: b.x * c + h * s, y: h * c - b.x * s, a: b.w + sway };
+        }),
+        ...air,
+      ];
+    };
+
+    const fall = (bodies: Body[]) => {
+      const piles: { x: number; top: number }[] = [];
+      return [...bodies]
+        .sort((p, q) => p.y - q.y)
+        .map((b): Body => {
+          const x = rand(-W / 2 + S * 0.7, W / 2 - S * 0.7);
+          const under = piles.filter((p) => Math.abs(p.x - x) < S * 0.8);
+          const [below, above, lie] = "flat" in b.kind ? [b.kind.flat!, b.kind.flat!, b.kind.lie!] : [b.kind.below, b.kind.above, 0];
+          const rest = Math.max(0, ...under.map((p) => p.top)) + below;
+          piles.push({ x, top: rest + above });
+          const turn = lie + Math.round(rand(-2, 2)) * b.kind.sym + (under.length ? rand(-0.35, 0.35) : 0);
+          if (reduced) return { ...b, x, y: rest, a: turn, rest, gray: 1, done: true };
+          const vy = rand(120, 260);
+          const time = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(b.y - rest, 0))) / G;
+          return { ...b, vx: (x - b.x) / time, vy, va: (turn - b.a) / time, rest, gray: 0 };
+        });
+    };
+
+    let rubble: Body[] = [];
+    collapse.current = () => {
+      if (phase === "broken") return;
+      rubble = fall(world());
+      stack = [];
+      air = [];
+      sway = swayV = 0;
+      [phase, next] = ["broken", Infinity];
+      if (reduced) draw();
+    };
+
+    const settle = (b: Body, dt: number) => {
+      b.gray = Math.min(1, b.gray! + dt * 1.5);
+      if (b.done) return;
+      b.vy -= G * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.a += b.va * dt;
+      if (b.vy > 0 || b.y > b.rest!) return;
+      b.qv = b.vy * 0.004;
+      for (let n = Math.round(-b.vy / 160); n--;) {
+        const side = sign();
+        const max = rand(0.25, 0.45);
+        specks.push({
+          x: b.x + side * rand(2, S / 2),
+          y: b.rest! - S / 2,
+          vx: side * rand(40, 150),
+          vy: rand(60, 200),
+          life: max,
+          max,
+          r: rand(1.5, 2.5),
+          color: `${GRAY}1)`,
+        });
+      }
+      Object.assign(b, { y: b.rest, vx: 0, vy: 0, va: 0, done: true });
+    };
+
     const update = (dt: number) => {
       t += dt;
       if (t >= next) {
@@ -204,7 +284,8 @@ export const StackingShapes = () => {
         else if (b.y < FLOOR - H - S) air = air.filter((o) => o !== b);
       }
       if (phase === "clear" && !air.length) [phase, next] = ["build", t + 0.25];
-      for (const b of [...stack, ...air]) {
+      for (const b of rubble) settle(b, dt);
+      for (const b of [...stack, ...air, ...rubble]) {
         b.qv += (-500 * b.q - 14 * b.qv) * dt;
         b.q += b.qv * dt;
         b.wv += (-300 * b.w - 8 * b.wv) * dt;
@@ -251,6 +332,18 @@ export const StackingShapes = () => {
         ctx.restore();
       }
       ctx.restore();
+      for (const b of rubble) {
+        const sy = Math.max(0.6, 1 + b.q);
+        ctx.save();
+        ctx.translate(W / 2 + b.x, FLOOR - b.y);
+        ctx.scale(1 / sy, sy);
+        ctx.rotate(b.a);
+        ctx.fillStyle = b.kind.color;
+        b.kind.draw(ctx);
+        ctx.fillStyle = `${GRAY}${b.gray})`;
+        b.kind.draw(ctx);
+        ctx.restore();
+      }
       for (const b of air) {
         const sy = Math.max(0.6, 1 + b.q + Math.min(Math.abs(b.vy) / 6000, 0.1));
         ctx.save();
@@ -269,7 +362,7 @@ export const StackingShapes = () => {
       draw();
       frame = requestAnimationFrame(tick);
     };
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (reduced) {
       stack = kinds.map((kind) => body(kind));
       draw();
     } else frame = requestAnimationFrame(tick);

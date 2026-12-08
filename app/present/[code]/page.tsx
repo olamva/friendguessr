@@ -1,16 +1,15 @@
 "use client";
 
-import { Copy, Hourglass, Smartphone, Users } from "lucide-react";
+import { Copy, Smartphone, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { nameOf, saved, scrapeCommand, useAdminKey, useFriends, useRoom, useScraperStopped, voterIds } from "@/lib/client";
+import { nameOf, saved, scrapeCommand, useAdminKey, useFriends, useRoom, useScraperStopped } from "@/lib/client";
 import { fullPhoto } from "@/lib/facebook";
 import { useT } from "@/lib/lang";
 import type { RoomView } from "@/lib/types";
-import { Board, Hop, Loading, Person, PlayerName, Podium, Qr, RoomMissing, voteCounts } from "@/components/game";
-import { AvatarGroup } from "@/components/ui/avatar";
+import { Board, Hop, Loading, MissingVoters, Person, Podium, Qr, RoomMissing, voteCounts } from "@/components/game";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -160,7 +159,6 @@ const Turn = ({ room }: ViewProps) => {
   const intro = turn.status === "intro";
   const revealed = turn.status === "revealed";
   const late = useAfter(turn.votingAt, 120_000);
-  const missing = voterIds(room).filter((id) => !room.voted.includes(id));
   const counts = voteCounts(turn.votes);
   const speaker = (id: string, closed: string) => {
     const player = room.players.find((p) => p.id === id);
@@ -202,28 +200,7 @@ const Turn = ({ room }: ViewProps) => {
         </div>
       </div>
       {speaker(turn.speakers[1], "-translate-x-68")}
-      {!revealed && late && missing.length > 0 && (
-        <div className="fixed bottom-12 left-12 flex max-w-[50vw] animate-in flex-wrap items-center gap-x-6 gap-y-3 text-[1.875em] text-muted-foreground fade-in">
-          <Hourglass className="hourglass size-[1em]" />
-          {missing.length > 3 ? (
-            <AvatarGroup className="flex-wrap -space-x-[0.4em] gap-y-[0.25em] *:data-[slot=avatar]:ring-[0.1em]">
-              {missing.map((id) => {
-                const player = room.players.find((p) => p.id === id);
-                return (
-                  <Person
-                    key={id}
-                    name={player?.name}
-                    photoUrl={player?.photoUrl}
-                    className="size-[1.5em] [&_[data-slot=avatar-fallback]]:text-[0.5em]"
-                  />
-                );
-              })}
-            </AvatarGroup>
-          ) : (
-            missing.map((id) => <PlayerName key={id} room={room} id={id} />)
-          )}
-        </div>
-      )}
+      {!revealed && late && <MissingVoters room={room} className="fixed bottom-12 left-12 max-w-[50vw] text-[1.875em]" />}
     </div>
   );
 };
