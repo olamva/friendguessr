@@ -315,12 +315,10 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
                 <span className="text-lg font-bold text-foreground">
                   <PlayerName room={room} id={id} />
                 </span>
-                {turn.status === "revealed" && (
-                  <span className="flex items-center gap-1 text-2xl font-black tabular-nums">
-                    {counts[id] ?? 0}
-                    {owner && <Check className="size-5" strokeWidth={3} />}
-                  </span>
-                )}
+                <span className={cn("flex items-center gap-1 text-2xl font-black tabular-nums", turn.status !== "revealed" && "invisible")}>
+                  {counts[id] ?? 0}
+                  {owner && <Check className="size-5" strokeWidth={3} />}
+                </span>
               </div>
             );
           })}

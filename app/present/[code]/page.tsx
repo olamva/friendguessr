@@ -165,18 +165,14 @@ const Turn = ({ room }: ViewProps) => {
         <CardContent className="flex min-h-80 flex-col items-center justify-center gap-6 text-center">
           <Person name={player?.name} photoUrl={player?.photoUrl} className="size-36 [&_[data-slot=avatar-fallback]]:text-[2.25em]" />
           <span className="max-w-full truncate text-[3.75em] font-semibold tracking-tight">{nameOf(room, id)}</span>
-          {revealed && (
-            <div className="flex flex-col items-center gap-4">
-              <span className="text-[1.875em] text-muted-foreground tabular-nums">
-                {counts[id] ?? 0} {counts[id] === 1 ? "stemme" : "stemmer"}
-              </span>
-              {owner && (
-                <Badge className="h-11 gap-2 bg-good px-5 text-[1.5em] text-black">
-                  <Check className="size-6" strokeWidth={3} /> Ekte venn
-                </Badge>
-              )}
-            </div>
-          )}
+          <div className={cn("flex flex-col items-center gap-4", !revealed && "invisible")}>
+            <span className="text-[1.875em] text-muted-foreground tabular-nums">
+              {counts[id] ?? 0} {counts[id] === 1 ? "stemme" : "stemmer"}
+            </span>
+            <Badge className={cn("h-11 gap-2 bg-good px-5 text-[1.5em] text-black", !owner && "invisible")}>
+              <Check className="size-6" strokeWidth={3} /> Ekte venn
+            </Badge>
+          </div>
         </CardContent>
       </Card>
     );
