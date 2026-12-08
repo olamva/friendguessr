@@ -5,7 +5,8 @@
       "name": "Setup Worktree",
       "command": "git fetch origin main && git merge --ff-only origin/main && CI=true pnpm install --frozen-lockfile",
       "icon": "configure",
-      "runOnWorktreeCreate": true
+      "runOnWorktreeCreate": true,
+      "async": false
     }
   ]
 }

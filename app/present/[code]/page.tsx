@@ -8,6 +8,7 @@ import { cn } from "cn";
 import { nameOf, saved, scrapeCommand, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
 import { Board, Hop, Person, PlayerName, Podium, Presenters, Qr, voteCounts } from "@/components/game";
+import { AvatarGroup } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -191,9 +192,23 @@ const Turn = ({ room }: ViewProps) => {
       {!revealed && late && missing.length > 0 && (
         <div className="fixed bottom-12 left-12 flex max-w-[50vw] animate-in flex-wrap items-center gap-x-6 gap-y-3 text-[1.875em] text-muted-foreground fade-in">
           <Hourglass className="hourglass size-[1em]" />
-          {missing.map((id) => (
-            <PlayerName key={id} room={room} id={id} />
-          ))}
+          {missing.length > 3 ? (
+            <AvatarGroup className="flex-wrap -space-x-[0.4em] gap-y-[0.25em] *:data-[slot=avatar]:ring-[0.1em]">
+              {missing.map((id) => {
+                const player = room.players.find((p) => p.id === id);
+                return (
+                  <Person
+                    key={id}
+                    name={player?.name}
+                    photoUrl={player?.photoUrl}
+                    className="size-[1.5em] [&_[data-slot=avatar-fallback]]:text-[0.5em]"
+                  />
+                );
+              })}
+            </AvatarGroup>
+          ) : (
+            missing.map((id) => <PlayerName key={id} room={room} id={id} />)
+          )}
         </div>
       )}
     </div>

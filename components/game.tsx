@@ -20,19 +20,19 @@ interface PersonProps {
   className?: string;
 }
 
+const initials = (name: string) => {
+  const parts = name.trim().split(/[\s-]+/);
+  return `${parts[0][0]}${parts.length > 1 ? parts.at(-1)![0] : ""}`.toUpperCase();
+};
+
 export const Person = ({ name, photoUrl, className }: PersonProps) => (
   <Avatar className={className}>
-    <AvatarImage src={photoUrl} alt={name ?? "Mysterieperson"} referrerPolicy="no-referrer" />
-    <AvatarFallback className="font-medium">
-      {name
-        ? name
-            .split(/\s+/)
-            .map((part) => part[0])
-            .slice(0, 2)
-            .join("")
-            .toUpperCase()
-        : "?"}
-    </AvatarFallback>
+    <AvatarImage
+      src={photoUrl?.includes("/t1.30497-1/") ? undefined : photoUrl}
+      alt={name ?? "Mysterieperson"}
+      referrerPolicy="no-referrer"
+    />
+    <AvatarFallback className="font-medium">{name ? initials(name) : "?"}</AvatarFallback>
   </Avatar>
 );
 
