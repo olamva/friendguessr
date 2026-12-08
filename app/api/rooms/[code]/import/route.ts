@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminRoom, fail, keys, sharePhotos } from "@/lib/server";
 import { store } from "@/lib/store";
+import { sortFriendSuggestions } from "@/lib/facebook";
 import type { Friend, ImportStatus } from "@/lib/types";
 
 interface Body {
@@ -13,7 +14,10 @@ interface Body {
 export const GET = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/import">) => {
   const room = await adminRoom(req, (await params).code);
   if (!room) return fail("Feil romkode eller adminnøkkel", 403);
-  return NextResponse.json(JSON.parse((await store.get(keys.me())) ?? "[]"));
+  const [peopleRaw, imported] = await Promise.all([store.get(keys.me()), store.scan("friends:player:")]);
+  const people = JSON.parse(peopleRaw ?? "[]") as Friend[];
+  const importedIds = new Set(imported.map(({ key }) => key.slice("friends:player:".length)));
+  return NextResponse.json(sortFriendSuggestions(people, importedIds));
 };
 
 export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/import">) => {

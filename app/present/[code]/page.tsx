@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { nameOf, saved, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
+import { nameOf, saved, scrapeCommand, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
 import { Board, Hop, Person, PlayerName, Podium, Presenters, Qr, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
@@ -34,8 +34,7 @@ interface HostPanelProps extends ViewProps {
 
 const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
   const friends = useFriends(room, adminKey);
-  const url = ["localhost", "127.0.0.1"].includes(location.hostname) ? "" : ` --url ${location.origin}`;
-  const command = `pnpm scrape --room ${room.code} --key ${adminKey}${url}`;
+  const command = scrapeCommand(room.code, adminKey);
   const stopped = scraperStopped(room, friends);
   if (room.hostOnline && !stopped) return null;
   return (
