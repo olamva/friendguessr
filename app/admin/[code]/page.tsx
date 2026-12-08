@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { use, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { nameMatches, profileUrlOf } from "@/lib/facebook";
+import { fullPhoto, nameMatches, profileUrlOf } from "@/lib/facebook";
 import {
   castVote,
   isImporting,
@@ -267,7 +267,7 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
         )}
         <Person
           name={turn.mystery.name}
-          photoUrl={turn.mystery.photoUrl ?? preview}
+          photoUrl={fullPhoto(turn.mystery.photoUrl ?? preview)}
           className="size-36 [&_[data-slot=avatar-fallback]]:text-4xl"
         />
         {intro ? (

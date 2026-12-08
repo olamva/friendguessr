@@ -6,6 +6,7 @@ import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { nameOf, saved, scrapeCommand, useAdminKey, useFriends, useRoom, useScraperStopped, voterIds } from "@/lib/client";
+import { fullPhoto } from "@/lib/facebook";
 import type { RoomView } from "@/lib/types";
 import { Board, Hop, Person, PlayerName, Podium, Presenters, Qr, voteCounts } from "@/components/game";
 import { AvatarGroup } from "@/components/ui/avatar";
@@ -183,7 +184,7 @@ const Turn = ({ room }: ViewProps) => {
         <Person
           key={turn.mystery.photoUrl}
           name={turn.mystery.name}
-          photoUrl={turn.mystery.photoUrl}
+          photoUrl={fullPhoto(turn.mystery.photoUrl)}
           className={cn("size-120 [&_[data-slot=avatar-fallback]]:text-[6em]", turn.mystery.photoUrl && "photo-reveal")}
         />
         <h1 className="min-h-[1lh] max-w-120 text-center text-[3.75em] font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>
