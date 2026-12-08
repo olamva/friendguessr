@@ -1,5 +1,6 @@
 "use client";
 
+import { Monitor } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { post, saved } from "@/lib/client";
@@ -16,7 +17,7 @@ const Home = () => {
     const room = await post<{ code: string; adminKey: string }>("/api/rooms", {}).catch(() => undefined);
     if (!room) return setBusy(false);
     saved.set(`admin:${room.code}`, room.adminKey);
-    router.push(`/present/${room.code}`);
+    router.push(`/admin/${room.code}`);
   };
 
   return (
@@ -25,7 +26,10 @@ const Home = () => {
       <Button size="xl" className="h-20 px-14 text-3xl" onClick={create} disabled={busy}>
         Lag rom
       </Button>
-      <form className="flex gap-3" onSubmit={(e) => [e.preventDefault(), router.push(`/play/${code}`)]}>
+      <form
+        className="flex flex-wrap items-center justify-center gap-3"
+        onSubmit={(e) => [e.preventDefault(), code.length === 4 && router.push(`/play/${code}`)]}
+      >
         <Input
           aria-label="Romkode"
           className="h-14 w-44 text-center font-mono text-2xl tracking-[0.3em] uppercase md:text-2xl"
@@ -37,6 +41,9 @@ const Home = () => {
         />
         <Button type="submit" size="xl" variant="secondary" disabled={code.length !== 4}>
           Bli med
+        </Button>
+        <Button type="button" size="xl" variant="outline" disabled={code.length !== 4} onClick={() => router.push(`/present/${code}`)}>
+          <Monitor /> TV-visning
         </Button>
       </form>
     </main>

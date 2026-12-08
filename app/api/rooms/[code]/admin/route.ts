@@ -29,9 +29,7 @@ const addTurns = async (room: Room) => {
   const ready = readyPlayers(room, imports, data);
   const pending = room.players.filter((p) => !ready.includes(p));
   if (room.phase === "lobby" && pending.length)
-    throw new Error(
-      `Importer vennelistene først. Kjør skraperkommandoen fra storskjermen. Ikke importert: ${pending.map((p) => p.name).join(", ")}.`,
-    );
+    throw new Error(`Importer vennelistene først. Ikke importert: ${pending.map((p) => p.name).join(", ")}.`);
   const speakers = unplayed(
     ready.map((p) => p.id),
     room.turns,
