@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 const STORAGE_KEY = "master-admin";
 
@@ -229,52 +230,92 @@ const layout = (ids: string[], edges: [string, string][]) => {
 interface FriendGraphProps {
   players: MasterImportedPlayer[];
   friendships: [string, string][];
+  mutuals: [string, string][];
 }
 
-const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
+const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
   const [selected, setSelected] = useState<string>();
+  const [scaleBy, setScaleBy] = useState<"links" | "friends">("links");
   const ids = players.map((p) => p.id).sort();
   const key = JSON.stringify([ids, friendships]);
   const pos = useMemo(() => layout(ids, friendships), [key]);
-  const linked = (id: string) => !selected || id === selected || friendships.some((pair) => pair.includes(selected) && pair.includes(id));
+  const touches = (pairs: [string, string][], id: string) => pairs.some((pair) => pair.includes(selected!) && pair.includes(id));
+  const weight = (p: MasterImportedPlayer) =>
+    scaleBy === "links" ? friendships.filter((pair) => pair.includes(p.id)).length : p.friendCount;
+  const maxWeight = Math.max(1, ...players.map(weight));
   return (
-    <div className="relative aspect-square w-full rounded-lg border bg-card sm:aspect-[4/3]" onClick={() => setSelected(undefined)}>
-      <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-        {friendships.map(([a, b]) => (
-          <line
-            key={`${a}-${b}`}
-            x1={pos.get(a)?.x}
-            y1={pos.get(a)?.y}
-            x2={pos.get(b)?.x}
-            y2={pos.get(b)?.y}
-            vectorEffect="non-scaling-stroke"
-            className={cn(
-              "stroke-muted-foreground/40 transition-opacity",
-              selected && (a === selected || b === selected ? "stroke-primary stroke-2" : "opacity-10"),
-            )}
-          />
-        ))}
-      </svg>
-      {players.map((player) => (
-        <button
-          key={player.id}
-          type="button"
-          className={cn(
-            "absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 transition-opacity",
-            !linked(player.id) && "opacity-25",
-          )}
-          style={{ left: `${pos.get(player.id)?.x}%`, top: `${pos.get(player.id)?.y}%` }}
-          aria-pressed={selected === player.id}
-          onClick={(e) => [e.stopPropagation(), setSelected(selected === player.id ? undefined : player.id)]}
-        >
-          <Person
-            name={player.name}
-            photoUrl={player.photoUrl}
-            className={cn("size-8 sm:size-10", selected === player.id && "ring-2 ring-primary")}
-          />
-          <span className="w-full truncate text-center text-[10px] leading-tight sm:text-xs">{player.name}</span>
-        </button>
-      ))}
+    <div className="flex flex-col gap-2">
+      <ToggleGroup
+        variant="outline"
+        size="sm"
+        spacing={0}
+        value={[scaleBy]}
+        onValueChange={(v) => v[0] && setScaleBy(v[0] as typeof scaleBy)}
+        aria-label="Størrelse etter"
+      >
+        <ToggleGroupItem value="links">Koblinger</ToggleGroupItem>
+        <ToggleGroupItem value="friends">Venner</ToggleGroupItem>
+      </ToggleGroup>
+      <div className="relative aspect-square w-full rounded-lg border bg-card sm:aspect-[4/3]" onClick={() => setSelected(undefined)}>
+        <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+          {mutuals.map(([a, b]) => (
+            <line
+              key={`${a}-${b}`}
+              x1={pos.get(a)?.x}
+              y1={pos.get(a)?.y}
+              x2={pos.get(b)?.x}
+              y2={pos.get(b)?.y}
+              vectorEffect="non-scaling-stroke"
+              strokeDasharray="4 4"
+              className={cn(
+                "stroke-muted-foreground/25 transition-opacity",
+                selected && (a === selected || b === selected ? "stroke-muted-foreground/70" : "opacity-0"),
+              )}
+            />
+          ))}
+          {friendships.map(([a, b]) => (
+            <line
+              key={`${a}-${b}`}
+              x1={pos.get(a)?.x}
+              y1={pos.get(a)?.y}
+              x2={pos.get(b)?.x}
+              y2={pos.get(b)?.y}
+              vectorEffect="non-scaling-stroke"
+              className={cn(
+                "stroke-muted-foreground/40 transition-opacity",
+                selected && (a === selected || b === selected ? "stroke-primary stroke-2" : "opacity-10"),
+              )}
+            />
+          ))}
+        </svg>
+        {players.map((player) => {
+          const size = 24 + 32 * Math.sqrt(weight(player) / maxWeight);
+          return (
+            <button
+              key={player.id}
+              type="button"
+              className={cn(
+                "absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 transition-opacity",
+                selected &&
+                  player.id !== selected &&
+                  (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
+              )}
+              style={{ left: `${pos.get(player.id)?.x}%`, top: `${pos.get(player.id)?.y}%` }}
+              aria-pressed={selected === player.id}
+              onClick={(e) => [e.stopPropagation(), setSelected(selected === player.id ? undefined : player.id)]}
+            >
+              <div className="transition-[width,height]" style={{ width: size, height: size }}>
+                <Person
+                  name={player.name}
+                  photoUrl={player.photoUrl}
+                  className={cn("size-full", selected === player.id && "ring-2 ring-primary")}
+                />
+              </div>
+              <span className="w-full truncate text-center text-[10px] leading-tight sm:text-xs">{player.name}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 };
@@ -405,7 +446,7 @@ const MasterAdminPage = () => {
       {overview.importedPlayers.length > 1 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-sm font-medium text-muted-foreground">Vennegraf ({overview.friendships.length} vennskap)</h2>
-          <FriendGraph players={overview.importedPlayers} friendships={overview.friendships} />
+          <FriendGraph players={overview.importedPlayers} friendships={overview.friendships} mutuals={overview.mutuals} />
         </section>
       )}
     </main>
