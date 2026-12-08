@@ -13,6 +13,7 @@ import {
   scrapeCommand,
   useAdminKey,
   useFriends,
+  useLater,
   usePlayer,
   useRoom,
   useScraperStopped,
@@ -128,6 +129,7 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
   const importingPlayer = room.players.some((p) => p.importStatus === "importing");
   const command = scrapeCommand(room.code, adminKey);
   const stopped = useScraperStopped(room, loaded);
+  const noFriends = useLater(!!loaded && !loaded.length, 5_000);
   const add = (name: string, url: string) =>
     act("addPlayer", { name, profileUrl: url }).then((ok) => ok && [setSearch(""), setProfileUrl("")]);
   const pick = (f: Friend) => {
@@ -167,7 +169,7 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
       >
         <ComboboxInput
           className="h-12 [&_input]:text-base"
-          placeholder={friends.length ? t.addPlayer : t.waitingForScraper}
+          placeholder={noFriends ? t.waitingForScraper : t.addPlayer}
           disabled={!friends.length}
           showTrigger={false}
         />
