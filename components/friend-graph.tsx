@@ -370,98 +370,100 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
       onPointerDown={grab}
       onClick={(e) => clicked(e) && setSelected(undefined)}
     >
-      <div
-        ref={grid}
-        aria-hidden
-        className="absolute inset-0 bg-[radial-gradient(circle,var(--input)_1px,transparent_1.5px)] [mask-image:linear-gradient(to_bottom,transparent,black_12%,black_88%,transparent)]"
-      />
-      <div ref={world} className="absolute top-0 left-0 origin-top-left">
-        <svg className="absolute overflow-visible" width={1} height={1} aria-hidden>
-          {mutuals.map(([a, b]) => (
-            <line
-              key={`${a}-${b}`}
-              data-a={a}
-              data-b={b}
-              strokeDasharray="5 4"
-              strokeWidth={selected && (a === selected || b === selected) ? 1.75 : 1}
-              className={cn(
-                "animate-in stroke-muted-foreground/25 transition-[opacity,stroke] duration-700 fade-in",
-                selected && (a === selected || b === selected ? "stroke-primary/70" : "opacity-0"),
-              )}
-            />
-          ))}
-          {friendships.map(([a, b, mutual]) => (
-            <line
-              key={`${a}-${b}`}
-              data-a={a}
-              data-b={b}
-              strokeWidth={1.25 + 2.5 * Math.sqrt(mutual / maxMutual)}
-              strokeLinecap="round"
-              className={cn(
-                "animate-in stroke-muted-foreground/30 transition-[opacity,stroke] duration-700 fade-in",
-                selected && (a === selected || b === selected ? "stroke-primary" : "opacity-10"),
-              )}
-            />
-          ))}
-        </svg>
-        {players.map((player) => {
-          const r = radius.get(player.id)!;
-          const active = selected === player.id;
-          return (
-            <div key={player.id} data-node={player.id} className={cn("absolute top-0 left-0", hovered?.id === player.id && "z-10")}>
-              <div className="absolute w-20 -translate-x-1/2" style={{ top: -r }}>
-                <button
-                  type="button"
-                  className={cn(
-                    "graph-pop group flex w-full cursor-[inherit] flex-col items-center gap-0.5 transition-opacity duration-300 outline-none",
-                    selected &&
-                      !active &&
-                      (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
-                  )}
-                  style={{ animationDelay: `${delays.current.get(player.id)}ms` }}
-                  aria-pressed={active}
-                  onPointerEnter={(e) => {
-                    if (e.pointerType !== "mouse") return;
-                    const [box, rect] = [e.currentTarget.getBoundingClientRect(), viewport.current!.getBoundingClientRect()];
-                    setHovered({ id: player.id, below: box.top - rect.top < rect.height / 2, flip: box.left - rect.left > rect.width / 2 });
-                  }}
-                  onPointerLeave={() => setHovered(undefined)}
-                  onClick={(e) => [e.stopPropagation(), clicked(e) && setSelected(active ? undefined : player.id)]}
-                >
-                  <div
-                    className={cn(
-                      "relative rounded-full transition-[scale,box-shadow] duration-200 ease-out group-hover:scale-110 group-focus-visible:ring-3 group-focus-visible:ring-ring/50",
-                      dragging === player.id && "scale-115 shadow-xl shadow-black/50",
-                    )}
-                    style={{ width: 2 * r, height: 2 * r }}
-                  >
-                    {active && (
-                      <span className="absolute inset-0 animate-[ping_1s_cubic-bezier(0,0,0.2,1)_forwards] rounded-full bg-primary/25" />
-                    )}
-                    <Person
-                      name={player.name}
-                      photoUrl={player.photoUrl}
-                      className={cn("size-full ring-2 transition-shadow", active ? "ring-primary" : "ring-background")}
-                    />
-                  </div>
-                  <span className="w-full text-center text-[10px] leading-tight text-balance break-words [text-shadow:0_0_3px_var(--background),0_0_3px_var(--background),0_0_3px_var(--background)] sm:text-xs">
-                    {player.name}
-                  </span>
-                </button>
-                {card?.id === player.id && (
-                  <HoverCard
-                    player={card}
-                    partner={partner}
-                    common={common}
-                    place={hovered!}
-                    friendships={count(friendships, card.id)}
-                    mutuals={count(mutuals, card.id)}
-                  />
+      <div className="absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,black_12%,black_88%,transparent)]">
+        <div ref={grid} aria-hidden className="absolute inset-0 bg-[radial-gradient(circle,var(--input)_1px,transparent_1.5px)]" />
+        <div ref={world} className="absolute top-0 left-0 origin-top-left">
+          <svg className="absolute overflow-visible" width={1} height={1} aria-hidden>
+            {mutuals.map(([a, b]) => (
+              <line
+                key={`${a}-${b}`}
+                data-a={a}
+                data-b={b}
+                strokeDasharray="5 4"
+                strokeWidth={selected && (a === selected || b === selected) ? 1.75 : 1}
+                className={cn(
+                  "animate-in stroke-muted-foreground/25 transition-[opacity,stroke] duration-700 fade-in",
+                  selected && (a === selected || b === selected ? "stroke-primary/70" : "opacity-0"),
                 )}
+              />
+            ))}
+            {friendships.map(([a, b, mutual]) => (
+              <line
+                key={`${a}-${b}`}
+                data-a={a}
+                data-b={b}
+                strokeWidth={1.25 + 2.5 * Math.sqrt(mutual / maxMutual)}
+                strokeLinecap="round"
+                className={cn(
+                  "animate-in stroke-muted-foreground/30 transition-[opacity,stroke] duration-700 fade-in",
+                  selected && (a === selected || b === selected ? "stroke-primary" : "opacity-10"),
+                )}
+              />
+            ))}
+          </svg>
+          {players.map((player) => {
+            const r = radius.get(player.id)!;
+            const active = selected === player.id;
+            return (
+              <div key={player.id} data-node={player.id} className={cn("absolute top-0 left-0", hovered?.id === player.id && "z-10")}>
+                <div className="absolute w-20 -translate-x-1/2" style={{ top: -r }}>
+                  <button
+                    type="button"
+                    className={cn(
+                      "graph-pop group flex w-full cursor-[inherit] flex-col items-center gap-0.5 transition-opacity duration-300 outline-none",
+                      selected &&
+                        !active &&
+                        (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
+                    )}
+                    style={{ animationDelay: `${delays.current.get(player.id)}ms` }}
+                    aria-pressed={active}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType !== "mouse") return;
+                      const [box, rect] = [e.currentTarget.getBoundingClientRect(), viewport.current!.getBoundingClientRect()];
+                      setHovered({
+                        id: player.id,
+                        below: box.top - rect.top < rect.height / 2,
+                        flip: box.left - rect.left > rect.width / 2,
+                      });
+                    }}
+                    onPointerLeave={() => setHovered(undefined)}
+                    onClick={(e) => [e.stopPropagation(), clicked(e) && setSelected(active ? undefined : player.id)]}
+                  >
+                    <div
+                      className={cn(
+                        "relative rounded-full transition-[scale,box-shadow] duration-200 ease-out group-hover:scale-110 group-focus-visible:ring-3 group-focus-visible:ring-ring/50",
+                        dragging === player.id && "scale-115 shadow-xl shadow-black/50",
+                      )}
+                      style={{ width: 2 * r, height: 2 * r }}
+                    >
+                      {active && (
+                        <span className="absolute inset-0 animate-[ping_1s_cubic-bezier(0,0,0.2,1)_forwards] rounded-full bg-primary/25" />
+                      )}
+                      <Person
+                        name={player.name}
+                        photoUrl={player.photoUrl}
+                        className={cn("size-full ring-2 transition-shadow", active ? "ring-primary" : "ring-background")}
+                      />
+                    </div>
+                    <span className="w-full text-center text-[10px] leading-tight text-balance break-words [text-shadow:0_0_3px_var(--background),0_0_3px_var(--background),0_0_3px_var(--background)] sm:text-xs">
+                      {player.name}
+                    </span>
+                  </button>
+                  {card?.id === player.id && (
+                    <HoverCard
+                      player={card}
+                      partner={partner}
+                      common={common}
+                      place={hovered!}
+                      friendships={count(friendships, card.id)}
+                      mutuals={count(mutuals, card.id)}
+                    />
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
       <div className="absolute right-4 bottom-4 flex gap-1" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
         <Button variant="outline" size="icon-sm" aria-label={t.zoomOut} onClick={() => zoomBy(1 / 1.4)}>
