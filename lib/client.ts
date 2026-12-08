@@ -53,6 +53,7 @@ export const useMasterAdmin = (adminKey?: string | null, attempt = 0) => {
   const [error, setError] = useState<{ status?: number; message: string }>();
   useEffect(() => {
     if (adminKey === undefined) return;
+    setError(undefined);
     return socket(
       "/api/admin/ws",
       adminKey ?? "",
