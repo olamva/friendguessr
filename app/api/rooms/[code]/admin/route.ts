@@ -102,10 +102,11 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
     return startTiebreakOrFinish(room);
   },
   end: (room) => void (room.phase = "finished"),
-  newGame: (room) => {
+  newGame: async (room) => {
     if (room.phase !== "finished") throw new Error("Avslutt spillet først.");
+    await Promise.all([store.hdel(keys.joins(room.code)), store.hdel(keys.claims(room.code))]);
     const usedMysteries = [...(room.usedMysteries ?? []), ...room.turns.map((t) => t.mystery.id)];
-    Object.assign(room, { phase: "lobby", turns: [], current: 0, tiebreakPoints: {}, usedMysteries });
+    Object.assign(room, { phase: "lobby", players: [], turns: [], current: 0, tiebreakPoints: {}, usedMysteries });
   },
 };
 

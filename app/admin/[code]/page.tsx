@@ -375,7 +375,7 @@ const AdminPage = ({ params }: AdminPageProps) => {
           <Board room={room} className="text-lg" />
           <Dock>
             <Button size="xl" onClick={() => act("newGame")} disabled={busy}>
-              Nytt spill
+              Nye spillere
             </Button>
           </Dock>
         </>

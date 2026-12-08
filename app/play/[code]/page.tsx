@@ -349,11 +349,9 @@ const PlayPage = ({ params }: PlayPageProps) => {
         <CastButton code={room.code} />
         {known && (
           <div className="flex min-w-0 items-center gap-1">
-            <span className="truncate font-medium">
-              <PlayerName room={room} id={voterId} />
-            </span>
+            <PlayerName room={room} id={voterId} className="font-medium" />
             {room.phase !== "playing" && (
-              <Button variant="ghost" size="lg" className="h-11 text-muted-foreground" onClick={leave}>
+              <Button variant="ghost" size="lg" className="h-11 text-base text-muted-foreground" onClick={leave}>
                 Bytt
               </Button>
             )}

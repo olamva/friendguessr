@@ -185,21 +185,17 @@ const Turn = ({ room }: ViewProps) => {
       {speaker(turn.speakers[0])}
       <div key={turn.id} className="flex animate-in flex-col items-center gap-8 duration-500 fade-in">
         <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-120 [&_[data-slot=avatar-fallback]]:text-[6em]" />
-        {revealed ? (
-          <h1 className="max-w-120 text-center text-[3.75em] font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>
-        ) : (
-          late &&
-          missing.length > 0 && (
-            <div className="flex max-w-160 animate-in flex-wrap items-center justify-center gap-x-6 gap-y-3 text-[1.875em] text-muted-foreground fade-in">
-              <Hourglass className="size-[1em]" />
-              {missing.map((id) => (
-                <PlayerName key={id} room={room} id={id} />
-              ))}
-            </div>
-          )
-        )}
+        {revealed && <h1 className="max-w-120 text-center text-[3.75em] font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>}
       </div>
       {speaker(turn.speakers[1])}
+      {!revealed && late && missing.length > 0 && (
+        <div className="fixed bottom-12 left-12 flex max-w-[50vw] animate-in flex-wrap items-center gap-x-6 gap-y-3 text-[1.875em] text-muted-foreground fade-in">
+          <Hourglass className="size-[1em]" />
+          {missing.map((id) => (
+            <PlayerName key={id} room={room} id={id} />
+          ))}
+        </div>
+      )}
     </div>
   );
 };
