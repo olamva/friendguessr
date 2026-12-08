@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { saved, useMasterAdmin } from "@/lib/client";
 import type { Dict } from "@/lib/i18n";
 import { useT } from "@/lib/lang";
-import type { MasterGame, MasterImportedPlayer, Phase } from "@/lib/types";
+import type { MasterGame, MasterImportedPlayer, MasterOverview, Phase } from "@/lib/types";
 import { FriendGraph } from "@/components/friend-graph";
 import { Loading, Person, TopBar } from "@/components/game";
 import {
@@ -42,16 +42,15 @@ const gameDetail = (game: MasterGame, t: Dict) =>
 interface DeleteDialogProps {
   title: string;
   label: string;
-  disabled: boolean;
   onConfirm: () => void;
 }
 
-const DeleteDialog = ({ title, label, disabled, onConfirm }: DeleteDialogProps) => {
+const DeleteDialog = ({ title, label, onConfirm }: DeleteDialogProps) => {
   const t = useT();
   const confirm = useRef<HTMLButtonElement>(null);
   return (
     <AlertDialog>
-      <AlertDialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} disabled={disabled} />}>
+      <AlertDialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} />}>
         <Trash2 />
       </AlertDialogTrigger>
       <AlertDialogContent initialFocus={confirm}>
@@ -71,11 +70,10 @@ const DeleteDialog = ({ title, label, disabled, onConfirm }: DeleteDialogProps) 
 
 interface GamesTableProps {
   games: MasterGame[];
-  deletingCode?: string;
   onDelete: (code: string) => void;
 }
 
-const GamesTable = ({ games, deletingCode, onDelete }: GamesTableProps) => {
+const GamesTable = ({ games, onDelete }: GamesTableProps) => {
   const t = useT();
   return (
     <Table>
@@ -127,7 +125,6 @@ const GamesTable = ({ games, deletingCode, onDelete }: GamesTableProps) => {
                   <DeleteDialog
                     title={t.deleteRoomQuestion(game.code)}
                     label={t.deleteRoom(game.code)}
-                    disabled={deletingCode === game.code}
                     onConfirm={() => onDelete(game.code)}
                   />
                 </div>
@@ -142,11 +139,10 @@ const GamesTable = ({ games, deletingCode, onDelete }: GamesTableProps) => {
 
 interface ImportedTableProps {
   players: MasterImportedPlayer[];
-  deletingId?: string;
   onDelete: (id: string) => void;
 }
 
-const ImportedTable = ({ players, deletingId, onDelete }: ImportedTableProps) => {
+const ImportedTable = ({ players, onDelete }: ImportedTableProps) => {
   const t = useT();
   return (
     <Table>
@@ -173,7 +169,6 @@ const ImportedTable = ({ players, deletingId, onDelete }: ImportedTableProps) =>
               <DeleteDialog
                 title={t.deleteListQuestion(player.name)}
                 label={t.deleteList(player.name)}
-                disabled={deletingId === player.id}
                 onConfirm={() => onDelete(player.id)}
               />
             </TableCell>
@@ -233,12 +228,31 @@ const LingeringGraph = ({ shown, ...props }: { shown: boolean } & ComponentProps
   );
 };
 
+const useRemoval = (overview: MasterOverview | undefined, masterKey: string | null | undefined) => {
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [seen, setSeen] = useState("");
+  const present = overview ? [...overview.games.map((g) => g.code), ...overview.importedPlayers.map((p) => p.id)] : [];
+  if (seen !== present.join()) [setSeen(present.join()), setHidden((h) => h.filter((id) => present.includes(id)))];
+
+  const remove = async (id: string, url: string, failed: string, done: string) => {
+    setHidden((h) => [...h, id]);
+    try {
+      const res = await fetch(url, { method: "DELETE", headers: masterKey ? { "x-admin-key": masterKey } : undefined });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? failed);
+      toast.success(done);
+    } catch (e) {
+      setHidden((h) => h.filter((x) => x !== id));
+      toast.error((e as Error).message);
+    }
+  };
+  return [hidden, remove] as const;
+};
+
 const MasterAdminPage = () => {
   const t = useT();
   const [masterKey, setMasterKey] = useState<string | null>();
   const [attempt, setAttempt] = useState(0);
-  const [deletingCode, setDeletingCode] = useState<string>();
-  const [deletingPlayerId, setDeletingPlayerId] = useState<string>();
   const [view, setView] = useState<"table" | "graph">("table");
 
   useEffect(() => {
@@ -267,39 +281,7 @@ const MasterAdminPage = () => {
     setAttempt(0);
   };
 
-  const removeRoom = async (code: string) => {
-    setDeletingCode(code);
-    try {
-      const res = await fetch(`/api/admin/rooms/${code}`, {
-        method: "DELETE",
-        headers: masterKey ? { "x-admin-key": masterKey } : undefined,
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? t.deleteRoomFailed);
-      toast.success(t.roomDeleted(code));
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setDeletingCode(undefined);
-    }
-  };
-
-  const removeImportedList = async (id: string) => {
-    setDeletingPlayerId(id);
-    try {
-      const res = await fetch(`/api/admin/friends/${encodeURIComponent(id)}`, {
-        method: "DELETE",
-        headers: masterKey ? { "x-admin-key": masterKey } : undefined,
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? t.deleteListFailed);
-      toast.success(t.listDeleted);
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setDeletingPlayerId(undefined);
-    }
-  };
+  const [hidden, remove] = useRemoval(overview, masterKey);
 
   const bar = (
     <TopBar admin>
@@ -326,6 +308,8 @@ const MasterAdminPage = () => {
       </>
     );
 
+  const games = overview.games.filter((g) => !hidden.includes(g.code));
+  const lists = overview.importedPlayers.filter((p) => !hidden.includes(p.id));
   const canGraph = overview.importedPlayers.length > 1;
   const showGraph = canGraph && view === "graph";
 
@@ -337,17 +321,20 @@ const MasterAdminPage = () => {
       {error && <p className="text-sm text-destructive">{error.message}</p>}
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-muted-foreground">{t.games(overview.games.length)}</h2>
-        {overview.games.length === 0 ? (
+        <h2 className="text-sm font-medium text-muted-foreground">{t.games(games.length)}</h2>
+        {games.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t.noGames}</p>
         ) : (
-          <GamesTable games={overview.games} deletingCode={deletingCode} onDelete={removeRoom} />
+          <GamesTable
+            games={games}
+            onDelete={(code) => remove(code, `/api/admin/rooms/${code}`, t.deleteRoomFailed, t.roomDeleted(code))}
+          />
         )}
       </section>
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium text-muted-foreground">{t.importedLists(overview.importedPlayers.length)}</h2>
+          <h2 className="text-sm font-medium text-muted-foreground">{t.importedLists(lists.length)}</h2>
           {canGraph && (
             <ToggleGroup
               variant="outline"
@@ -362,7 +349,7 @@ const MasterAdminPage = () => {
             </ToggleGroup>
           )}
         </div>
-        {overview.importedPlayers.length === 0 ? (
+        {lists.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t.noLists}</p>
         ) : (
           <>
@@ -375,7 +362,12 @@ const MasterAdminPage = () => {
                 shared={overview.shared}
               />
             )}
-            {!showGraph && <ImportedTable players={overview.importedPlayers} deletingId={deletingPlayerId} onDelete={removeImportedList} />}
+            {!showGraph && (
+              <ImportedTable
+                players={lists}
+                onDelete={(id) => remove(id, `/api/admin/friends/${encodeURIComponent(id)}`, t.deleteListFailed, t.listDeleted)}
+              />
+            )}
           </>
         )}
       </section>

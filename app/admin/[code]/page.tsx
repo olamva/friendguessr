@@ -2,7 +2,7 @@
 
 import { Check, Copy, House, Loader2, Monitor, RotateCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { use, useEffect, useState } from "react";
+import { type Dispatch, type SetStateAction, use, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { profileUrlOf, searchByName } from "@/lib/facebook";
 import {
@@ -108,8 +108,17 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
   const [open, setOpen] = useState(false);
   const [profileUrl, setProfileUrl] = useState("");
   const [pending, setPending] = useState<RoomView["players"]>([]);
+  const [removing, setRemoving] = useState<string[]>([]);
+  const [retrying, setRetrying] = useState<string[]>([]);
 
-  const shown = { ...room, players: [...room.players, ...pending.filter((p) => !room.players.some((q) => q.id === p.id))] };
+  const during = (set: Dispatch<SetStateAction<string[]>>, id: string, run: () => Promise<boolean>) => {
+    set((list) => [...list, id]);
+    return run().finally(() => set((list) => list.filter((x) => x !== id)));
+  };
+  const players = room.players
+    .filter((p) => !removing.includes(p.id))
+    .map((p) => (retrying.includes(p.id) ? { ...p, importStatus: "pending" as const } : p));
+  const shown = { ...room, players: [...players, ...pending.filter((p) => !room.players.some((q) => q.id === p.id))] };
   const query = search.trim();
   const matches = searchByName(
     friends.filter((f) => !shown.players.some((p) => p.id === f.id)),
@@ -188,7 +197,10 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
                 </TableCell>
                 <TableCell>
                   <div className="flex justify-center">
-                    <ImportBadge status={p.importStatus} onRetry={() => act("retryImport", { id: p.id })} />
+                    <ImportBadge
+                      status={p.importStatus}
+                      onRetry={() => during(setRetrying, p.id, () => act("retryImport", { id: p.id }))}
+                    />
                   </div>
                 </TableCell>
                 <TableCell className="w-12 p-0">
@@ -196,7 +208,11 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
                     room={shown}
                     id={p.id}
                     disabled={!room.players.some((q) => q.id === p.id)}
-                    onRemove={() => act("removePlayer", { id: p.id }).then((ok) => ok && p.id === playerId && onSelfRemoved())}
+                    onRemove={() =>
+                      during(setRemoving, p.id, () => act("removePlayer", { id: p.id })).then(
+                        (ok) => ok && p.id === playerId && onSelfRemoved(),
+                      )
+                    }
                   />
                 </TableCell>
               </TableRow>
