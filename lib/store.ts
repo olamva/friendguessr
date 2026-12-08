@@ -1,10 +1,15 @@
 import type { EventEmitter } from "node:events";
 import { DatabaseSync } from "node:sqlite";
+import type { Turn } from "./types";
 
 const TTL = 24 * 60 * 60 * 1000;
 
 const db = ((globalThis as { storeDb?: DatabaseSync }).storeDb ??= new DatabaseSync(process.env.STORE_PATH ?? ":memory:"));
 db.exec("CREATE TABLE IF NOT EXISTS kv (key TEXT, field TEXT, value TEXT, expires INTEGER, PRIMARY KEY (key, field))");
+db.exec("CREATE TABLE IF NOT EXISTS rerolls (at INTEGER, room TEXT, turn TEXT)");
+
+export const logReroll = (room: string, turn: Turn) =>
+  db.prepare("INSERT INTO rerolls VALUES (?, ?, ?)").run(Date.now(), room, JSON.stringify(turn));
 
 const changed = (key: string) => (globalThis as { roomChanges?: EventEmitter }).roomChanges?.emit("change", key);
 

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { profileId } from "@/lib/facebook";
 import { buildTiebreak, buildTurns, rerollMystery, scoreboard, tiebreakWinner, tiedGroup, unplayed } from "@/lib/game";
 import { adminRoom, createRoom, currentVotes, fail, fillPhotos, keys, loadData, readyPlayers, saveRoom, view, wakeMac } from "@/lib/server";
-import { store } from "@/lib/store";
+import { logReroll, store } from "@/lib/store";
 import type { Room } from "@/lib/types";
 
 interface Body {
@@ -63,6 +63,7 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
   reroll: async (room) => {
     const turn = room.turns[room.current];
     if (turn?.status !== "intro") throw new Error("Bildet vises allerede.");
+    logReroll(room.code, turn);
     room.turns[room.current] = rerollMystery(turn, room.players, await loadData(room), room.turns, room.usedMysteries);
   },
   showPhoto: (room) => {
