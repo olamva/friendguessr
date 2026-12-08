@@ -21,7 +21,6 @@ export const keys = {
   me: () => "friends:me",
   friends: (id: string) => `friends:player:${id}`,
   imports: (code: string) => `room:${code}:imports`,
-  scraper: (code: string) => `room:${code}:scraper`,
   photos: (code: string) => `room:${code}:photos`,
   votes: (code: string, turnId: string) => `room:${code}:votes:${turnId}`,
   joins: (code: string) => `room:${code}:joins`,
@@ -91,19 +90,24 @@ export const currentVotes = async (room: Room) => {
   );
 };
 
+interface ScraperSession {
+  current?: string;
+  at: number;
+}
+
+const roomScrapers = () => (globalThis as { roomScrapers?: Map<string, Set<ScraperSession>> }).roomScrapers;
+
 export const view = async (room: Room): Promise<RoomView> => {
-  const [imports, votes, beat, me, photos, data, mac] = await Promise.all([
+  const [imports, votes, me, photos, data, mac] = await Promise.all([
     store.hgetall(keys.imports(room.code)),
     currentVotes(room),
-    store.get(keys.scraper(room.code)),
     store.get(keys.me()),
     store.hgetall(keys.photos(room.code)),
     loadData(room),
     store.get(keys.mac),
   ]);
-  const scraper = beat ? (JSON.parse(beat) as { at: number; current?: string }) : undefined;
-  const beating = !!scraper && Date.now() - scraper.at < 15_000;
-  const scraperRunning = beating || (!!process.env.MAC_SSH && mac === "up");
+  const active = roomScrapers()?.get(room.code);
+  const scraperRunning = !!active?.size || (!!process.env.MAC_SSH && mac === "up");
   const turn = room.turns[room.current];
   const roundTurns = room.turns.filter((t) => t.round === turn?.round && !t.tiebreak);
   const points = scoreboard(room.turns);
@@ -116,7 +120,8 @@ export const view = async (room: Room): Promise<RoomView> => {
       ...p,
       photoUrl: p.photoUrl ?? photos[p.id] ?? data[p.id]?.photoUrl,
       importStatus:
-        (imports[p.id] as ImportStatus) ?? (data[p.id] ? "imported" : beating && scraper?.current === p.id ? "importing" : "pending"),
+        (imports[p.id] as ImportStatus) ??
+        (data[p.id] ? "imported" : active && [...active].some((s) => s.current === p.id) ? "importing" : "pending"),
     })),
     scraperRunning,
     friendsVersion: me?.length ?? 0,
@@ -155,16 +160,10 @@ export const deleteRoom = async (code: string) => {
 export const masterOverview = async (): Promise<MasterOverview> => {
   const [roomScan, friendScan, meRaw] = await Promise.all([store.scan("room:"), store.scan("friends:player:"), store.get(keys.me())]);
   const roomEntries: { code: string; room: Room; updatedAt: number }[] = [];
-  const scraperByRoom = new Map<string, { at: number; current?: string }>();
 
   for (const entry of roomScan) {
     const roomMatch = entry.key.match(/^room:([A-Z0-9]+)$/);
-    if (roomMatch) {
-      roomEntries.push({ code: roomMatch[1], room: JSON.parse(entry.value) as Room, updatedAt: entry.updatedAt });
-      continue;
-    }
-    const scraperMatch = entry.key.match(/^room:([A-Z0-9]+):scraper$/);
-    if (scraperMatch) scraperByRoom.set(scraperMatch[1], JSON.parse(entry.value) as { at: number; current?: string });
+    if (roomMatch) roomEntries.push({ code: roomMatch[1], room: JSON.parse(entry.value) as Room, updatedAt: entry.updatedAt });
   }
 
   await Promise.all(roomEntries.map((r) => withJoins(r.room)));
@@ -203,14 +202,14 @@ export const masterOverview = async (): Promise<MasterOverview> => {
     for (const [id, photoUrl] of Object.entries(photos)) recordPerson(id, undefined, photoUrl);
   }
 
-  const now = Date.now();
   const hosts = (globalThis as { roomHosts?: Map<string, number> }).roomHosts;
+  const scrapers = roomScrapers();
   const games: MasterGame[] = [];
 
   for (const { code, room, updatedAt } of roomEntries) {
     const { imports = {} } = hashes.get(code) ?? {};
-    const scraper = scraperByRoom.get(code);
-    const scraperRunning = !!scraper && now - scraper.at < 15_000;
+    const active = scrapers?.get(code);
+    const scraperRunning = !!active?.size;
     const hostOnline = !!hosts?.get(code);
     const nonIdle = room.phase !== "lobby" || room.players.length > 0 || hostOnline || scraperRunning;
     if (!nonIdle) continue;
@@ -229,7 +228,7 @@ export const masterOverview = async (): Promise<MasterOverview> => {
       importedCount: room.players.filter((p) => imports[p.id] === "imported" || importedIds.has(p.id)).length,
       hostOnline,
       scraperRunning,
-      updatedAt: Math.max(updatedAt, scraper?.at ?? 0),
+      updatedAt: Math.max(updatedAt, ...(active ? [...active].map((s) => s.at) : [0])),
     });
   }
 
