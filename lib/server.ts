@@ -281,5 +281,15 @@ export const masterOverview = async (): Promise<MasterOverview> => {
     ([a, b]) => !friendsOf.get(a)!.has(b) && [...friendsOf.get(a)!].some((id) => !friendsOf.has(id) && friendsOf.get(b)!.has(id)),
   );
 
-  return { authRequired: !!masterKey(), games, importedPlayers, friendships, mutuals };
+  const shared = pairs
+    .map(([a, b]): [string, string, string[]] => [
+      a,
+      b,
+      [...friendsOf.get(a)!.intersection(friendsOf.get(b)!)]
+        .map((id) => people.get(id)?.name ?? id)
+        .sort((x, y) => x.localeCompare(y, "nb")),
+    ])
+    .filter(([, , names]) => names.length);
+
+  return { authRequired: !!masterKey(), games, importedPlayers, friendships, mutuals, shared };
 };

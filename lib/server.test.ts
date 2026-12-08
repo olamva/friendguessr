@@ -202,6 +202,20 @@ describe("masterOverview and deleteRoom", () => {
     expect(friendships.map((pair) => pair.join("-")).sort()).toEqual(["kari-ola-2", "kari-per-1", "ola-per-1"]);
   });
 
+  it("lists the names of the friends that each pair of players share", async () => {
+    const list = (...friends: string[][]) => JSON.stringify({ friends: friends.map(([id, name]) => ({ id, name })), family: [] });
+    await store.set(keys.friends("ola"), list(["kari", "Kari"], ["s2", "Åse"], ["s1", "Bo"]));
+    await store.set(keys.friends("kari"), list(["s1", "Bo"]));
+    await store.set(keys.friends("per"), list(["kari", "Kari"], ["s2", "Åse"]));
+    await store.set(keys.friends("lise"), list());
+
+    const { shared } = await masterOverview();
+    expect(Object.fromEntries(shared.map(([a, b, names]) => [`${a}-${b}`, names]))).toEqual({
+      "kari-ola": ["Bo"],
+      "ola-per": ["Kari", "Åse"],
+    });
+  });
+
   it("marks players who are not friends as mutuals only when they share a friend outside the graph", async () => {
     const list = (...ids: string[]) => JSON.stringify({ friends: ids.map((id) => ({ id, name: id })), family: [] });
     await store.set(keys.friends("ola"), list("kari", "stranger"));

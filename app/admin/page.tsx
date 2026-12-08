@@ -50,6 +50,35 @@ const gameDetail = (game: MasterGame) =>
     ? [!game.tiebreak && `Tur ${game.turnNumber}`, game.turnStatus && TURN_LABEL[game.turnStatus]].filter(Boolean).join(" · ")
     : undefined;
 
+interface DeleteDialogProps {
+  title: string;
+  label: string;
+  disabled: boolean;
+  onConfirm: () => void;
+}
+
+const DeleteDialog = ({ title, label, disabled, onConfirm }: DeleteDialogProps) => {
+  const confirm = useRef<HTMLButtonElement>(null);
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} disabled={disabled} />}>
+        <Trash2 />
+      </AlertDialogTrigger>
+      <AlertDialogContent initialFocus={confirm}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel size="lg">Avbryt</AlertDialogCancel>
+          <AlertDialogAction ref={confirm} variant="destructive" size="lg" onClick={onConfirm}>
+            Slett
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+};
+
 interface GamesTableProps {
   games: MasterGame[];
   deletingCode?: string;
@@ -103,26 +132,12 @@ const GamesTable = ({ games, deletingCode, onDelete }: GamesTableProps) => (
                   <Monitor />
                   <span className="hidden sm:inline">TV</span>
                 </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger
-                    render={
-                      <Button variant="ghost" size="icon-sm" aria-label={`Slett rom ${game.code}`} disabled={deletingCode === game.code} />
-                    }
-                  >
-                    <Trash2 />
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Slette rom {game.code}?</AlertDialogTitle>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel size="lg">Avbryt</AlertDialogCancel>
-                      <AlertDialogAction variant="destructive" size="lg" onClick={() => onDelete(game.code)}>
-                        Slett
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                <DeleteDialog
+                  title={`Slette rom ${game.code}?`}
+                  label={`Slett rom ${game.code}`}
+                  disabled={deletingCode === game.code}
+                  onConfirm={() => onDelete(game.code)}
+                />
               </div>
             </TableCell>
           </TableRow>
@@ -160,31 +175,12 @@ const ImportedTable = ({ players, deletingId, onDelete }: ImportedTableProps) =>
           <TableCell className="text-right tabular-nums">{player.friendCount}</TableCell>
           <TableCell className="pr-0 text-right text-muted-foreground tabular-nums">{player.familyCount}</TableCell>
           <TableCell className="w-10 p-0 text-right">
-            <AlertDialog>
-              <AlertDialogTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Slett vennelisten til ${player.name}`}
-                    disabled={deletingId === player.id}
-                  />
-                }
-              >
-                <Trash2 />
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Slette vennelisten til {player.name}?</AlertDialogTitle>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel size="lg">Avbryt</AlertDialogCancel>
-                  <AlertDialogAction variant="destructive" size="lg" onClick={() => onDelete(player.id)}>
-                    Slett
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            <DeleteDialog
+              title={`Slette vennelisten til ${player.name}?`}
+              label={`Slett vennelisten til ${player.name}`}
+              disabled={deletingId === player.id}
+              onConfirm={() => onDelete(player.id)}
+            />
           </TableCell>
         </TableRow>
       ))}
@@ -236,14 +232,14 @@ const layout = (links: number[][], sizes: number[], width: number, height: numbe
     for (let i = 0; i < pos.length; i++)
       for (let j = i + 1; j < pos.length; j++) {
         const [dx, dy] = [pos[j].x - pos[i].x, pos[j].y - pos[i].y];
-        const [ox, oy] = [88 - Math.abs(dx), (sizes[i] + sizes[j]) / 2 + 24 - Math.abs(dy)];
+        const [ox, oy] = [88 - Math.abs(dx), (sizes[i] + sizes[j]) / 2 + 36 - Math.abs(dy)];
         if (ox <= 0 || oy <= 0) continue;
         const [sx, sy] = ox < oy ? [(Math.sign(dx) || 1) * ox * 0.5, 0] : [0, (Math.sign(dy) || 1) * oy * 0.5];
         [push(i, -sx, -sy), push(j, sx, sy)];
       }
     pos.forEach((p, i) => {
       p.x = Math.min(Math.max(p.x, 44), width - 44);
-      p.y = Math.min(Math.max(p.y, sizes[i] / 2 + 8), height - sizes[i] / 2 - 24);
+      p.y = Math.min(Math.max(p.y, sizes[i] / 2 + 8), height - sizes[i] / 2 - 36);
     });
   }
   return pos.map((p) => ({ x: (100 * p.x) / width, y: (100 * p.y) / height }));
@@ -253,9 +249,10 @@ interface FriendGraphProps {
   players: MasterImportedPlayer[];
   friendships: [string, string, number][];
   mutuals: [string, string][];
+  shared: [string, string, string[]][];
 }
 
-const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
+const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGraphProps) => {
   const [selected, setSelected] = useState<string>();
   const [hovered, setHovered] = useState<string>();
   const [box, setBox] = useState<{ width: number; height: number }>();
@@ -292,6 +289,8 @@ const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
   };
   const card = players.find((p) => p.id === hovered);
   const cardPos = card && pos.get(card.id);
+  const common =
+    card && selected !== card.id ? shared.find(([a, b]) => [a, b].includes(card.id) && [a, b].includes(selected!))?.[2] : undefined;
   return (
     <div
       ref={panel}
@@ -348,7 +347,7 @@ const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
                   className={cn("size-full ring-2", selected === player.id ? "ring-primary" : "ring-card")}
                 />
               </div>
-              <span className="w-full truncate text-center text-[10px] leading-tight [text-shadow:0_0_3px_var(--card),0_0_3px_var(--card),0_0_3px_var(--card)] sm:text-xs">
+              <span className="w-full text-center text-balance break-words text-[10px] leading-tight [text-shadow:0_0_3px_var(--card),0_0_3px_var(--card),0_0_3px_var(--card)] sm:text-xs">
                 {player.name}
               </span>
             </button>
@@ -364,20 +363,36 @@ const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
             left: `${cardPos.x}%`,
             ...(cardPos.y > 50
               ? { bottom: `calc(${100 - cardPos.y}% + ${sizeOf(card) / 2 + 6}px)` }
-              : { top: `calc(${cardPos.y}% + ${sizeOf(card) / 2 + 20}px)` }),
+              : { top: `calc(${cardPos.y}% + ${sizeOf(card) / 2 + 34}px)` }),
           }}
         >
-          <p className="mb-1.5 truncate text-sm font-medium">{card.name}</p>
-          <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 tabular-nums">
-            <dt className="text-muted-foreground">Venner</dt>
-            <dd className="text-right">{card.friendCount}</dd>
-            <dt className="text-muted-foreground">Familie</dt>
-            <dd className="text-right">{card.familyCount}</dd>
-            <dt className="text-muted-foreground">Koblinger</dt>
-            <dd className="text-right">{count(friendships, card.id)}</dd>
-            <dt className="text-muted-foreground">Felles venn med</dt>
-            <dd className="text-right">{count(mutuals, card.id)}</dd>
-          </dl>
+          {common ? (
+            <>
+              <p className="mb-1.5 text-sm font-medium">
+                {common.length} felles {common.length === 1 ? "venn" : "venner"}
+              </p>
+              <ul className="space-y-0.5">
+                {common.slice(0, 12).map((name, i) => (
+                  <li key={i}>{name}</li>
+                ))}
+              </ul>
+              {common.length > 12 && <p className="mt-1 text-muted-foreground">og {common.length - 12} til</p>}
+            </>
+          ) : (
+            <>
+              <p className="mb-1.5 text-sm font-medium">{card.name}</p>
+              <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 tabular-nums">
+                <dt className="text-muted-foreground">Venner</dt>
+                <dd className="text-right">{card.friendCount}</dd>
+                <dt className="text-muted-foreground">Familie</dt>
+                <dd className="text-right">{card.familyCount}</dd>
+                <dt className="text-muted-foreground">Koblinger</dt>
+                <dd className="text-right">{count(friendships, card.id)}</dd>
+                <dt className="text-muted-foreground">Felles venn med</dt>
+                <dd className="text-right">{count(mutuals, card.id)}</dd>
+              </dl>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -522,7 +537,12 @@ const MasterAdminPage = () => {
         {overview.importedPlayers.length === 0 ? (
           <p className="text-sm text-muted-foreground">Ingen importerte vennelister.</p>
         ) : showGraph ? (
-          <FriendGraph players={overview.importedPlayers} friendships={overview.friendships} mutuals={overview.mutuals} />
+          <FriendGraph
+            players={overview.importedPlayers}
+            friendships={overview.friendships}
+            mutuals={overview.mutuals}
+            shared={overview.shared}
+          />
         ) : (
           <ImportedTable players={overview.importedPlayers} deletingId={deletingPlayerId} onDelete={removeImportedList} />
         )}
