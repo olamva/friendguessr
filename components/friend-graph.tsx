@@ -376,7 +376,6 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
                             <p className="text-sm font-semibold tabular-nums">
                               {common[2]} felles {common[2] === 1 ? "venn" : "venner"}
                             </p>
-                            <p className="truncate text-muted-foreground">Sjeldneste først</p>
                           </div>
                         </div>
                         <ul className="mt-3 flex flex-col gap-1.5">
@@ -384,13 +383,11 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
                             <li key={i} className="flex items-center gap-2">
                               <Person name={friend.name} photoUrl={friend.photoUrl} className="size-6 shrink-0 text-[10px]" />
                               <span className="min-w-0 flex-1 truncate">{friend.name}</span>
-                              {friend.reach === 2 ? (
+                              {friend.reach === 2 && (
                                 <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
                                   <Sparkles className="size-3" />
                                   Bare dere
                                 </span>
-                              ) : (
-                                <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{friend.reach} kjenner</span>
                               )}
                             </li>
                           ))}
@@ -406,7 +403,7 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold">{card.name}</p>
                             <p className="text-muted-foreground tabular-nums">
-                              {card.friendCount} venner · {card.familyCount} familie
+                              {card.friendCount} venner{card.familyCount > 0 && ` og ${card.familyCount} familie`}
                             </p>
                           </div>
                         </div>
