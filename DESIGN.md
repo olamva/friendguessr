@@ -1,4 +1,4 @@
-# Who Do You Know? — Design
+# FriendGuessr — Design
 
 ## Concept
 
@@ -95,12 +95,12 @@ Only the admin writes `room:{code}`. Phones write only the votes hash, the joins
 
 ## Environment variables
 
-| Name               | Where        | Value                                |
-| ------------------ | ------------ | ------------------------------------ |
-| `STORE_PATH`       | Server       | `/var/lib/who-do-you-know/store.db`  |
-| `MASTER_ADMIN_KEY` | Server       | `<secret key for /admin>`            |
-| `APP_URL`          | Admin laptop | `https://vennegjett.ola-vassbotn.no` |
-| `ROOM_ADMIN_KEY`   | Admin laptop | `<shown when you create a room>`     |
+| Name               | Where        | Value                                 |
+| ------------------ | ------------ | ------------------------------------- |
+| `STORE_PATH`       | Server       | `/var/lib/who-do-you-know/store.db`   |
+| `MASTER_ADMIN_KEY` | Server       | `<secret key for /admin>`             |
+| `APP_URL`          | Admin laptop | `https://venneguessr.ola-vassbotn.no` |
+| `ROOM_ADMIN_KEY`   | Admin laptop | `<shown when you create a room>`      |
 
 ## Risks
 

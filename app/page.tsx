@@ -49,7 +49,7 @@ const Home = () => {
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-10 px-4 py-10">
-      <h1 className="text-center text-4xl font-black tracking-tight text-balance sm:text-7xl">Hvem kjenner du?</h1>
+      <h1 className="text-center text-4xl font-black tracking-tight text-balance sm:text-7xl">VenneGuessr</h1>
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <CardTitle className="text-xl">Bli med i et rom</CardTitle>

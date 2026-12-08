@@ -2,7 +2,6 @@ import { EventEmitter } from "node:events";
 import { createServer } from "node:http";
 import next from "next";
 import { WebSocketServer, type WebSocket } from "ws";
-import { authenticateScraper } from "./lib/server";
 
 const port = Number(process.env.PORT ?? 3000);
 const hostname = process.env.HOSTNAME ?? "0.0.0.0";
@@ -19,8 +18,8 @@ const hosts = ((globalThis as { roomHosts?: Map<string, number> }).roomHosts ??=
 const scrapers = ((globalThis as { roomScrapers?: Map<string, Set<{ current?: string; at: number }>> }).roomScrapers ??= new Map());
 const pending = new Set<string>();
 let adminPending = false;
-const api = (path: string, key = "") =>
-  fetch(`http://127.0.0.1:${port}/api/rooms/${path}`, { cache: "no-store", headers: { "x-admin-key": key } });
+const api = (path: string, key = "", method = "GET") =>
+  fetch(`http://127.0.0.1:${port}/api/rooms/${path}`, { method, cache: "no-store", headers: { "x-admin-key": key } });
 const adminApi = (key = "") =>
   fetch(`http://127.0.0.1:${port}/api/admin`, { cache: "no-store", headers: key ? { "x-admin-key": key } : undefined });
 const view = (code: string) => api(code).then((r) => r.text());
@@ -110,7 +109,10 @@ server.on("upgrade", (req, socket, head) => {
         }
         if (host || authenticating || !msg.key) return;
         authenticating = true;
-        const ok = await authenticateScraper(code, msg.key);
+        const ok = await api(`${code}/import`, msg.key, "HEAD").then(
+          (r) => r.ok,
+          () => false,
+        );
         authenticating = false;
         if (!ok || ws.readyState !== ws.OPEN) return;
         scraper = { current: latestCurrent, at: Date.now() };

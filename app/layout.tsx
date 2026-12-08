@@ -7,7 +7,7 @@ import "./globals.css";
 const sans = Geist({ subsets: ["latin", "latin-ext"], variable: "--font-geist" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
-export const metadata: Metadata = { title: "Hvem kjenner du?" };
+export const metadata: Metadata = { title: "VenneGuessr" };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 interface LayoutProps {

@@ -1,5 +1,5 @@
 [Unit]
-Description=Deploy Who Do You Know from origin/main
+Description=Deploy FriendGuessr from origin/main
 
 [Service]
 Type=oneshot
