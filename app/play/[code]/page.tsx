@@ -5,7 +5,7 @@ import { use, useEffect, useState, type FormEvent } from "react";
 import { cn } from "cn";
 import { post, saved, useRoom } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
-import { BallotDrop, Board, ChasingShapes, Person, PlayerName, Presenters, roundLabel, voteCounts } from "@/components/game";
+import { BallotDrop, Board, StackingShapes, Person, PlayerName, Presenters, roundLabel, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -332,7 +332,7 @@ const PlayPage = ({ params }: PlayPageProps) => {
       {!known ? (
         <Join room={room} onJoin={join} onRefresh={refresh} />
       ) : room.phase === "lobby" ? (
-        <Waiting title="Du er med" visual={<ChasingShapes />} />
+        <Waiting title="Du er med" visual={<StackingShapes />} />
       ) : room.phase === "playing" && room.turn ? (
         <Turn key={room.turn.id} room={room} voterId={voterId} />
       ) : (
