@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Cast, Hourglass, Loader2, Maximize2, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, Cast, Hourglass, Loader2, SearchX, SlidersHorizontal, X } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -63,6 +63,22 @@ export const Person = ({ name, photoUrl, className }: PersonProps) => {
   );
 };
 
+interface CoachProps {
+  className: string;
+  children: ReactNode;
+}
+
+const Coach = ({ className, children }: CoachProps) => (
+  <span
+    className={cn(
+      "pointer-events-none z-10 w-max max-w-56 animate-in rounded-xl bg-white px-3.5 py-2.5 text-left text-sm font-semibold text-balance text-black shadow-xl shadow-black/40 delay-500 duration-500 fill-mode-both fade-in slide-in-from-top-2 before:absolute before:-top-1.5 before:size-3 before:rotate-45 before:rounded-[2px] before:bg-white",
+      className,
+    )}
+  >
+    {children}
+  </span>
+);
+
 export const Mystery = ({ name, photoUrl, className }: PersonProps) => {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -74,15 +90,14 @@ export const Mystery = ({ name, photoUrl, className }: PersonProps) => {
       <button
         type="button"
         aria-label={t.fullscreen}
-        className="relative rounded-full"
+        className="flex flex-col items-center gap-5 rounded-full"
         onClick={() => [setOpen(true), saved.set("photoHint", "1")]}
       >
-        <Person name={name} photoUrl={photoUrl} className={className} />
-        {hint && (
-          <span className="absolute -bottom-2 left-1/2 flex -translate-x-1/2 animate-in items-center gap-1.5 rounded-full bg-background/90 px-3 py-1.5 text-xs font-medium whitespace-nowrap shadow-lg ring-1 ring-foreground/15 backdrop-blur-sm delay-700 duration-500 fill-mode-both fade-in slide-in-from-bottom-1">
-            <Maximize2 className="size-3.5" /> {t.photoHint}
-          </span>
-        )}
+        <span className="relative rounded-full">
+          <Person name={name} photoUrl={photoUrl} className={className} />
+          {hint && <span className="coach-pulse pointer-events-none absolute -inset-1.5 rounded-full ring-2 ring-foreground" />}
+        </span>
+        {hint && <Coach className="relative text-center before:left-1/2 before:-translate-x-1/2">{t.photoHint}</Coach>}
       </button>
       {open &&
         createPortal(
@@ -98,11 +113,15 @@ export const Mystery = ({ name, photoUrl, className }: PersonProps) => {
               referrerPolicy="no-referrer"
               className="max-h-full max-w-full animate-in rounded-xl object-contain duration-300 zoom-in-90"
             />
-            {hint && (
-              <span className="absolute bottom-[max(2rem,env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 animate-in items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-medium whitespace-nowrap text-white ring-1 ring-white/15 backdrop-blur-md delay-500 duration-500 fill-mode-both fade-in slide-in-from-bottom-2">
-                <X className="size-4" /> {t.closeHint}
-              </span>
-            )}
+            <span className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 grid size-11 place-items-center rounded-full bg-white/10 text-white backdrop-blur-md">
+              <X className="size-5" />
+              {hint && (
+                <>
+                  <span className="coach-pulse absolute -inset-1 rounded-full ring-2 ring-white" />
+                  <Coach className="absolute top-full right-0 mt-4 before:right-4">{t.closeHint}</Coach>
+                </>
+              )}
+            </span>
           </button>,
           document.body,
         )}
