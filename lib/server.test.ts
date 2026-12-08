@@ -346,6 +346,18 @@ const postAdmin = (code: string, adminKey: string, body: Record<string, unknown>
     { params: Promise.resolve({ code }) },
   );
 
+describe("admin addPlayer", () => {
+  it("keeps every player when adds arrive at the same time", async () => {
+    const room = makeRoom("SPAM");
+    await track(room);
+    const ids = ["ola", "kari", "per", "nils", "anne"];
+    await Promise.all(
+      ids.map((id) => postAdmin("SPAM", room.adminKey, { action: "addPlayer", name: id, profileUrl: `https://www.facebook.com/${id}` })),
+    );
+    expect((await loadRoom("SPAM"))?.players.map((p) => p.id).sort()).toEqual([...ids].sort());
+  });
+});
+
 describe("admin newRoom", () => {
   it("ends the finished room without wiping it and opens a new room with a new code", async () => {
     const oldRoom = makeRoom("DONE", {
