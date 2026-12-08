@@ -2,10 +2,10 @@
 
 import { Loader2, Monitor, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import { post, saved } from "@/lib/client";
-import { Or } from "@/components/game";
+import { Or, TopBar } from "@/components/game";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -39,6 +39,24 @@ const Home = () => {
     if (next.length === 4 && next !== code) join(next);
   };
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || checking) return;
+      if (/^[a-z]$/i.test(e.key)) type(error ? e.key : code + e.key);
+      else if (e.key === "Backspace") type(error ? "" : code.slice(0, -1));
+      else return;
+      e.preventDefault();
+      input.current?.focus();
+    };
+    const onPaste = (e: ClipboardEvent) => e.target !== input.current && !checking && type(e.clipboardData?.getData("text") ?? "");
+    addEventListener("keydown", onKey);
+    addEventListener("paste", onPaste);
+    return () => {
+      removeEventListener("keydown", onKey);
+      removeEventListener("paste", onPaste);
+    };
+  });
+
   const create = async () => {
     setCreating(true);
     const room = await post<{ code: string; adminKey: string }>("/api/rooms", {}).catch(() => undefined);
@@ -48,8 +66,12 @@ const Home = () => {
   };
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-10 px-4 py-10">
-      <h1 className="text-center text-4xl font-black tracking-tight text-balance sm:text-7xl">VenneGuessr</h1>
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-10 px-4 py-20">
+      <TopBar />
+      <h1 className="flex items-center gap-3 text-4xl font-black tracking-tight sm:gap-5 sm:text-7xl">
+        <img src="/icon.svg" alt="" className="size-10 sm:size-18" />
+        VenneGuessr
+      </h1>
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <CardTitle className="text-xl">Bli med i et rom</CardTitle>

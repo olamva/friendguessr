@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { saved, useMasterAdmin } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import type { MasterGame, MasterImportedPlayer, Phase, TurnStatus } from "@/lib/types";
-import { Person } from "@/components/game";
+import { Person, TopBar } from "@/components/game";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -501,23 +501,38 @@ const MasterAdminPage = () => {
     }
   };
 
-  if (masterKey === undefined) return null;
-  if (error?.status === 403) return <MasterKeyForm error={attempt > 0 || masterKey ? error.message : undefined} onSave={submitKey} />;
-  if (!overview) return <main className="grid min-h-dvh place-items-center text-muted-foreground">{error?.message ?? "…"}</main>;
+  const bar = (
+    <TopBar admin>
+      {overview?.authRequired && error?.status !== 403 && (
+        <Button variant="ghost" onClick={logout}>
+          <LogOut /> Logg ut
+        </Button>
+      )}
+    </TopBar>
+  );
+  if (masterKey === undefined) return bar;
+  if (error?.status === 403)
+    return (
+      <>
+        {bar}
+        <MasterKeyForm error={attempt > 0 || masterKey ? error.message : undefined} onSave={submitKey} />
+      </>
+    );
+  if (!overview)
+    return (
+      <>
+        {bar}
+        <main className="grid min-h-dvh place-items-center text-muted-foreground">{error?.message ?? "…"}</main>
+      </>
+    );
 
   const canGraph = overview.importedPlayers.length > 1;
   const showGraph = canGraph && view === "graph";
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-8 px-4 py-6">
-      <header className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-bold">Admin</h1>
-        {overview.authRequired && (
-          <Button variant="ghost" size="sm" onClick={logout}>
-            <LogOut /> Logg ut
-          </Button>
-        )}
-      </header>
+    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-8 px-4 pt-20 pb-6">
+      {bar}
+      <h1 className="sr-only">Admin</h1>
 
       {error && <p className="text-sm text-destructive">{error.message}</p>}
 
