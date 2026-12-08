@@ -79,7 +79,11 @@ const Vote = ({ room, voterId }: VoteProps) => {
   return (
     <div className="flex flex-1 animate-in flex-col gap-6 fade-in">
       <div className="flex flex-col items-center gap-4 pt-2 text-center">
-        <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-40 [&_[data-slot=avatar-fallback]]:text-5xl" />
+        <Person
+          name={turn.mystery.name}
+          photoUrl={turn.mystery.photoUrl}
+          className="photo-reveal size-40 [&_[data-slot=avatar-fallback]]:text-5xl"
+        />
         <h1 className="text-xl font-semibold tracking-tight">Hvem kjenner personen?</h1>
       </div>
       <div className="mt-auto flex flex-col gap-3">

@@ -178,13 +178,26 @@
   animation: shake 0.35s ease-in-out;
 }
 
+@keyframes photo-reveal {
+  from {
+    opacity: 0;
+    filter: blur(24px);
+    transform: scale(0.8);
+  }
+}
+
+.photo-reveal {
+  animation: photo-reveal 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hop,
   .hop-shadow,
   .ballot,
   .ballot-box,
   .hourglass,
-  .shake {
+  .shake,
+  .photo-reveal {
     animation: none;
   }
   .ballot {
