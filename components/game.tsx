@@ -52,23 +52,16 @@ interface CastButtonProps {
 }
 
 export const CastButton = ({ code }: CastButtonProps) => {
-  const [request, setRequest] = useState<PresentationRequest>();
-  useEffect(() => {
-    if (!("PresentationRequest" in window)) return;
-    const request = new PresentationRequest(`/present/${code}`);
-    let availability: PresentationAvailability | undefined;
-    request
-      .getAvailability()
-      .then((a) => {
-        availability = a;
-        (a.onchange = () => setRequest(a.value ? request : undefined))();
-      })
-      .catch(() => {});
-    return () => void (availability && (availability.onchange = null));
-  }, [code]);
-  if (!request) return null;
+  const [supported, setSupported] = useState(false);
+  useEffect(() => setSupported("PresentationRequest" in window), []);
+  if (!supported) return null;
   return (
-    <Button variant="ghost" size="lg" className="h-11" onClick={() => request.start().catch(() => {})}>
+    <Button
+      variant="ghost"
+      size="lg"
+      className="hidden h-11 md:inline-flex"
+      onClick={() => new PresentationRequest(`/present/${code}`).start().catch(() => {})}
+    >
       <Cast /> Cast
     </Button>
   );
