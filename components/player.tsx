@@ -14,6 +14,12 @@ import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } 
 import { Input } from "@/components/ui/input";
 import { InputGroupAddon } from "@/components/ui/input-group";
 
+const steps = [
+  ["Finn navnet ditt", "Spillet bruker Facebook-vennene dine."],
+  ["Snakk på scenen", "Du og en annen spiller sier at dere kjenner samme person. Bare én av dere gjør det."],
+  ["Stem på den du tror", "Når andre er på scenen, gjetter du hvem som snakker sant."],
+];
+
 interface JoinPickerProps {
   room: RoomView;
   onJoin: (voterId: string) => void;
@@ -156,6 +162,22 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
               </button>
             ))}
           </div>
+        </section>
+      )}
+      {heading && open && (
+        <section className="flex flex-col gap-5 rounded-xl border bg-card/50 p-5">
+          <h2 className="font-semibold">Slik spiller du</h2>
+          <ol className="flex flex-col gap-5">
+            {steps.map(([title, text], i) => (
+              <li key={title} className="flex gap-4">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted font-semibold tabular-nums">{i + 1}</span>
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-medium">{title}</span>
+                  <span className="text-sm text-muted-foreground">{text}</span>
+                </div>
+              </li>
+            ))}
+          </ol>
         </section>
       )}
     </div>
