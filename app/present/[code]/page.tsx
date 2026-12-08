@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { nameOf, saved, scrapeCommand, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
+import { nameOf, saved, scrapeCommand, useAdminKey, useFriends, useRoom, useScraperStopped, voterIds } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
 import { Board, Hop, Person, PlayerName, Podium, Presenters, Qr, voteCounts } from "@/components/game";
 import { AvatarGroup } from "@/components/ui/avatar";
@@ -36,7 +36,7 @@ interface HostPanelProps extends ViewProps {
 const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
   const friends = useFriends(room, adminKey);
   const command = scrapeCommand(room.code, adminKey);
-  const stopped = scraperStopped(room, friends);
+  const stopped = useScraperStopped(room, friends);
   if (room.hostOnline && !stopped) return null;
   return (
     <Card className="fixed right-12 bottom-12 w-96">

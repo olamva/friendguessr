@@ -123,8 +123,15 @@ export const useFriends = (room: RoomView, adminKey?: string | null) => {
 
 export const isImporting = (room: RoomView) => room.players.some((p) => p.importStatus === "pending" || p.importStatus === "importing");
 
-export const scraperStopped = (room: RoomView, friends?: Friend[]) =>
-  !room.scraperRunning && !!friends && (!friends.length || isImporting(room));
+export const useScraperStopped = (room: RoomView, friends?: Friend[]) => {
+  const stopped = !room.scraperRunning && !!friends && (!friends.length || isImporting(room));
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(stopped), stopped ? 20_000 : 0);
+    return () => clearTimeout(timer);
+  }, [stopped]);
+  return stopped && waited;
+};
 
 const firstName = (name: string) => name.split(/\s+/)[0];
 

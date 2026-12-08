@@ -13,11 +13,11 @@ import {
   post,
   saved,
   scrapeCommand,
-  scraperStopped,
   useAdminKey,
   useFriends,
   usePlayer,
   useRoom,
+  useScraperStopped,
   voterIds,
 } from "@/lib/client";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
@@ -97,12 +97,13 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
   const importing = isImporting(room);
   const importingPlayer = room.players.some((p) => p.importStatus === "importing");
   const command = scrapeCommand(room.code, adminKey);
+  const stopped = useScraperStopped(room, loaded);
   const add = (name: string, url: string) =>
     act("addPlayer", { name, profileUrl: url }).then((ok) => ok && [setSearch(""), setProfileUrl("")]);
 
   return (
     <>
-      {scraperStopped(room, loaded) && (
+      {stopped && (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-bad">Skraperen kjører ikke. Kjør kommandoen på Mac-en:</p>
           <div className="flex items-center gap-2 rounded-md bg-muted py-1 pr-1 pl-3 font-mono text-xs">
