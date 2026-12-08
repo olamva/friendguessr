@@ -11,7 +11,7 @@ Two players argue on stage. A mystery person shows on the big screen. Each playe
 | Screen       | TV or projector (`/` and `/present/CODE`) | Creates the room. Shows the join QR code, the host QR code, the scraper command, the turn, the reveal and the leaderboard |
 | Admin        | Phone (`/admin/CODE`)                     | Adds players, starts turns, closes votes, votes for a player who has no phone                                             |
 | Master admin | Browser (`/admin`)                        | Lists non-idle games, statuses, and players with imported friend lists. Opens game admin or TV pages, and deletes rooms   |
-| Player       | Phone (`/play/CODE`)                      | Joins with a name and a Facebook profile URL, talks on stage, votes when not on stage                                     |
+| Player       | Phone (`/play/CODE`)                      | Joins from the name search, talks on stage, votes when not on stage                                                       |
 
 The host QR code opens the admin page on the phone of the host and carries the admin key. Only the browser that created the room shows it. It hides while an admin page is open. The admin page sends the admin key on its WebSocket, and the server counts the open admin sockets.
 
@@ -25,8 +25,8 @@ The host QR code opens the admin page on the phone of the host and carries the a
 ## Friend data import
 
 1. Run `pnpm scrape login`. A browser opens with a persistent profile in `.fb-profile/`. Log in to Facebook by hand. The profile folder holds your session, so `.gitignore` must contain it.
-2. Run the scrape command that the screen shows. The script reads your own friend list and uploads it. The web app uses this list for the player search.
-3. Players join on their phones. Each player types a name and pastes the URL of their Facebook profile. The admin can also add players on the admin page. Pick friends from the search. When the search finds no friend, paste the profile URL of the player.
+2. Run the scrape command that the screen shows. The script reads your own friend list. It uploads your list and each saved list in `.fb-cache/` as one list. The web app uses this list for the player search. The script uploads the list again after each player import.
+3. Players join on their phones. Each player searches for their name and picks it. The admin can also add players on the admin page with the same search. When the search finds nobody, paste the profile URL of the player.
 4. The script keeps running and reads the room. For each new player, it reads the friends page and the "Family and relationships" page, then uploads the result.
 5. The admin screen marks each player as `imported`, `hidden list` or `failed`. A player with a hidden list must share the list with you, or the game cannot use that player as the real friend.
 
@@ -81,13 +81,14 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 ## Store keys
 
-| Key                              | Type | Content                                   |
-| -------------------------------- | ---- | ----------------------------------------- |
-| `room:{code}`                    | JSON | Settings, players, rounds, turns, phase   |
-| `room:{code}:friends:{playerId}` | JSON | Friend list and family list of one player |
-| `room:{code}:votes:{turnId}`     | Hash | `voterId → playerId`                      |
-| `room:{code}:joins`              | Hash | `playerId → { name, profileUrl, at }`     |
-| `room:{code}:photos`             | Hash | `playerId → photoUrl`                     |
+| Key                          | Type | Content                                   |
+| ---------------------------- | ---- | ----------------------------------------- |
+| `room:{code}`                | JSON | Settings, players, rounds, turns, phase   |
+| `friends:me`                 | JSON | Host friend list for player search        |
+| `friends:player:{playerId}`  | JSON | Friend list and family list of one player |
+| `room:{code}:votes:{turnId}` | Hash | `voterId → playerId`                      |
+| `room:{code}:joins`          | Hash | `playerId → { name, profileUrl, at }`     |
+| `room:{code}:photos`         | Hash | `playerId → photoUrl`                     |
 
 Only the admin writes `room:{code}`. Phones write only the votes hash and the joins hash. A phone that joins adds a field to the joins hash. The server merges the joins hash into the player list each time it loads the room, so a join and an admin action do not overwrite each other. When the admin removes a player, the server deletes the player from both. The scraper writes the photos hash when a friend list arrives, because players get their photos from the friend lists of others. So there are no write conflicts.
 

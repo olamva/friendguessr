@@ -7,6 +7,8 @@ export interface Friend {
 export interface FriendData {
   friends: Friend[];
   family: Friend[];
+  name?: string;
+  photoUrl?: string;
 }
 
 export type ImportStatus = "pending" | "importing" | "imported" | "hidden" | "failed";
@@ -88,7 +90,6 @@ export interface MasterImportedPlayer {
   photoUrl?: string;
   friendCount: number;
   familyCount: number;
-  rooms: string[];
   updatedAt: number;
 }
 

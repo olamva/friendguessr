@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium, type BrowserContext } from "playwright";
 import { parseProfileLinks, profileId, profilePage, withoutPages, type RawLink } from "../lib/facebook";
 import type { Friend, ImportStatus, RoomView } from "../lib/types";
@@ -92,15 +92,23 @@ const login = async () => {
   await context.close();
 };
 
+const savedPeople = () =>
+  readdirSync(".fb-cache")
+    .filter((file) => file.endsWith(".json"))
+    .flatMap((file) => {
+      const data = JSON.parse(readFileSync(`.fb-cache/${file}`, "utf8")) as Friend[] | { friends: Friend[]; family: Friend[] };
+      const lists = Array.isArray(data) ? withoutPages(data) : withoutPages(data.friends, data.family);
+      return [...lists.friends, ...lists.family];
+    });
+
 const me = async (target: Target) => {
-  const { friends } = withoutPages(
-    await cached("me", async () => {
-      const { links, ownerId } = await collect(await browser(), "https://www.facebook.com/me/friends");
-      return parseProfileLinks(links, ownerId);
-    }),
-  );
+  await cached("me", async () => {
+    const { links, ownerId } = await collect(await browser(), "https://www.facebook.com/me/friends");
+    return parseProfileLinks(links, ownerId);
+  });
+  const friends = [...new Map(savedPeople().map((f) => [f.id, f])).values()];
   await upload(target, { status: "imported", friends, family: [] });
-  console.log(`Uploaded ${friends.length} of your friends.`);
+  console.log(`Uploaded ${friends.length} people from all saved friend lists.`);
 };
 
 const roomView = async (code: string) => {
@@ -168,6 +176,7 @@ const importPlayer = async (target: Target, player: RoomView["players"][number])
   }
   active = { target };
   await beat();
+  await me(target).catch(() => undefined);
 };
 
 if (args[0] === "login") {
