@@ -27,7 +27,7 @@ When the browser that created the room opens `/present/CODE`, the screen also sh
 
 1. Run `pnpm scrape login`. A browser opens with a persistent profile in `.fb-profile/`. Log in to Facebook by hand. The profile folder holds your session, so `.gitignore` must contain it. All other scraper runs use a headless browser, so no window opens.
 2. Run the scrape command that the screen shows. The script reads your own friend list. It uploads your list and each saved list in `.fb-cache/` as one list. The web app uses this list for the player search. The script uploads the list again after each player import.
-3. Players join on their phones at any time before the game is finished. Each player searches for their name and picks it. The search matches each word of the query on its own, so "Elias Krumsvik" finds "Elias Langvatn Krumsvik". Only one phone can pick a name. The admin can also add players on the admin page with the same search. When the search finds nobody, paste the profile URL of the player.
+3. Players join on their phones at any time before the game is finished. Each player searches for their name and picks it. The search matches each word of the query on its own, so "Siri Dahl" finds "Siri Nordmann Dahl". Only one phone can pick a name. The admin can also add players on the admin page with the same search. When the search finds nobody, paste the profile URL of the player.
 4. The script keeps running and reads the room. For each new player, it reads the friends page and the "Family and relationships" page, then uploads the result.
 5. The admin screen marks each player as `imported`, `hidden list` or `failed`. Tap a `hidden list` or `failed` mark to import the player again. A player with a hidden list must share the list with you, or the game cannot use that player as the real friend.
 
@@ -96,12 +96,12 @@ Only the admin writes `room:{code}`. Phones write only the votes hash, the joins
 
 ## Environment variables
 
-| Name               | Where        | Value                                 |
-| ------------------ | ------------ | ------------------------------------- |
-| `STORE_PATH`       | Server       | `/var/lib/who-do-you-know/store.db`   |
-| `MASTER_ADMIN_KEY` | Server       | `<secret key for /admin>`             |
-| `APP_URL`          | Admin laptop | `https://venneguessr.ola-vassbotn.no` |
-| `ROOM_ADMIN_KEY`   | Admin laptop | `<shown when you create a room>`      |
+| Name               | Where        | Value                               |
+| ------------------ | ------------ | ----------------------------------- |
+| `STORE_PATH`       | Server       | `/var/lib/who-do-you-know/store.db` |
+| `MASTER_ADMIN_KEY` | Server       | `<secret key for /admin>`           |
+| `APP_URL`          | Admin laptop | `https://example.com`               |
+| `ROOM_ADMIN_KEY`   | Admin laptop | `<shown when you create a room>`    |
 
 ## Risks
 

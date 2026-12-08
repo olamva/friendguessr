@@ -17,21 +17,20 @@ A worktree needs no secret file. `pnpm dev` runs without `.env.local`.
 Run a second dev server on another port with `PORT=3001 pnpm dev`. `pnpm dev` stops when its port is in use.
 Run `pnpm scrape` only from the main checkout. The Facebook session in `.fb-profile/` and the lists in `.fb-cache/` exist only there.
 
-## Production
+## Self-host
 
-Production runs at https://venneguessr.ola-vassbotn.no on the Oracle Always Free VM `minecraft` (`ssh ubuntu@82.70.43.201`), next to the Minecraft server.
+The files in `deploy/` run the app on a Linux VM with systemd.
 
 - The unit `who-do-you-know` runs `node server.ts` (Next.js and the room WebSocket) on `127.0.0.1:3100` as the user `who-do-you-know` from `/opt/who-do-you-know`.
-- Caddy serves the domain with HTTPS. The site block is in `cloud-init.yaml` of the `minecraft-server` repository.
+- A reverse proxy, such as Caddy, serves `<your-domain>` with HTTPS and forwards to `127.0.0.1:3100`.
 - The timer `who-do-you-know-deploy` runs `deploy/deploy.sh` every minute. When `origin/main` has a new commit, the script installs, builds, copies the units in `deploy/` and restarts the app. Read the log with `sudo journalctl -u who-do-you-know-deploy -n 50`.
 - The game state is in the SQLite file `/var/lib/who-do-you-know/store.db`, so a restart keeps the rooms. A deploy makes the app unavailable for a short time.
 - The master admin overview at `/admin` requires `MASTER_ADMIN_KEY` in production. Put `MASTER_ADMIN_KEY=<secret>` in `/etc/who-do-you-know/env` on the VM and restart the service. Locally, `/admin` is open when `MASTER_ADMIN_KEY` is unset.
-- The VM reads the private repository with a read-only deploy key in `/home/who-do-you-know/.ssh`.
 
 Set up a new VM one time:
 
 1. Install Node 26 and pnpm to `/usr/local/bin`.
-2. Create the system user `who-do-you-know` with a home directory and an SSH key. Add the public key as a read-only deploy key to the repository.
+2. Create the system user `who-do-you-know` with a home directory.
 3. Clone the repository as that user to `/opt/who-do-you-know`.
 4. Copy the units in `deploy/` to `/etc/systemd/system/`, then run `sudo systemctl enable --now who-do-you-know-deploy.timer who-do-you-know`.
 
@@ -43,7 +42,7 @@ Do these steps on your own laptop, not on the server.
 2. Open the app on your phone and click **Lag rom** to open the admin page. Click **Spill med** to play in the same view. Open the app on the big screen, enter the room code, and click **TV-visning**.
 3. Run the scrape command that the admin page shows, from the main checkout on your Mac. It loads all saved friend lists into the player search, then imports each player who joins or who you add. Keep it running while players join.
 
-On production, the command includes `--url https://venneguessr.ola-vassbotn.no`. Without `--url` or `APP_URL`, the scraper sends to `http://localhost:3000`.
+On production, the command includes `--url https://<your-domain>`. Without `--url` or `APP_URL`, the scraper sends to `http://localhost:3000`.
 
 On production, the VM starts the scraper on your Mac when a room is created and when a player joins. The VM connects with SSH over Tailscale to the host in `MAC_SSH`. The key of the VM can only run `launchctl kickstart` for the launchd job `com.olavassbotn.who-do-you-know.scraper`. The job runs `pnpm scrape pending` in the main checkout. It imports each waiting player in all open rooms, then stops. No process of the app runs on the Mac between imports. Facebook never sees the VM.
 
@@ -52,17 +51,17 @@ Keep the Mac awake while players join. If the VM cannot reach the Mac, the big s
 Set up the Mac one time:
 
 1. Turn on Remote Login in System Settings → General → Sharing, and log in to Tailscale.
-2. Load the launchd job:
+2. Load the launchd job from the main checkout. Replace `<your-domain>` with your domain:
 
    ```sh
-   cp scraper/com.olavassbotn.who-do-you-know.scraper.plist ~/Library/LaunchAgents/
+   sed -e "s#__HOME__#$HOME#g" -e "s#__REPO__#$PWD#g" -e "s#__APP_URL__#https://<your-domain>#g" scraper/com.olavassbotn.who-do-you-know.scraper.plist > ~/Library/LaunchAgents/com.olavassbotn.who-do-you-know.scraper.plist
    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.olavassbotn.who-do-you-know.scraper.plist
    ```
 
-3. Add the public key of the VM to `~/.ssh/authorized_keys` with a forced command:
+3. Add the public key of the VM to `~/.ssh/authorized_keys` with a forced command. Replace `<uid>` with the output of `id -u`:
 
    ```
-   command="launchctl kickstart gui/501/com.olavassbotn.who-do-you-know.scraper",restrict,from="100.64.0.0/10" ssh-ed25519 AAAA... who-do-you-know-vm
+   command="launchctl kickstart gui/<uid>/com.olavassbotn.who-do-you-know.scraper",restrict,from="100.64.0.0/10" ssh-ed25519 AAAA... who-do-you-know-vm
    ```
 
 Set up the VM one time:
@@ -72,8 +71,8 @@ Set up the VM one time:
 
    ```
    Host mac
-     HostName olabook-pro
-     User olavassbotn
+     HostName <mac-tailscale-name>
+     User <mac-user>
      IdentityFile ~/.ssh/mac
      StrictHostKeyChecking accept-new
    ```

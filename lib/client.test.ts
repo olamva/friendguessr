@@ -19,8 +19,8 @@ test("omits --url from the scrape command on localhost and includes it on remote
   vi.stubGlobal("location", { hostname: "localhost", origin: "http://localhost:3000" });
   expect(scrapeCommand("ABCD", "secret")).toBe("pnpm scrape --room ABCD --key secret");
 
-  vi.stubGlobal("location", { hostname: "venneguessr.ola-vassbotn.no", origin: "https://venneguessr.ola-vassbotn.no" });
-  expect(scrapeCommand("ABCD", "secret")).toBe("pnpm scrape --room ABCD --key secret --url https://venneguessr.ola-vassbotn.no");
+  vi.stubGlobal("location", { hostname: "example.com", origin: "https://example.com" });
+  expect(scrapeCommand("ABCD", "secret")).toBe("pnpm scrape --room ABCD --key secret --url https://example.com");
 });
 
 test("castVote saves the choice on success, locks on duplicate vote, and reports errors", async () => {
