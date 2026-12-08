@@ -7,6 +7,13 @@ import { useT } from "@/lib/lang";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
+interface Zoom {
+  track: MediaStreamTrack;
+  min: number;
+  max: number;
+  step: number;
+}
+
 interface ScannerProps {
   onScan: (target: string) => void;
 }
@@ -22,6 +29,7 @@ const Scanner = ({ onScan }: ScannerProps) => {
     return !!target;
   });
   const failed = useEffectEvent(() => setError(t.cameraFailed));
+  const [zoom, setZoom] = useState<Zoom>();
 
   useEffect(() => {
     let live = true;
@@ -31,9 +39,17 @@ const Scanner = ({ onScan }: ScannerProps) => {
       const scanner = new QrScanner(video.current, ({ data }) => found(data) && scanner.stop(), {
         returnDetailedScanResult: true,
         preferredCamera: "environment",
+        calculateScanRegion: (v) => ({ x: 0, y: 0, width: v.videoWidth, height: v.videoHeight }),
       });
       stop = () => scanner.destroy();
-      scanner.start().catch(() => live && failed());
+      scanner.start().then(
+        () => {
+          const track = (video.current?.srcObject as MediaStream | null)?.getVideoTracks()[0];
+          const range = (track?.getCapabilities?.() as { zoom?: Omit<Zoom, "track"> } | undefined)?.zoom;
+          if (live && track && range && range.max > range.min) setZoom({ track, ...range });
+        },
+        () => live && failed(),
+      );
     });
     return () => {
       live = false;
@@ -44,6 +60,20 @@ const Scanner = ({ onScan }: ScannerProps) => {
   return (
     <div className="flex flex-col gap-3">
       <video ref={video} muted playsInline className="aspect-square w-full rounded-xl bg-black object-cover" />
+      {zoom && (
+        <input
+          type="range"
+          aria-label={t.zoom}
+          min={zoom.min}
+          max={zoom.max}
+          step={zoom.step}
+          defaultValue={zoom.min}
+          onChange={(e) =>
+            zoom.track.applyConstraints({ advanced: [{ zoom: +e.target.value } as MediaTrackConstraintSet] }).catch(() => {})
+          }
+          className="w-full accent-primary"
+        />
+      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
