@@ -1,0 +1,14 @@
+{
+  "id": "3d47df29",
+  "ts": "2026-12-08T02:00:46+00:00",
+  "text": "pnpm exec vitest failed because pnpm package-manager signature verification could not reach the registry",
+  "tags": [
+    "pnpm",
+    "tools"
+  ],
+  "who": "agent",
+  "model": "gpt-6-luna",
+  "session": "",
+  "where": "/Users/olavassbotn/.t3/worktrees/who-do-you-know/t3-remove-imported-frie-4d3198b0ddcaaac2",
+  "branch": "t3/remove-imported-friend-lists"
+}

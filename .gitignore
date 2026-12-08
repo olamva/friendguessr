@@ -6,4 +6,3 @@ next-env.d.ts
 !.env.example
 .fb-profile/
 .fb-cache/
-.papercuts

@@ -1,0 +1,14 @@
+{
+  "id": "688348a6",
+  "ts": "2026-12-08T02:06:21+00:00",
+  "text": "git add failed because the shared worktree index could not create index.lock",
+  "tags": [
+    "git",
+    "tools"
+  ],
+  "who": "agent",
+  "model": "gpt-6-luna",
+  "session": "",
+  "where": "/Users/olavassbotn/.t3/worktrees/who-do-you-know/t3-remove-imported-frie-4d3198b0ddcaaac2",
+  "branch": "t3/remove-imported-friend-lists"
+}
