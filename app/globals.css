@@ -25,7 +25,7 @@
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
   --radius: 0.625rem;
-  --good: oklch(0.765 0.177 163.223);
+  --good: oklch(0.792 0.209 151.711);
   --bad: oklch(0.704 0.191 22.216);
 }
 
@@ -178,13 +178,26 @@
   animation: shake 0.35s ease-in-out;
 }
 
+@keyframes photo-reveal {
+  from {
+    opacity: 0;
+    filter: blur(24px);
+    transform: scale(0.8);
+  }
+}
+
+.photo-reveal {
+  animation: photo-reveal 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hop,
   .hop-shadow,
   .ballot,
   .ballot-box,
   .hourglass,
-  .shake {
+  .shake,
+  .photo-reveal {
     animation: none;
   }
   .ballot {
