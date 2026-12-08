@@ -191,15 +191,15 @@ describe("masterOverview and deleteRoom", () => {
     expect((await view(room2)).players[0].importStatus).toBe("imported");
   });
 
-  it("links players who are friends in either list", async () => {
+  it("links players who are friends in either list and counts their mutual friends", async () => {
     const list = (...ids: string[]) => JSON.stringify({ friends: ids.map((id) => ({ id, name: id })), family: [] });
-    await store.set(keys.friends("ola"), list("kari", "stranger"));
-    await store.set(keys.friends("kari"), list());
+    await store.set(keys.friends("ola"), list("kari", "per", "stranger"));
+    await store.set(keys.friends("kari"), list("stranger"));
     await store.set(keys.friends("per"), list("kari"));
     await store.set(keys.friends("lise"), list("stranger"));
 
     const { friendships } = await masterOverview();
-    expect(friendships.map((pair) => pair.join("-")).sort()).toEqual(["kari-ola", "kari-per"]);
+    expect(friendships.map((pair) => pair.join("-")).sort()).toEqual(["kari-ola-2", "kari-per-1", "ola-per-1"]);
   });
 
   it("deletes a room without deleting imported friend lists or other rooms", async () => {
