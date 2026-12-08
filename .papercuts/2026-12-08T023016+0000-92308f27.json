@@ -1,0 +1,13 @@
+{
+  "id": "92308f27",
+  "ts": "2026-12-08T02:30:16+00:00",
+  "text": "git add cannot write the task worktree index inside the shared repository metadata",
+  "tags": [
+    "git"
+  ],
+  "who": "agent",
+  "model": "gpt-6-luna",
+  "session": "",
+  "where": "/Users/olavassbotn/.t3/worktrees/who-do-you-know/t3-scraper-online-statu-315f8abd987b1091",
+  "branch": "t3/scraper-online-status"
+}

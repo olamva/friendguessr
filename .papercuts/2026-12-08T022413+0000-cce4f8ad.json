@@ -1,0 +1,13 @@
+{
+  "id": "cce4f8ad",
+  "ts": "2026-12-08T02:24:13+00:00",
+  "text": "the worktree has no installed prettier binary for the authorized format fallback",
+  "tags": [
+    "setup"
+  ],
+  "who": "agent",
+  "model": "gpt-6-luna",
+  "session": "",
+  "where": "/Users/olavassbotn/.t3/worktrees/who-do-you-know/t3-scraper-online-statu-315f8abd987b1091",
+  "branch": "t3/scraper-online-status"
+}
