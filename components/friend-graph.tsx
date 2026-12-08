@@ -68,6 +68,82 @@ const fit = (bodies: Map<string, Body>, width: number, height: number): View => 
   return { k, x: width / 2 - (k * (x0 + x1)) / 2, y: height / 2 - (k * (y0 + y1)) / 2 };
 };
 
+interface HoverCardProps {
+  player: MasterImportedPlayer;
+  partner?: MasterImportedPlayer;
+  common?: MasterOverview["shared"][number];
+  place: { below: boolean; flip: boolean };
+  friendships: number;
+  mutuals: number;
+}
+
+const HoverCard = ({ player: card, partner, common, place, friendships, mutuals }: HoverCardProps) => (
+  <div
+    className={cn(
+      "pointer-events-none absolute w-64 animate-in rounded-xl border bg-popover/95 p-3 text-xs text-popover-foreground shadow-xl shadow-black/40 backdrop-blur-md duration-150 fade-in zoom-in-95",
+      place.below ? "top-full mt-2" : "bottom-full mb-2",
+      place.flip ? "right-1/2" : "left-1/2",
+    )}
+    style={{
+      scale: "calc(1 / var(--k))",
+      transformOrigin: `${place.below ? "top" : "bottom"} ${place.flip ? "right" : "left"}`,
+    }}
+  >
+    {common && partner ? (
+      <>
+        <div className="flex items-center gap-3">
+          <div className="flex shrink-0 -space-x-3">
+            {[card, partner].map((p) => (
+              <Person key={p.id} name={p.name} photoUrl={p.photoUrl} className="size-9 ring-2 ring-popover" />
+            ))}
+          </div>
+          <p className="text-sm font-semibold tabular-nums">
+            {common[2]} felles {common[2] === 1 ? "venn" : "venner"}
+          </p>
+        </div>
+        <ul className="mt-3 flex flex-col gap-1.5">
+          {common[3].map((friend, i) => (
+            <li key={i} className="flex items-center gap-2">
+              <Person name={friend.name} photoUrl={friend.photoUrl} className="size-6 shrink-0 text-[10px]" />
+              <span className="min-w-0 flex-1 truncate">{friend.name}</span>
+              {friend.reach === 2 && (
+                <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                  <Sparkles className="size-3" />
+                  Bare dere
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+        {common[2] > common[3].length && <p className="mt-2 border-t pt-2 text-muted-foreground">og {common[2] - common[3].length} til</p>}
+      </>
+    ) : (
+      <>
+        <div className="flex items-center gap-3">
+          <Person name={card.name} photoUrl={card.photoUrl} className="size-10 shrink-0" />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{card.name}</p>
+            <p className="text-muted-foreground tabular-nums">
+              {card.friendCount} venner{card.familyCount > 0 && ` og ${card.familyCount} familie`}
+            </p>
+          </div>
+        </div>
+        <dl className="mt-3 grid grid-cols-2 gap-2">
+          {[
+            ["Venner i grafen", friendships],
+            ["Felles venn med", mutuals],
+          ].map(([label, value]) => (
+            <div key={label} className="flex flex-col-reverse rounded-lg bg-muted/60 px-2.5 py-2">
+              <dt className="text-[11px] text-muted-foreground">{label}</dt>
+              <dd className="text-lg leading-tight font-semibold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </>
+    )}
+  </div>
+);
+
 interface FriendGraphProps {
   players: MasterImportedPlayer[];
   friendships: [string, string, number][];
@@ -353,74 +429,14 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
                   </span>
                 </button>
                 {card?.id === player.id && (
-                  <div
-                    className={cn(
-                      "pointer-events-none absolute w-64 animate-in rounded-xl border bg-popover/95 p-3 text-xs text-popover-foreground shadow-xl shadow-black/40 backdrop-blur-md duration-150 fade-in zoom-in-95",
-                      hovered!.below ? "top-full mt-2" : "bottom-full mb-2",
-                      hovered!.flip ? "right-1/2" : "left-1/2",
-                    )}
-                    style={{
-                      scale: "calc(1 / var(--k))",
-                      transformOrigin: `${hovered!.below ? "top" : "bottom"} ${hovered!.flip ? "right" : "left"}`,
-                    }}
-                  >
-                    {common && partner ? (
-                      <>
-                        <div className="flex items-center gap-3">
-                          <div className="flex shrink-0 -space-x-3">
-                            {[card, partner].map((p) => (
-                              <Person key={p.id} name={p.name} photoUrl={p.photoUrl} className="size-9 ring-2 ring-popover" />
-                            ))}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold tabular-nums">
-                              {common[2]} felles {common[2] === 1 ? "venn" : "venner"}
-                            </p>
-                          </div>
-                        </div>
-                        <ul className="mt-3 flex flex-col gap-1.5">
-                          {common[3].map((friend, i) => (
-                            <li key={i} className="flex items-center gap-2">
-                              <Person name={friend.name} photoUrl={friend.photoUrl} className="size-6 shrink-0 text-[10px]" />
-                              <span className="min-w-0 flex-1 truncate">{friend.name}</span>
-                              {friend.reach === 2 && (
-                                <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
-                                  <Sparkles className="size-3" />
-                                  Bare dere
-                                </span>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                        {common[2] > common[3].length && (
-                          <p className="mt-2 border-t pt-2 text-muted-foreground">og {common[2] - common[3].length} til</p>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        <div className="flex items-center gap-3">
-                          <Person name={card.name} photoUrl={card.photoUrl} className="size-10 shrink-0" />
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold">{card.name}</p>
-                            <p className="text-muted-foreground tabular-nums">
-                              {card.friendCount} venner{card.familyCount > 0 && ` og ${card.familyCount} familie`}
-                            </p>
-                          </div>
-                        </div>
-                        <dl className="mt-3 grid grid-cols-2 gap-2">
-                          {[
-                            ["Venner i grafen", count(friendships, card.id)],
-                            ["Felles venn med", count(mutuals, card.id)],
-                          ].map(([label, value]) => (
-                            <div key={label} className="flex flex-col-reverse rounded-lg bg-muted/60 px-2.5 py-2">
-                              <dt className="text-[11px] text-muted-foreground">{label}</dt>
-                              <dd className="text-lg leading-tight font-semibold tabular-nums">{value}</dd>
-                            </div>
-                          ))}
-                        </dl>
-                      </>
-                    )}
-                  </div>
+                  <HoverCard
+                    player={card}
+                    partner={partner}
+                    common={common}
+                    place={hovered!}
+                    friendships={count(friendships, card.id)}
+                    mutuals={count(mutuals, card.id)}
+                  />
                 )}
               </div>
             </div>

@@ -6,8 +6,9 @@ import { cn } from "cn";
 import { castVote, saved, usePlayer, useRoom } from "@/lib/client";
 import { fullPhoto } from "@/lib/facebook";
 import type { RoomView } from "@/lib/types";
-import { BallotDrop, Board, CastButton, Mystery, PlayerName, Podium, Presenters, StackingShapes, voteCounts } from "@/components/game";
+import { BallotDrop, Board, CastButton, Mystery, PlayerName, Podium, Presenters, voteCounts } from "@/components/game";
 import { JoinPicker, OnStage } from "@/components/player";
+import { StackingShapes } from "@/components/stacking-shapes";
 import { Button } from "@/components/ui/button";
 
 interface WaitingProps {

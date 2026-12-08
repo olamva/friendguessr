@@ -20,10 +20,69 @@ interface JoinPickerProps {
   heading?: boolean;
 }
 
+interface JoinHeadingProps {
+  room: RoomView;
+  ended: boolean;
+}
+
+const JoinHeading = ({ room, ended }: JoinHeadingProps) => {
+  const joined = room.players.filter((p) => room.claimed.includes(p.id));
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-8 py-8 text-center">
+      <div className="flex flex-col gap-3">
+        <h1 className="text-5xl font-black tracking-tight">Hvem er du?</h1>
+        {ended && <p className="text-balance text-muted-foreground">Spillet er ferdig.</p>}
+      </div>
+      <div className="flex flex-col items-center gap-3">
+        <div className="flex -space-x-3">
+          {joined.length > 0
+            ? joined
+                .slice(0, 5)
+                .map((p) => <Person key={p.id} name={p.name} photoUrl={p.photoUrl} className="size-14 ring-4 ring-background" />)
+            : [0, 1, 2].map((i) => (
+                <span key={i} className="size-14 rounded-full border-2 border-dashed border-muted-foreground/40 bg-background" />
+              ))}
+        </div>
+        <span className="text-sm text-muted-foreground">
+          {joined.length > 0 ? `${joined.length} ${joined.length === 1 ? "spiller" : "spillere"} er med` : "Ingen er med ennå"}
+        </span>
+      </div>
+    </div>
+  );
+};
+
+interface FreePlayersProps {
+  room: RoomView;
+  free: RoomView["players"];
+  open: boolean;
+  heading: boolean;
+  pending: boolean;
+  join: (name: string, url: string) => void;
+}
+
+const FreePlayers = ({ room, free, open, heading, pending, join }: FreePlayersProps) => (
+  <section className={cn("flex flex-col gap-4", heading && "flex-col-reverse")}>
+    {open && <Or>{heading ? "Eller søk" : "Eller velg navnet ditt"}</Or>}
+    <div className={cn("divide-y divide-border overflow-y-auto rounded-xl border bg-card/50", !heading && "max-h-60")}>
+      {free.map((p) => (
+        <button
+          key={p.id}
+          type="button"
+          className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-base transition-colors hover:bg-muted/60 active:bg-muted disabled:pointer-events-none disabled:opacity-50"
+          disabled={pending}
+          onClick={() => join(p.name, p.profileUrl)}
+        >
+          <PlayerName room={room} id={p.id} className="font-medium" />
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+        </button>
+      ))}
+    </div>
+  </section>
+);
+
 export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) => {
   const open = room.phase !== "finished";
   const free = room.players.filter((p) => !room.claimed.includes(p.id));
-  const joined = room.players.filter((p) => room.claimed.includes(p.id));
   const [search, setSearch] = useState("");
   const [found, setFound] = useState<{ query: string; people: Friend[] }>();
   const [listOpen, setListOpen] = useState(false);
@@ -58,28 +117,7 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
 
   return (
     <div className={cn("flex flex-col gap-6", heading && "flex-1")}>
-      {heading && (
-        <div className="flex flex-1 flex-col items-center justify-center gap-8 py-8 text-center">
-          <div className="flex flex-col gap-3">
-            <h1 className="text-5xl font-black tracking-tight">Hvem er du?</h1>
-            {!open && !free.length && <p className="text-balance text-muted-foreground">Spillet er ferdig.</p>}
-          </div>
-          <div className="flex flex-col items-center gap-3">
-            <div className="flex -space-x-3">
-              {joined.length > 0
-                ? joined
-                    .slice(0, 5)
-                    .map((p) => <Person key={p.id} name={p.name} photoUrl={p.photoUrl} className="size-14 ring-4 ring-background" />)
-                : [0, 1, 2].map((i) => (
-                    <span key={i} className="size-14 rounded-full border-2 border-dashed border-muted-foreground/40 bg-background" />
-                  ))}
-            </div>
-            <span className="text-sm text-muted-foreground">
-              {joined.length > 0 ? `${joined.length} ${joined.length === 1 ? "spiller" : "spillere"} er med` : "Ingen er med ennå"}
-            </span>
-          </div>
-        </div>
-      )}
+      {heading && <JoinHeading room={room} ended={!open && !free.length} />}
       {(open || error) && (
         <div className={cn("flex flex-col gap-4", heading && "order-last flex-col-reverse")}>
           {open && (
@@ -152,25 +190,7 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
           )}
         </div>
       )}
-      {free.length > 0 && (
-        <section className={cn("flex flex-col gap-4", heading && "flex-col-reverse")}>
-          {open && <Or>{heading ? "Eller søk" : "Eller velg navnet ditt"}</Or>}
-          <div className={cn("divide-y divide-border overflow-y-auto rounded-xl border bg-card/50", !heading && "max-h-60")}>
-            {free.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-base transition-colors hover:bg-muted/60 active:bg-muted disabled:pointer-events-none disabled:opacity-50"
-                disabled={pending}
-                onClick={() => join(p.name, p.profileUrl)}
-              >
-                <PlayerName room={room} id={p.id} className="font-medium" />
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      {free.length > 0 && <FreePlayers room={room} free={free} open={open} heading={heading} pending={pending} join={join} />}
     </div>
   );
 };
