@@ -376,6 +376,40 @@ describe("admin newRoom", () => {
     expect(restart.status).toBe(400);
   });
 
+  it("keeps each round and the total when the same players play again", async () => {
+    const turn = (votes: Record<string, string>) => ({
+      id: crypto.randomUUID(),
+      tiebreak: false,
+      speakers: ["ola", "kari"],
+      ownerId: "ola",
+      mystery: { id: crypto.randomUUID(), name: "Mystery" },
+      status: "revealed" as const,
+      manualVotes: {},
+      votes,
+    });
+    await track(
+      makeRoom("AGIN", {
+        phase: "finished",
+        players: ["ola", "kari", "per"].map((id) => ({ id, name: id, profileUrl: `https://fb/${id}` })),
+        turns: [turn({ per: "ola" })],
+      }),
+    );
+    await postAdmin("AGIN", "key-AGIN", { action: "newGame" });
+    const room = (await loadRoom("AGIN"))!;
+    room.turns = [turn({ per: "kari" }), turn({ per: "kari" })];
+    room.phase = "finished";
+    await saveRoom(room);
+
+    const result = await view(room);
+    expect(result.rounds).toEqual([{ ola: 1, per: 1 }]);
+    expect(result.points).toEqual({ kari: 2 });
+    expect(result.total).toEqual({
+      points: { ola: 1, kari: 2, per: 1 },
+      ranking: ["kari", "ola", "per"],
+      places: { ola: 2, kari: 1, per: 2 },
+    });
+  });
+
   it("rejects newRoom before the game is finished", async () => {
     await track(makeRoom("OPEN", { phase: "playing" }));
     const res = await postAdmin("OPEN", "key-OPEN", { action: "newRoom" });

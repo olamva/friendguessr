@@ -119,6 +119,7 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
       current: 0,
       tiebreakPoints: {},
       usedMysteries,
+      rounds: [...(room.rounds ?? []), scoreboard(room.turns)],
     });
   },
   newRoom: async (room) => {
