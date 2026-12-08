@@ -3,7 +3,7 @@
 import { Check, ChevronRight, Mic, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "cn";
-import { profileUrlOf } from "@/lib/facebook";
+import { profileUrlOf, SUGGESTION_PAGE } from "@/lib/facebook";
 import { deviceId, post } from "@/lib/client";
 import { useT } from "@/lib/lang";
 import type { Friend, RoomView } from "@/lib/types";
@@ -88,6 +88,7 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
   const open = room.phase !== "finished";
   const free = room.players.filter((p) => !room.claimed.includes(p.id));
   const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(SUGGESTION_PAGE);
   const [found, setFound] = useState<{ query: string; people: Friend[] }>();
   const [listOpen, setListOpen] = useState(false);
   const [profileUrl, setProfileUrl] = useState("");
@@ -96,14 +97,14 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/rooms/${room.code}/people?q=${encodeURIComponent(search)}`)
+    fetch(`/api/rooms/${room.code}/people?q=${encodeURIComponent(search)}&limit=${limit}`)
       .then((r) => r.json())
       .then(
         (people: Friend[]) => live && setFound({ query: search, people }),
         () => {},
       );
     return () => void (live = false);
-  }, [room.code, search]);
+  }, [room.code, search, limit]);
 
   const matches = found?.people ?? [];
   const notFound = search.trim().length > 1 && found?.query === search && !matches.length;
@@ -132,7 +133,9 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
               value={null}
               onValueChange={(f: Friend | null) => f && join(f.name, profileUrlOf(f.id))}
               inputValue={search}
-              onInputValueChange={(value, { reason }) => reason !== "input-clear" && [setSearch(value), setError(undefined)]}
+              onInputValueChange={(value, { reason }) =>
+                reason !== "input-clear" && [setSearch(value), setLimit(SUGGESTION_PAGE), setError(undefined)]
+              }
               open={listOpen && matches.length > 0}
               onOpenChange={setListOpen}
               autoHighlight
@@ -150,7 +153,7 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
                 </InputGroupAddon>
               </ComboboxInput>
               <ComboboxContent side={heading ? "top" : "bottom"}>
-                <ComboboxList>
+                <ComboboxList onEndReached={() => matches.length >= limit && setLimit(limit + SUGGESTION_PAGE)}>
                   {(f: Friend) => (
                     <ComboboxItem key={f.id} value={f} className="min-h-12 text-base">
                       <Person name={f.name} photoUrl={f.photoUrl} className="size-8" />

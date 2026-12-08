@@ -59,6 +59,8 @@ export const profilePage = (profileUrl: string, section: string) => {
 
 export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+export const SUGGESTION_PAGE = 20;
+
 export const nameMatches = (name: string, query: string) =>
   fold(query)
     .split(/\s+/)
