@@ -1,0 +1,14 @@
+{
+  "id": "7abbb161",
+  "ts": "2026-12-08T02:07:38+00:00",
+  "text": "production preview server could not bind loopback ports in the sandbox",
+  "tags": [
+    "preview",
+    "tools"
+  ],
+  "who": "agent",
+  "model": "gpt-6-luna",
+  "session": "",
+  "where": "/Users/olavassbotn/.t3/worktrees/who-do-you-know/t3-remove-imported-frie-4d3198b0ddcaaac2",
+  "branch": "t3/remove-imported-friend-lists"
+}
