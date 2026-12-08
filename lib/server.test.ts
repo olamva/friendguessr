@@ -327,6 +327,13 @@ describe("claim", () => {
     expect(await claim("CLAM", "ola", "phone-a")).toBe(true);
     expect((await view((await loadRoom("CLAM"))!)).claimed).toEqual(["ola"]);
   });
+
+  it("keeps a phone on its first player", async () => {
+    await track(withHost("LOCK"));
+    expect(await claim("LOCK", "ola", "phone-a")).toBe(true);
+    expect(await claim("LOCK", "kari", "phone-a")).toBe(false);
+    expect((await view((await loadRoom("LOCK"))!)).claimed).toEqual(["ola"]);
+  });
 });
 
 const postAdmin = (code: string, adminKey: string, body: Record<string, unknown>) =>

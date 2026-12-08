@@ -5,19 +5,16 @@ import { use } from "react";
 import { usePlayer, useRoom } from "@/lib/client";
 import { useT } from "@/lib/lang";
 import type { RoomView } from "@/lib/types";
-import { Board, CastButton, HomeButton, Loading, PlayerName, Podium, RoomMissing } from "@/components/game";
+import { Board, CastButton, HomeButton, Loading, Podium, RoomMissing } from "@/components/game";
 import { JoinPicker, PlayerTurn, Waiting } from "@/components/player";
 import { StackingShapes } from "@/components/stacking-shapes";
 import { Button } from "@/components/ui/button";
 
 interface PlayHeaderProps {
   room: RoomView;
-  playerId: string | null;
-  canChange: boolean;
-  onLeave: () => void;
 }
 
-const PlayHeader = ({ room, playerId, canChange, onLeave }: PlayHeaderProps) => {
+const PlayHeader = ({ room }: PlayHeaderProps) => {
   const t = useT();
   return (
     <header className="flex h-12 items-center gap-2">
@@ -34,16 +31,6 @@ const PlayHeader = ({ room, playerId, canChange, onLeave }: PlayHeaderProps) => 
         <Monitor /> {t.tvView}
       </Button>
       <CastButton code={room.code} />
-      {playerId && (
-        <div className="flex min-w-0 items-center gap-1">
-          <PlayerName room={room} id={playerId} className="font-medium" />
-          {canChange && (
-            <Button variant="ghost" size="lg" className="h-11 text-base text-muted-foreground" onClick={onLeave}>
-              {t.change}
-            </Button>
-          )}
-        </div>
-      )}
     </header>
   );
 };
@@ -56,17 +43,16 @@ const PlayPage = ({ params }: PlayPageProps) => {
   const t = useT();
   const { code } = use(params);
   const { room, error, missing } = useRoom(code);
-  const { ready, playerId, join, leave } = usePlayer(code, room);
+  const { ready, playerId, join } = usePlayer(code, room);
 
   if (!ready) return null;
   const closed = missing && room?.phase === "lobby" && !!playerId;
   if (missing && !closed) return <RoomMissing code={code} />;
   if (!room) return <Loading error={error} />;
-  const live = room.phase === "playing" || room.phase === "leaderboard";
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <PlayHeader room={room} playerId={playerId} canChange={!live && !closed} onLeave={leave} />
+      <PlayHeader room={room} />
       {error && <p className="text-center text-sm text-destructive">{error}</p>}
       {!playerId ? (
         <JoinPicker room={room} onJoin={join} heading />
