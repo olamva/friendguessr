@@ -62,7 +62,7 @@ const Home = () => {
     const room = await post<{ code: string; adminKey: string }>("/api/rooms", {}).catch(() => undefined);
     if (!room) return setCreating(false);
     saved.set(`admin:${room.code}`, room.adminKey);
-    router.push(`/admin/${room.code}`);
+    router.push(`/present/${room.code}`);
   };
 
   return (
