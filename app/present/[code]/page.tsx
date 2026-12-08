@@ -244,7 +244,7 @@ const PresentPage = ({ params }: PresentPageProps) => {
           <span className="font-mono font-semibold tracking-widest">{room.code}</span>
           {adminKey && (
             <Button variant="outline" size="xl" nativeButton={false} render={<a href={`/admin/${room.code}`} />}>
-              <Smartphone /> Vert
+              <Smartphone /> Host
             </Button>
           )}
         </header>
