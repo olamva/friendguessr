@@ -75,6 +75,7 @@ interface LobbyProps extends ViewProps {
 
 const Lobby = ({ room, adminKey }: LobbyProps) => {
   const origin = useOrigin();
+  const joinUrl = `${origin.replace(/^https?:\/\//, "")}/play/`;
   const count = room.players.length;
   const layout =
     count > 12
@@ -86,11 +87,16 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
   const rows = Array.from({ length: Math.ceil(count / perRow) }, (_, r) => room.players.slice(r * perRow, (r + 1) * perRow));
   return (
     <div className="grid flex-1 grid-cols-[auto_1fr] items-center gap-24">
-      <Card className="w-120">
+      <Card className="w-120 text-[length:inherit]">
         <CardContent className="flex flex-col items-center gap-6">
           {origin ? <Qr url={`${origin}/play/${room.code}`} className="size-100" /> : <div className="size-100" />}
-          <div className={cn("flex flex-col items-center gap-1", !origin && "invisible")}>
-            <span className="font-mono text-[1.5em] break-all text-muted-foreground">{origin.replace(/^https?:\/\//, "")}/play/</span>
+          <div className={cn("flex w-full flex-col items-center gap-1 @container", !origin && "invisible")}>
+            <span
+              className="font-mono whitespace-nowrap text-muted-foreground"
+              style={{ fontSize: `min(1.5em, calc(100cqi / ${joinUrl.length * 0.62}))` }}
+            >
+              {joinUrl}
+            </span>
             <span className="font-mono text-[6em] font-semibold tracking-[0.2em]">{room.code}</span>
           </div>
         </CardContent>
