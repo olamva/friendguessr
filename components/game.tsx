@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowLeft, Cast, Hourglass, Loader2, SearchX, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Cast, Hourglass, Loader2, Maximize2, SearchX, SlidersHorizontal, X } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "cn";
-import { nameOf, voterIds } from "@/lib/client";
+import { nameOf, saved, voterIds } from "@/lib/client";
 import { hasPhoto } from "@/lib/facebook";
 import { places as placesOf, rank } from "@/lib/game";
 import { useT } from "@/lib/lang";
@@ -66,11 +66,23 @@ export const Person = ({ name, photoUrl, className }: PersonProps) => {
 export const Mystery = ({ name, photoUrl, className }: PersonProps) => {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [hint, setHint] = useState(false);
+  useEffect(() => setHint(!saved.get("photoHint")), []);
   if (!hasPhoto(photoUrl)) return <Person name={name} photoUrl={photoUrl} className={className} />;
   return (
     <>
-      <button type="button" aria-label={t.fullscreen} className="rounded-full" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        aria-label={t.fullscreen}
+        className="relative rounded-full"
+        onClick={() => [setOpen(true), saved.set("photoHint", "1")]}
+      >
         <Person name={name} photoUrl={photoUrl} className={className} />
+        {hint && (
+          <span className="absolute -bottom-2 left-1/2 flex -translate-x-1/2 animate-in items-center gap-1.5 rounded-full bg-background/90 px-3 py-1.5 text-xs font-medium whitespace-nowrap shadow-lg ring-1 ring-foreground/15 backdrop-blur-sm delay-700 duration-500 fill-mode-both fade-in slide-in-from-bottom-1">
+            <Maximize2 className="size-3.5" /> {t.photoHint}
+          </span>
+        )}
       </button>
       {open &&
         createPortal(
@@ -78,7 +90,7 @@ export const Mystery = ({ name, photoUrl, className }: PersonProps) => {
             type="button"
             aria-label={t.closePhoto}
             className="fixed inset-0 z-50 grid animate-in place-items-center bg-black/95 p-4 duration-200 fade-in"
-            onClick={() => setOpen(false)}
+            onClick={() => [setOpen(false), setHint(false)]}
           >
             <img
               src={photoUrl}
@@ -86,6 +98,11 @@ export const Mystery = ({ name, photoUrl, className }: PersonProps) => {
               referrerPolicy="no-referrer"
               className="max-h-full max-w-full animate-in rounded-xl object-contain duration-300 zoom-in-90"
             />
+            {hint && (
+              <span className="absolute bottom-[max(2rem,env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 animate-in items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-medium whitespace-nowrap text-white ring-1 ring-white/15 backdrop-blur-md delay-500 duration-500 fill-mode-both fade-in slide-in-from-bottom-2">
+                <X className="size-4" /> {t.closeHint}
+              </span>
+            )}
           </button>,
           document.body,
         )}
