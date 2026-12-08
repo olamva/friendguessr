@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { buildTiebreak, buildTurns, pickMystery, places, publicTurn, scoreboard, tiebreakWinner, tiedGroup, unplayed } from "./game";
+import {
+  buildTiebreak,
+  buildTurns,
+  pickMystery,
+  places,
+  publicTurn,
+  rerollMystery,
+  scoreboard,
+  tiebreakWinner,
+  tiedGroup,
+  unplayed,
+} from "./game";
 import type { Friend, FriendData, Player, Turn } from "./types";
 
 const player = (id: string, name: string): Player => ({ id, name, profileUrl: `https://www.facebook.com/${id}` });
@@ -157,6 +168,25 @@ describe("places", () => {
     const points = { a: 5, b: 5, c: 5, d: 1 };
     expect(places(["a", "b", "c", "d"], points, {})).toEqual({ a: 1, b: 1, c: 1, d: 4 });
     expect(places(["a", "b", "c", "d"], points, { b: -2, c: -1 })).toEqual({ a: 1, c: 2, b: 3, d: 4 });
+  });
+});
+
+describe("rerollMystery", () => {
+  const current: Turn = { ...revealed("ola", {}), status: "intro", mystery: friend("now", "Tor Lund") };
+  const history = [{ ...revealed("ola", {}), mystery: friend("old", "Liv Aas") }, current];
+
+  it("picks another friend of the same owner and skips the current and earlier mysteries", () => {
+    const all = { ola: data([friend("now", "Tor Lund"), friend("old", "Liv Aas"), friend("new", "Siv Berg")]) };
+    expect(rerollMystery(current, [ola, kari], all, history)).toMatchObject({ ownerId: "ola", mystery: { id: "new" } });
+  });
+
+  it("moves the mystery to the rival when the owner has no other friend", () => {
+    const all = { ola: data([friend("now", "Tor Lund")]), kari: data([friend("new", "Siv Berg")]) };
+    expect(rerollMystery(current, [ola, kari], all, history)).toMatchObject({ ownerId: "kari", mystery: { id: "new" } });
+  });
+
+  it("refuses when no speaker has another friend", () => {
+    expect(() => rerollMystery(current, [ola, kari], { ola: data([friend("now", "Tor Lund")]) }, history)).toThrow();
   });
 });
 
