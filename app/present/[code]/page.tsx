@@ -9,7 +9,7 @@ import { nameOf, saved, scrapeCommand, useAdminKey, useFriends, useRoom, useScra
 import { fullPhoto } from "@/lib/facebook";
 import { useT } from "@/lib/lang";
 import type { RoomView } from "@/lib/types";
-import { Board, Hop, Loading, MissingVoters, Person, Podium, Qr, RoomMissing, voteCounts } from "@/components/game";
+import { Board, Hop, Loading, MissingVoters, Person, Podium, Qr, RoomMissing, squircle, voteCounts } from "@/components/game";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -132,7 +132,7 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
           <div className="flex gap-8">
             {[0, 1, 2].map((i) => (
               <Hop key={i} index={i}>
-                <div className="size-36 rounded-[30%] bg-muted" />
+                <div className="size-36 rounded-full bg-muted" />
               </Hop>
             ))}
           </div>
@@ -196,7 +196,7 @@ const Turn = ({ room }: ViewProps) => {
           key={turn.mystery.photoUrl}
           name={turn.mystery.name}
           photoUrl={fullPhoto(turn.mystery.photoUrl)}
-          className={cn("size-120 [&_[data-slot=avatar-fallback]]:text-[6em]", turn.mystery.photoUrl && "photo-reveal")}
+          className={cn(squircle, "size-120 [&_[data-slot=avatar-fallback]]:text-[6em]", turn.mystery.photoUrl && "photo-reveal")}
         />
         <div className="relative w-full text-[3.75em] md:h-[1lh]">
           <h1 className="inset-x-0 top-0 text-center font-semibold tracking-tight text-balance md:absolute">{turn.mystery.name}</h1>

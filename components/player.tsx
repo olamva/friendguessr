@@ -7,7 +7,7 @@ import { fullPhoto, profileUrlOf, searchByName, SUGGESTION_PAGE } from "@/lib/fa
 import { castVote, deviceId, post, saved } from "@/lib/client";
 import { useT } from "@/lib/lang";
 import type { Friend, RoomView } from "@/lib/types";
-import { BallotDrop, HomeButton, Mystery, Person, PlayerName, Presenters, voteCounts } from "@/components/game";
+import { BallotDrop, Mystery, Person, PlayerName, Presenters, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,19 +22,14 @@ interface JoinPickerProps {
 
 interface JoinHeadingProps {
   room: RoomView;
-  ended: boolean;
 }
 
-const JoinHeading = ({ room, ended }: JoinHeadingProps) => {
+const JoinHeading = ({ room }: JoinHeadingProps) => {
   const t = useT();
   const joined = room.players.filter((p) => room.claimed.includes(p.id));
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-8 py-8 text-center">
-      <div className="flex flex-col gap-3">
-        <h1 className="text-5xl font-black tracking-tight">{t.whoAreYou}</h1>
-        {ended && <p className="text-balance text-muted-foreground">{t.gameOver}</p>}
-      </div>
-      {ended && <HomeButton />}
+      <h1 className="text-5xl font-black tracking-tight">{t.whoAreYou}</h1>
       <div className="flex flex-col items-center gap-3">
         <div className="flex -space-x-3">
           {joined.length > 0
@@ -42,7 +37,7 @@ const JoinHeading = ({ room, ended }: JoinHeadingProps) => {
                 .slice(0, 5)
                 .map((p) => <Person key={p.id} name={p.name} photoUrl={p.photoUrl} className="size-14 ring-4 ring-background" />)
             : [0, 1, 2].map((i) => (
-                <span key={i} className="size-14 rounded-[30%] border-2 border-dashed border-muted-foreground/40 bg-background" />
+                <span key={i} className="size-14 rounded-full border-2 border-dashed border-muted-foreground/40 bg-background" />
               ))}
         </div>
         <span className="text-sm text-muted-foreground">{joined.length > 0 ? t.playersJoined(joined.length) : t.nobodyJoined}</span>
@@ -131,7 +126,7 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
 
   return (
     <div className={cn("flex flex-col gap-6", heading && "flex-1")}>
-      {heading && <JoinHeading room={room} ended={!open && !free.length} />}
+      {heading && <JoinHeading room={room} />}
       <div className={cn("flex flex-col gap-4", heading && "flex-col-reverse")}>
         {(open || people.length > 0) && (
           <div

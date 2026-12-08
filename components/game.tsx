@@ -79,12 +79,14 @@ const Coach = ({ className, children }: CoachProps) => (
   </span>
 );
 
+export const squircle = "rounded-[30%] after:rounded-[30%] *:rounded-[30%]";
+
 export const Mystery = ({ name, photoUrl, className }: PersonProps) => {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [hint, setHint] = useState(false);
   useEffect(() => setHint(!saved.get("photoHint")), []);
-  if (!hasPhoto(photoUrl)) return <Person name={name} photoUrl={photoUrl} className={className} />;
+  if (!hasPhoto(photoUrl)) return <Person name={name} photoUrl={photoUrl} className={cn(squircle, className)} />;
   return (
     <>
       <button
@@ -94,7 +96,7 @@ export const Mystery = ({ name, photoUrl, className }: PersonProps) => {
         onClick={() => [setOpen(true), saved.set("photoHint", "1")]}
       >
         <span className="relative rounded-[30%]">
-          <Person name={name} photoUrl={photoUrl} className={className} />
+          <Person name={name} photoUrl={photoUrl} className={cn(squircle, className)} />
           {hint && <span className="coach-pulse pointer-events-none absolute -inset-1.5 rounded-[32%] ring-2 ring-foreground" />}
         </span>
         {hint && <Coach className="relative text-center before:left-1/2 before:-translate-x-1/2">{t.photoHint}</Coach>}
@@ -384,11 +386,11 @@ export const Board = ({ room, highlight, className }: BoardProps) => {
                 </TableCell>
                 {rounds.map((round, i) => (
                   <TableCell key={i} className="w-[2.5em] text-right text-muted-foreground tabular-nums">
-                    {round[id] ?? 0}
+                    {t.score(round[id] ?? 0)}
                   </TableCell>
                 ))}
                 <TableCell className={cn("text-right font-semibold tabular-nums", room.total ? "w-[3.5em]" : "w-[3em]")}>
-                  {points[id] ?? 0}
+                  {t.score(points[id] ?? 0)}
                 </TableCell>
               </TableRow>
             ))}
@@ -447,7 +449,7 @@ export const Podium = ({ room, highlight, className }: BoardProps) => {
                   id === highlight && "bg-secondary",
                 )}
               >
-                <span className="text-[1.5em] leading-tight font-semibold tabular-nums">{points[id] ?? 0}</span>
+                <span className="text-[1.5em] leading-tight font-semibold tabular-nums">{t.score(points[id] ?? 0)}</span>
                 <span className="text-[0.6em] text-muted-foreground">{t.pointsLabel}</span>
               </div>
             </div>

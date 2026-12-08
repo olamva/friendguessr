@@ -54,7 +54,14 @@ const PlayPage = ({ params }: PlayPageProps) => {
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <PlayHeader room={room} />
       {error && <p className="text-center text-sm text-destructive">{error}</p>}
-      {!playerId ? (
+      {!playerId && room.phase === "finished" ? (
+        <div className="flex flex-col gap-6 pt-6">
+          <h1 className="text-center text-3xl font-black tracking-tight">{t.gameOver}</h1>
+          <Podium room={room} className="text-lg" />
+          <Board room={room} className="text-lg" />
+          <HomeButton />
+        </div>
+      ) : !playerId ? (
         <JoinPicker room={room} onJoin={join} heading />
       ) : room.phase === "lobby" ? (
         <Waiting title={closed ? t.roomClosedTitle : t.youAreIn} visual={<StackingShapes broken={closed} />}>

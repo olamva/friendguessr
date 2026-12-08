@@ -137,7 +137,9 @@ export const view = async (room: Room): Promise<RoomView> => {
   const points = scoreboard(room.turns);
   const ids = room.players.map((p) => p.id);
   const rounds = room.rounds ?? [];
-  const total = Object.fromEntries(ids.map((id) => [id, [...rounds, points].reduce((sum, round) => sum + (round[id] ?? 0), 0)]));
+  const total = Object.fromEntries(
+    ids.map((id) => [id, Math.round([...rounds, points].reduce((sum, round) => sum + (round[id] ?? 0), 0) * 100) / 100]),
+  );
   return {
     code: room.code,
     phase: room.phase,

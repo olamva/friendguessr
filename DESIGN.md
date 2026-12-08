@@ -64,7 +64,7 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 ## Scoring
 
-- A player on stage gets 1 point for each vote they receive. On an extra turn, the votes give the extra player no points, so an odd player count gives nobody an advantage.
+- A player on stage gets the average number of votes they received on each of their stage turns. A player with an extra turn gets the average of both turns, so an odd player count gives nobody an advantage. Scores show with one decimal.
 - A voter gets 1 point for each correct guess.
 
 ## Final result
