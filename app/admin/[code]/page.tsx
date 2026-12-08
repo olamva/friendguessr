@@ -77,13 +77,11 @@ const RemoveButton = ({ room, id, disabled, onRemove }: RemoveButtonProps) => {
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t.removeNow(name)}</AlertDialogTitle>{" "}
+          <AlertDialogTitle>{t.removeNow(name)}</AlertDialogTitle>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel size="lg" className="h-11">
-            {t.cancel}
-          </AlertDialogCancel>
-          <AlertDialogAction variant="destructive" size="lg" className="h-11" onClick={onRemove}>
+          <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={onRemove}>
             {t.removeAction}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -355,10 +353,8 @@ const AdminHeader = ({ room, act, code, playerId, onJoin }: AdminHeaderProps) =>
               <AlertDialogTitle>{t.endGameNow}</AlertDialogTitle>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel size="lg" className="h-11">
-                {t.cancel}
-              </AlertDialogCancel>
-              <AlertDialogAction variant="destructive" size="lg" className="h-11" onClick={() => act("end")}>
+              <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={() => act("end")}>
                 {t.endGame}
               </AlertDialogAction>
             </AlertDialogFooter>
