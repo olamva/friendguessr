@@ -132,15 +132,18 @@ const GamesTable = ({ games, deletingCode, onDelete }: GamesTableProps) => (
 
 interface ImportedTableProps {
   players: MasterImportedPlayer[];
+  deletingId?: string;
+  onDelete: (id: string) => void;
 }
 
-const ImportedTable = ({ players }: ImportedTableProps) => (
+const ImportedTable = ({ players, deletingId, onDelete }: ImportedTableProps) => (
   <Table>
     <TableHeader>
       <TableRow>
         <TableHead className="pl-0">Spiller</TableHead>
         <TableHead className="text-right">Venner</TableHead>
         <TableHead className="pr-0 text-right">Familie</TableHead>
+        <TableHead />
       </TableRow>
     </TableHeader>
     <TableBody>
@@ -154,6 +157,33 @@ const ImportedTable = ({ players }: ImportedTableProps) => (
           </TableCell>
           <TableCell className="text-right tabular-nums">{player.friendCount}</TableCell>
           <TableCell className="pr-0 text-right text-muted-foreground tabular-nums">{player.familyCount}</TableCell>
+          <TableCell className="w-10 p-0 text-right">
+            <AlertDialog>
+              <AlertDialogTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Slett vennelisten til ${player.name}`}
+                    disabled={deletingId === player.id}
+                  />
+                }
+              >
+                <Trash2 />
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Slette vennelisten til {player.name}?</AlertDialogTitle>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel size="lg">Avbryt</AlertDialogCancel>
+                  <AlertDialogAction variant="destructive" size="lg" onClick={() => onDelete(player.id)}>
+                    Slett
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </TableCell>
         </TableRow>
       ))}
     </TableBody>
@@ -192,6 +222,7 @@ const MasterAdminPage = () => {
   const [masterKey, setMasterKey] = useState<string | null>();
   const [attempt, setAttempt] = useState(0);
   const [deletingCode, setDeletingCode] = useState<string>();
+  const [deletingPlayerId, setDeletingPlayerId] = useState<string>();
 
   useEffect(() => {
     const fromLink = location.hash.slice(1);
@@ -230,6 +261,23 @@ const MasterAdminPage = () => {
     }
   };
 
+  const removeImportedList = async (id: string) => {
+    setDeletingPlayerId(id);
+    try {
+      const res = await fetch(`/api/admin/friends/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: masterKey ? { "x-admin-key": masterKey } : undefined,
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Kunne ikke slette vennelisten.");
+      toast.success("Venneliste slettet");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setDeletingPlayerId(undefined);
+    }
+  };
+
   if (masterKey === undefined) return null;
   if (error?.status === 403) return <MasterKeyForm error={attempt > 0 || masterKey ? error.message : undefined} onSave={submitKey} />;
   if (!overview) return <main className="grid min-h-dvh place-items-center text-muted-foreground">{error?.message ?? "…"}</main>;
@@ -261,7 +309,7 @@ const MasterAdminPage = () => {
         {overview.importedPlayers.length === 0 ? (
           <p className="text-sm text-muted-foreground">Ingen importerte vennelister.</p>
         ) : (
-          <ImportedTable players={overview.importedPlayers} />
+          <ImportedTable players={overview.importedPlayers} deletingId={deletingPlayerId} onDelete={removeImportedList} />
         )}
       </section>
     </main>

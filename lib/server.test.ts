@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DELETE as deleteImportedFriendListRoute } from "../app/api/admin/friends/[id]/route";
 import { POST as adminPost } from "../app/api/rooms/[code]/admin/route";
 import { claim, deleteRoom, keys, loadRoom, masterAuthError, masterOverview, saveRoom, view } from "./server";
 import { store } from "./store";
@@ -56,6 +57,30 @@ describe("masterAuthError", () => {
 });
 
 describe("masterOverview and deleteRoom", () => {
+  it("deletes one imported friend list and preserves other stored data", async () => {
+    env.MASTER_ADMIN_KEY = "master-key";
+    await track(makeRoom("KEEP"));
+    await store.set(keys.me(), JSON.stringify([{ id: "host", name: "Host" }]));
+    await store.set(keys.friends("ola"), JSON.stringify({ name: "Ola", friends: [], family: [] }));
+    await store.set(keys.friends("kari"), JSON.stringify({ name: "Kari", friends: [], family: [] }));
+
+    const denied = await deleteImportedFriendListRoute(new Request("http://localhost/api/admin/friends/ola", { method: "DELETE" }), {
+      params: Promise.resolve({ id: "ola" }),
+    });
+    expect(denied.status).toBe(403);
+
+    const response = await deleteImportedFriendListRoute(
+      new Request("http://localhost/api/admin/friends/ola", { method: "DELETE", headers: { "x-admin-key": "master-key" } }),
+      { params: Promise.resolve({ id: "ola" }) },
+    );
+
+    expect(response.status).toBe(200);
+    expect(await store.get(keys.friends("ola"))).toBeNull();
+    expect(await store.get(keys.friends("kari"))).not.toBeNull();
+    expect(await store.get(keys.me())).not.toBeNull();
+    expect(await loadRoom("KEEP")).toBeDefined();
+  });
+
   it("hides idle lobbies and returns non-idle games ordered by phase", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
