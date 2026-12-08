@@ -109,21 +109,18 @@ const Vote = ({ room, voterId }: VoteProps) => {
   );
 };
 
-const votesLabel = (n: number) => `${n} ${n === 1 ? "stemme" : "stemmer"}`;
-
 const Reveal = ({ room, voterId }: VoteProps) => {
   const turn = room.turn!;
-  const counts = voteCounts(turn.votes);
   const pick = turn.votes[voterId];
-  const received = counts[voterId] ?? 0;
+  const received = voteCounts(turn.votes)[voterId] ?? 0;
   const right = turn.speakers.includes(voterId) || !pick ? undefined : pick === turn.ownerId;
   const [Icon, title, points] = turn.speakers.includes(voterId)
-    ? [Mic, votesLabel(received), received]
+    ? [Mic, `${received} ${received === 1 ? "stemme" : "stemmer"}`, received]
     : right
       ? [Check, "Riktig!", 1]
       : [pick ? X : Minus, pick ? "Feil" : "Ingen stemme", 0];
   return (
-    <div className={cn("flex flex-1 flex-col items-center justify-center gap-10 text-center", right !== undefined && "text-white")}>
+    <div className={cn("flex flex-1 flex-col items-center justify-center text-center", right !== undefined && "text-white")}>
       <div
         className={cn(
           "fixed inset-0 -z-10 animate-in duration-300 fade-in",
@@ -136,36 +133,7 @@ const Reveal = ({ room, voterId }: VoteProps) => {
           <Icon className="size-16" strokeWidth={3} />
         </span>
         <h1 className="text-5xl font-black tracking-tight">{title}</h1>
-        <span className="rounded-full bg-black/20 px-4 py-1.5 text-xl font-bold tabular-nums">+{points} poeng</span>
-      </div>
-      <div
-        className={cn(
-          "flex w-full animate-in flex-col gap-4 rounded-xl p-4 text-left delay-150 duration-500 fade-in fill-mode-both slide-in-from-bottom-4",
-          right === undefined ? "bg-card" : "bg-black/20",
-        )}
-      >
-        <div className="flex items-center gap-3">
-          <Mystery
-            name={turn.mystery.name}
-            photoUrl={fullPhoto(turn.mystery.photoUrl)}
-            className="size-16 [&_[data-slot=avatar-fallback]]:text-xl"
-          />
-          <div className="flex min-w-0 flex-col">
-            <span className="text-sm opacity-70">Ekte venn</span>
-            <span className="text-xl font-semibold">
-              <PlayerName room={room} id={turn.ownerId!} />
-            </span>
-            <span className="text-sm opacity-70">{turn.mystery.name}</span>
-          </div>
-        </div>
-        <div className="flex flex-col border-t border-current/15 pt-3">
-          {turn.speakers.map((id) => (
-            <div key={id} className="flex items-center justify-between py-1">
-              <PlayerName room={room} id={id} />
-              <span className="opacity-70 tabular-nums">{votesLabel(counts[id] ?? 0)}</span>
-            </div>
-          ))}
-        </div>
+        {points > 0 && <span className="rounded-full bg-black/20 px-4 py-1.5 text-xl font-bold tabular-nums">+{points} poeng</span>}
       </div>
     </div>
   );
