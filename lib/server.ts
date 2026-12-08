@@ -131,6 +131,8 @@ export const view = async (room: Room): Promise<RoomView> => {
   const turn = room.turns[room.current];
   const points = scoreboard(room.turns);
   const ids = room.players.map((p) => p.id);
+  const rounds = room.rounds ?? [];
+  const total = Object.fromEntries(ids.map((id) => [id, [...rounds, points].reduce((sum, round) => sum + (round[id] ?? 0), 0)]));
   return {
     code: room.code,
     phase: room.phase,
@@ -156,6 +158,8 @@ export const view = async (room: Room): Promise<RoomView> => {
     points,
     ranking: rank(ids, points, room.tiebreakPoints),
     places: places(ids, points, room.tiebreakPoints),
+    rounds,
+    ...(rounds.length > 0 && { total: { points: total, ranking: rank(ids, total, {}), places: places(ids, total, {}) } }),
     tiedGroup: tiedGroup(ids, points, room.tiebreakPoints),
     ...(room.nextCode && { nextCode: room.nextCode }),
   };

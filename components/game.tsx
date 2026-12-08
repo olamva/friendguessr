@@ -6,11 +6,13 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { cn } from "cn";
 import { nameOf } from "@/lib/client";
 import { hasPhoto } from "@/lib/facebook";
+import { places as placesOf, rank } from "@/lib/game";
 import type { RoomView } from "@/lib/types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 export const voteCounts = (votes: Record<string, string>) =>
   Object.values(votes).reduce<Record<string, number>>((acc, id) => ({ ...acc, [id]: (acc[id] ?? 0) + 1 }), {});
@@ -29,7 +31,9 @@ const initials = (name: string) => {
 export const Person = ({ name, photoUrl, className }: PersonProps) => (
   <Avatar className={className}>
     <AvatarImage src={hasPhoto(photoUrl) ? photoUrl : undefined} alt={name ?? "Mysterieperson"} referrerPolicy="no-referrer" />
-    <AvatarFallback className="font-medium">{name ? initials(name) : "?"}</AvatarFallback>
+    <AvatarFallback className={({ imageLoadingStatus }) => cn("font-medium", imageLoadingStatus !== "error" && "text-transparent")}>
+      {name ? initials(name) : "?"}
+    </AvatarFallback>
   </Avatar>
 );
 
@@ -422,52 +426,105 @@ interface BoardProps {
   className?: string;
 }
 
-export const Board = ({ room, highlight, className }: BoardProps) => (
-  <Card className={cn("text-[length:inherit]", className)}>
-    <CardContent>
-      <Table className="table-fixed text-[length:inherit]">
-        <TableBody>
-          {room.ranking.map((id) => (
-            <TableRow key={id} data-state={id === highlight ? "selected" : undefined}>
-              <TableCell className="w-[2em] text-muted-foreground tabular-nums">{room.places[id]}</TableCell>
-              <TableCell className="font-medium">
-                <PlayerName room={room} id={id} />
-              </TableCell>
-              <TableCell className="w-[3em] text-right font-semibold tabular-nums">{room.points[id] ?? 0}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </CardContent>
-  </Card>
-);
+export const Board = ({ room, highlight, className }: BoardProps) => {
+  const { ranking, places, points } = room.total ?? room;
+  const rounds = room.total ? [...room.rounds, room.points] : [];
+  return (
+    <Card className={cn("text-[length:inherit]", className)}>
+      <CardContent>
+        <Table className="table-fixed text-[length:inherit]">
+          {room.total && (
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="w-[2em]" />
+                <TableHead />
+                {rounds.map((_, i) => (
+                  <TableHead key={i} className="w-[2.5em] text-right text-[0.75em] text-muted-foreground">
+                    R{i + 1}
+                  </TableHead>
+                ))}
+                <TableHead className="w-[3.5em] text-right text-[0.75em]">Totalt</TableHead>
+              </TableRow>
+            </TableHeader>
+          )}
+          <TableBody>
+            {ranking.map((id) => (
+              <TableRow key={id} data-state={id === highlight ? "selected" : undefined}>
+                <TableCell className="w-[2em] text-muted-foreground tabular-nums">{places[id]}</TableCell>
+                <TableCell className="font-medium">
+                  <PlayerName room={room} id={id} />
+                </TableCell>
+                {rounds.map((round, i) => (
+                  <TableCell key={i} className="w-[2.5em] text-right text-muted-foreground tabular-nums">
+                    {round[id] ?? 0}
+                  </TableCell>
+                ))}
+                <TableCell className={cn("text-right font-semibold tabular-nums", room.total ? "w-[3.5em]" : "w-[3em]")}>
+                  {points[id] ?? 0}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+};
 
 const STEP: Record<number, string> = { 1: "h-[5em]", 2: "h-[3.5em]", 3: "h-[2.25em]" };
 
 export const Podium = ({ room, highlight, className }: BoardProps) => {
-  const [first, second, third] = room.ranking;
+  const [view, setView] = useState("total");
+  const ids = room.players.map((p) => p.id);
+  const earlier = room.rounds[Number(view)];
+  const { ranking, places, points } =
+    (view === "total" && room.total) ||
+    (earlier && { points: earlier, ranking: rank(ids, earlier, {}), places: placesOf(ids, earlier, {}) }) ||
+    room;
+  const [first, second, third] = ranking;
   return (
-    <div className={cn("grid grid-cols-3 items-end gap-[0.5em] text-center", className)}>
-      {[second, first, third].map((id, i) => {
-        if (!id) return <div key={i} />;
-        const player = room.players.find((p) => p.id === id);
-        return (
-          <div key={id} className="flex min-w-0 animate-in flex-col items-center gap-[0.4em] duration-500 fade-in slide-in-from-bottom-4">
-            <Person name={player?.name} photoUrl={player?.photoUrl} className="size-[3em] [&_[data-slot=avatar-fallback]]:text-[1em]" />
-            <span className="max-w-full truncate font-semibold tracking-tight">{nameOf(room, id)}</span>
-            <span className="text-muted-foreground tabular-nums">{room.points[id] ?? 0} poeng</span>
-            <div
-              className={cn(
-                "flex w-full justify-center rounded-t-[0.5em] bg-card pt-[0.25em] text-[1.5em] font-semibold tabular-nums",
-                STEP[room.places[id]] ?? STEP[3],
-                id === highlight && "bg-secondary",
-              )}
-            >
-              {room.places[id]}
+    <div className={cn("flex flex-col items-center gap-[1em]", className)}>
+      {room.total && (
+        <ToggleGroup
+          variant="outline"
+          spacing={0}
+          value={[view]}
+          onValueChange={(v) => v[0] && setView(v[0])}
+          aria-label="Poeng"
+          className="text-[max(0.875rem,0.5em)]"
+        >
+          <ToggleGroupItem value="total" className="h-[2.25em] px-[0.9em] text-[length:inherit]">
+            Totalt
+          </ToggleGroupItem>
+          {[...room.rounds, room.points].map((_, i) => (
+            <ToggleGroupItem key={i} value={String(i)} className="h-[2.25em] px-[0.9em] text-[length:inherit]">
+              Runde {i + 1}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      )}
+      <div className="grid w-full grid-cols-3 items-end gap-[0.5em] text-center">
+        {[second, first, third].map((id, i) => {
+          if (!id) return <div key={i} />;
+          const player = room.players.find((p) => p.id === id);
+          return (
+            <div key={id} className="flex min-w-0 animate-in flex-col items-center gap-[0.4em] duration-500 fade-in slide-in-from-bottom-4">
+              <Person name={player?.name} photoUrl={player?.photoUrl} className="size-[3em] [&_[data-slot=avatar-fallback]]:text-[1em]" />
+              <span className="max-w-full truncate font-semibold tracking-tight">{nameOf(room, id)}</span>
+              <span className="text-muted-foreground tabular-nums">{points[id] ?? 0} poeng</span>
+              <div
+                className={cn(
+                  "flex w-full justify-center rounded-t-[0.5em] bg-card pt-[0.25em] text-[1.5em] font-semibold tabular-nums",
+                  STEP[places[id]] ?? STEP[3],
+                  id === highlight && "bg-secondary",
+                )}
+              >
+                {places[id]}
+              </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 };

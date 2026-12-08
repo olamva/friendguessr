@@ -45,12 +45,19 @@ export interface Room {
   current: number;
   tiebreakPoints: Record<string, number>;
   usedMysteries?: string[];
+  rounds?: Record<string, number>[];
   nextCode?: string;
 }
 
 export type PublicTurn = Omit<Turn, "ownerId" | "manualVotes" | "mystery"> & { ownerId?: string; mystery: Partial<Friend> };
 
-export interface RoomView {
+export interface Standing {
+  points: Record<string, number>;
+  ranking: string[];
+  places: Record<string, number>;
+}
+
+export interface RoomView extends Standing {
   code: string;
   phase: Phase;
   players: (Player & { importStatus: ImportStatus })[];
@@ -61,9 +68,8 @@ export interface RoomView {
   hostOnline: boolean;
   turn?: PublicTurn;
   voted: string[];
-  points: Record<string, number>;
-  ranking: string[];
-  places: Record<string, number>;
+  rounds: Record<string, number>[];
+  total?: Standing;
   tiedGroup?: string[];
   nextCode?: string;
 }
