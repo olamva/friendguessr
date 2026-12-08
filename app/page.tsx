@@ -1,11 +1,11 @@
 "use client";
 
-import { Loader2, Monitor, Plus, SlidersHorizontal } from "lucide-react";
+import { Loader2, Monitor, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import { post, saved } from "@/lib/client";
-import { Or } from "@/components/game";
+import { Or, TopBar } from "@/components/game";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -66,7 +66,8 @@ const Home = () => {
   };
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-10 px-4 py-10">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-10 px-4 py-20">
+      <TopBar />
       <h1 className="text-center text-4xl font-black tracking-tight text-balance sm:text-7xl">VenneGuessr</h1>
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
@@ -132,9 +133,6 @@ const Home = () => {
         <Button variant="outline" size="lg" onClick={create} disabled={creating}>
           {creating ? <Loader2 className="animate-spin" /> : <Plus />}
           Lag rom
-        </Button>
-        <Button variant="ghost" className="text-muted-foreground" nativeButton={false} render={<a href="/admin" />}>
-          <SlidersHorizontal /> Admin
         </Button>
       </div>
     </main>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Cast } from "lucide-react";
+import { Cast, House, SlidersHorizontal } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "cn";
@@ -95,6 +95,24 @@ export const Or = ({ children = "Eller", className }: OrProps) => (
     {children}
     <span className="h-px flex-1 bg-border" />
   </div>
+);
+
+interface TopBarProps {
+  admin?: boolean;
+  children?: ReactNode;
+}
+
+export const TopBar = ({ admin, children }: TopBarProps) => (
+  <header className="absolute inset-x-0 top-0 flex h-16 items-center gap-1 px-4">
+    <a href="/" aria-label="Forside" className="mr-auto rounded-lg">
+      <img src="/icon.svg" alt="" className="size-9" />
+    </a>
+    {children}
+    <Button variant="ghost" nativeButton={false} render={<a href={admin ? "/" : "/admin"} />}>
+      {admin ? <House /> : <SlidersHorizontal />}
+      {admin ? "Forside" : "Admin"}
+    </Button>
+  </header>
 );
 
 interface HopProps {
