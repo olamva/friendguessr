@@ -96,4 +96,5 @@ export interface MasterOverview {
   games: MasterGame[];
   importedPlayers: MasterImportedPlayer[];
   friendships: [string, string, number][];
+  mutuals: [string, string][];
 }

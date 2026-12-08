@@ -277,6 +277,9 @@ export const masterOverview = async (): Promise<MasterOverview> => {
   const friendships = pairs
     .filter(([a, b]) => friendsOf.get(a)!.has(b))
     .map(([a, b]): [string, string, number] => [a, b, friendsOf.get(a)!.intersection(friendsOf.get(b)!).size]);
+  const mutuals = pairs.filter(
+    ([a, b]) => !friendsOf.get(a)!.has(b) && [...friendsOf.get(a)!].some((id) => !friendsOf.has(id) && friendsOf.get(b)!.has(id)),
+  );
 
-  return { authRequired: !!masterKey(), games, importedPlayers, friendships };
+  return { authRequired: !!masterKey(), games, importedPlayers, friendships, mutuals };
 };

@@ -226,8 +226,8 @@ const layout = (links: number[][], sizes: number[], width: number, height: numbe
       pos.forEach((c, i) => {
         if (i === a || i === b || (linked.has(`${i}-${a}`) && linked.has(`${i}-${b}`))) return;
         const [ex, ey] = [pos[b].x - pos[a].x, pos[b].y - pos[a].y];
-        const t = ((c.x - pos[a].x) * ex + (c.y - 8 - pos[a].y) * ey) / (ex * ex + ey * ey || 1);
-        const [nx, ny] = [c.x - pos[a].x - t * ex, c.y - 8 - pos[a].y - t * ey];
+        const t = ((c.x - pos[a].x) * ex + (c.y - pos[a].y) * ey) / (ex * ex + ey * ey || 1);
+        const [nx, ny] = [c.x - pos[a].x - t * ex, c.y - pos[a].y - t * ey];
         const d = Math.hypot(nx, ny) || 1;
         const gap = (sizes[i] / 2 + 8 - d) / d;
         if (t <= 0 || t >= 1 || gap <= 0) return;
@@ -243,7 +243,7 @@ const layout = (links: number[][], sizes: number[], width: number, height: numbe
       }
     pos.forEach((p, i) => {
       p.x = Math.min(Math.max(p.x, 44), width - 44);
-      p.y = Math.min(Math.max(p.y, sizes[i] / 2 + 16), height - sizes[i] / 2 - 16);
+      p.y = Math.min(Math.max(p.y, sizes[i] / 2 + 8), height - sizes[i] / 2 - 24);
     });
   }
   return pos.map((p) => ({ x: (100 * p.x) / width, y: (100 * p.y) / height }));
@@ -252,9 +252,10 @@ const layout = (links: number[][], sizes: number[], width: number, height: numbe
 interface FriendGraphProps {
   players: MasterImportedPlayer[];
   friendships: [string, string, number][];
+  mutuals: [string, string][];
 }
 
-const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
+const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
   const [selected, setSelected] = useState<string>();
   const [hovered, setHovered] = useState<string>();
   const [box, setBox] = useState<{ width: number; height: number }>();
@@ -266,8 +267,8 @@ const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
     observer.observe(panel.current!);
     return () => observer.disconnect();
   }, []);
-  const touches = (id: string) => friendships.some((pair) => pair.includes(selected!) && pair.includes(id));
-  const count = (id: string) => friendships.filter((pair) => pair.includes(id)).length;
+  const touches = (pairs: (string | number)[][], id: string) => pairs.some((pair) => pair.includes(selected!) && pair.includes(id));
+  const count = (pairs: (string | number)[][], id: string) => pairs.filter((pair) => pair.includes(id)).length;
   const maxFriends = Math.max(1, ...players.map((p) => p.friendCount));
   const maxMutual = Math.max(1, ...friendships.map(([, , mutual]) => mutual));
   const sizeOf = (p: MasterImportedPlayer) => 24 + 32 * Math.sqrt(p.friendCount / maxFriends);
@@ -280,6 +281,15 @@ const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
     const spots = box ? layout(links, bounds, box.width, box.height) : [];
     return new Map(spots.map((spot, i) => [ids[i], spot]));
   }, [box?.width, box?.height, JSON.stringify([ids, friendships, bounds])]);
+  const radius = new Map(players.map((p) => [p.id, sizeOf(p) / 2]));
+  const ends = (a: string, b: string) => {
+    const [p, q] = [pos.get(a), pos.get(b)];
+    if (!p || !q || !box) return {};
+    const [dx, dy] = [q.x - p.x, q.y - p.y];
+    const length = Math.hypot((dx * box.width) / 100, (dy * box.height) / 100) || 1;
+    const [ta, tb] = [radius.get(a)! / length, 1 - radius.get(b)! / length];
+    return { x1: p.x + dx * ta, y1: p.y + dy * ta, x2: p.x + dx * tb, y2: p.y + dy * tb };
+  };
   const card = players.find((p) => p.id === hovered);
   const cardPos = card && pos.get(card.id);
   return (
@@ -289,17 +299,23 @@ const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
       onClick={() => setSelected(undefined)}
     >
       <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+        {mutuals.map(([a, b]) => (
+          <line
+            key={`${a}-${b}`}
+            {...ends(a, b)}
+            vectorEffect="non-scaling-stroke"
+            strokeDasharray="4 4"
+            className={cn("stroke-muted-foreground transition-opacity", selected && a !== selected && b !== selected && "opacity-0")}
+          />
+        ))}
         {friendships.map(([a, b, mutual]) => (
           <line
             key={`${a}-${b}`}
-            x1={pos.get(a)?.x}
-            y1={pos.get(a)?.y}
-            x2={pos.get(b)?.x}
-            y2={pos.get(b)?.y}
+            {...ends(a, b)}
             vectorEffect="non-scaling-stroke"
             strokeWidth={0.5 + 3.5 * Math.sqrt(mutual / maxMutual)}
             className={cn(
-              "stroke-muted-foreground/40 transition-opacity",
+              "stroke-muted-foreground transition-opacity",
               selected && (a === selected || b === selected ? "stroke-primary" : "opacity-10"),
             )}
           />
@@ -314,10 +330,12 @@ const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
               key={player.id}
               type="button"
               className={cn(
-                "absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 transition-opacity",
-                selected && player.id !== selected && !touches(player.id) && "opacity-20",
+                "absolute flex w-20 -translate-x-1/2 flex-col items-center gap-0.5 transition-opacity",
+                selected &&
+                  player.id !== selected &&
+                  (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
               )}
-              style={{ left: `${pos.get(player.id)?.x}%`, top: `${pos.get(player.id)?.y}%` }}
+              style={{ left: `${pos.get(player.id)?.x}%`, top: `${pos.get(player.id)?.y}%`, marginTop: -size / 2 }}
               aria-pressed={selected === player.id}
               onMouseEnter={() => setHovered(player.id)}
               onMouseLeave={() => setHovered(undefined)}
@@ -354,7 +372,9 @@ const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
             <dt className="text-muted-foreground">Familie</dt>
             <dd className="text-right">{card.familyCount}</dd>
             <dt className="text-muted-foreground">Koblinger</dt>
-            <dd className="text-right">{count(card.id)}</dd>
+            <dd className="text-right">{count(friendships, card.id)}</dd>
+            <dt className="text-muted-foreground">Felles venn med</dt>
+            <dd className="text-right">{count(mutuals, card.id)}</dd>
           </dl>
         </div>
       )}
@@ -500,7 +520,7 @@ const MasterAdminPage = () => {
         {overview.importedPlayers.length === 0 ? (
           <p className="text-sm text-muted-foreground">Ingen importerte vennelister.</p>
         ) : showGraph ? (
-          <FriendGraph players={overview.importedPlayers} friendships={overview.friendships} />
+          <FriendGraph players={overview.importedPlayers} friendships={overview.friendships} mutuals={overview.mutuals} />
         ) : (
           <ImportedTable players={overview.importedPlayers} deletingId={deletingPlayerId} onDelete={removeImportedList} />
         )}
