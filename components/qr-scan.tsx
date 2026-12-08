@@ -44,9 +44,11 @@ const Scanner = ({ onScan }: ScannerProps) => {
   return (
     <div className="flex flex-col gap-3">
       <video ref={video} muted playsInline className="aspect-square w-full rounded-xl bg-black object-cover" />
-      <p role={error ? "alert" : undefined} className={error ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
-        {error ?? t.pointAtQr}
-      </p>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 };
