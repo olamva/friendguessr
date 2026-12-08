@@ -1,0 +1,14 @@
+{
+  "id": "b5497f8a",
+  "ts": "2026-12-08T01:22:03+00:00",
+  "text": "pnpm format could not verify registry signatures and waited for the unavailable registry",
+  "tags": [
+    "format",
+    "tools"
+  ],
+  "who": "agent",
+  "model": "gpt-6-luna",
+  "session": "",
+  "where": "/Users/olavassbotn/.t3/worktrees/who-do-you-know/t3-c5c95034-15b29abe5256fe38",
+  "branch": "t3/sort-players-by-friends-list"
+}

@@ -63,6 +63,9 @@ export const nameMatches = (name: string, query: string) =>
     .split(/\s+/)
     .every((word) => fold(name).includes(word));
 
+export const sortFriendSuggestions = (friends: Friend[], importedIds: Set<string>) =>
+  [...friends].sort((a, b) => Number(importedIds.has(b.id)) - Number(importedIds.has(a.id)) || a.name.localeCompare(b.name, "nb"));
+
 const isName = (text: string) => text.length > 1 && !/\d|mutual|friends?$|followers?$/i.test(text);
 
 export const parseProfileLinks = (links: RawLink[], ownerId: string): Friend[] => {
