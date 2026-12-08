@@ -59,7 +59,7 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 2. **Vote** — The admin shows the photo. This also opens the vote. The screen shows the two players and the photo of the mystery person. The name stays hidden until the reveal. The players talk. All players not on stage vote on their phones. A voter selects a player, then confirms. The server keeps the first confirmed vote and rejects each later vote. The phone hides the choice until the voter shows it. The screen shows no vote count.
 3. **Manual votes** — The admin page lists the voters who did not vote yet. The admin taps the pencil next to a voter to vote for them. A manual vote replaces the phone vote of that voter. Two minutes after the vote opens, the screen shows the voters who did not vote yet in the bottom-left corner.
 4. **Reveal** — The admin closes the vote. The screen shows the real friend, the vote split and the points.
-5. **Podium** — The screen and the phones show the top 3 players on a podium. The admin picks "Fortsett" for the next turn or "Vis sluttresultat" to finish. When each player has been on stage, "Vis sluttresultat" is the only choice.
+5. **Podium** — The screen and the phones show the top 3 players on a podium. The admin picks "Fortsett" for the next turn. When each player has been on stage, "Vis sluttresultat" replaces "Fortsett".
 
 ## Scoring
 

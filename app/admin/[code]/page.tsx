@@ -518,12 +518,13 @@ const AdminPage = ({ params }: AdminPageProps) => {
         <>
           <Podium room={room} highlight={playerId ?? undefined} className="pt-4 text-lg" />
           <Dock>
-            <Button variant={room.more ? "secondary" : "default"} size="xl" onClick={() => act("finish")} disabled={busy}>
-              Vis sluttresultat
-            </Button>
-            {room.more && (
+            {room.more ? (
               <Button size="xl" onClick={() => act("continue")} disabled={busy}>
                 Fortsett
+              </Button>
+            ) : (
+              <Button size="xl" onClick={() => act("finish")} disabled={busy}>
+                Vis sluttresultat
               </Button>
             )}
           </Dock>
