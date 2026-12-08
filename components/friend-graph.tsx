@@ -87,7 +87,7 @@ const HoverCard = ({ player: card, partner, common, place, friendships, mutuals 
   return (
     <div
       className={cn(
-        "pointer-events-none absolute w-64 animate-in rounded-xl border bg-popover/95 p-3 text-xs text-popover-foreground shadow-xl shadow-black/40 backdrop-blur-md duration-150 fade-in zoom-in-95",
+        "pointer-events-none absolute w-64 animate-in rounded-xl border bg-popover/95 p-3 text-xs text-popover-foreground shadow-xl shadow-black/40 backdrop-blur-md fade-in zoom-in-95",
         place.below ? "top-full mt-2" : "bottom-full mb-2",
         place.flip ? "right-1/2" : "left-1/2",
       )}
@@ -281,10 +281,11 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
       })),
       ...mutuals.map(([a, b]) => ({ a, b, rest: 220, strength: 0.04 })),
     ];
-    const el = viewport.current!;
+    const [el, h] = [viewport.current!, heat.current];
+    for (let i = 0; first && i < 5000 && (step(map, links.current, (h.alpha *= 0.98)) > 0.05 || h.alpha > 0.003); i++);
     if (first) Object.assign(view.current, fit(map, el.clientWidth, el.clientHeight));
     if (first && !matchMedia("(prefers-reduced-motion: reduce)").matches) intro.current = performance.now();
-    heat.current.alpha = Math.max(heat.current.alpha, first ? 1 : 0.6);
+    if (!first) h.alpha = Math.max(h.alpha, 0.6);
     draw();
     wake();
   }, [shape]);
