@@ -183,7 +183,7 @@ interface PlayerViewProps {
 export const OnStage = ({ room, voterId }: PlayerViewProps) => {
   const rival = room.turn!.speakers.find((id) => id !== voterId)!;
   return (
-    <div className="flex flex-1 animate-in flex-col items-center justify-center gap-8 text-center fade-in">
+    <div className="flex flex-1 animate-in flex-col items-center justify-center gap-8 text-center duration-500 fade-in slide-in-from-bottom-4">
       <Mic className="size-12" />
       <h1 className="text-5xl font-semibold tracking-tight">Din tur!</h1>
       <Badge variant="secondary" className="h-9 px-3 text-sm">

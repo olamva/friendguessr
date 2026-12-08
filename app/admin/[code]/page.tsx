@@ -21,7 +21,7 @@ import {
   voterIds,
 } from "@/lib/client";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
-import { Board, CastButton, Person, PlayerName, Podium, Presenters, voteCounts } from "@/components/game";
+import { Board, CastButton, Mystery, Person, PlayerName, Podium, Presenters, voteCounts } from "@/components/game";
 import { JoinPicker, OnStage, OutcomeBadge } from "@/components/player";
 import {
   AlertDialog,
@@ -265,7 +265,7 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
             <Mic className="size-4" /> Din tur
           </Badge>
         )}
-        <Person
+        <Mystery
           name={turn.mystery.name}
           photoUrl={fullPhoto(turn.mystery.photoUrl ?? preview)}
           className="size-36 [&_[data-slot=avatar-fallback]]:text-4xl"
@@ -524,7 +524,7 @@ const AdminPage = ({ params }: AdminPageProps) => {
           </AlertDialog>
         )}
       </header>
-      <Dialog open={joining} onOpenChange={setJoining} modal="trap-focus">
+      <Dialog open={joining} onOpenChange={setJoining}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Spill med</DialogTitle>
