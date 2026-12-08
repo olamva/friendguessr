@@ -1,7 +1,7 @@
 "use client";
 
 import { LogOut, Monitor, SlidersHorizontal, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { saved, useMasterAdmin } from "@/lib/client";
 import { cn } from "@/lib/utils";
@@ -227,12 +227,39 @@ const layout = (ids: string[], edges: [string, string][]) => {
     Math.min(...pos.map((p) => p.y)),
     Math.max(...pos.map((p) => p.y)),
   ];
-  return new Map(
-    ids.map((id, i) => [
-      id,
-      { x: 10 + (80 * (pos[i].x - minX)) / (maxX - minX || 1), y: 10 + (80 * (pos[i].y - minY)) / (maxY - minY || 1) },
-    ]),
-  );
+  pos.forEach((p) => [(p.x = 0.1 + (0.8 * (p.x - minX)) / (maxX - minX || 1)), (p.y = 0.1 + (0.8 * (p.y - minY)) / (maxY - minY || 1))]);
+  return pos;
+};
+
+const untangle = (unit: { x: number; y: number }[], links: number[][], sizes: number[], width: number, height: number) => {
+  const pos = unit.map((p) => ({ x: p.x * width, y: p.y * height }));
+  const push = (i: number, dx: number, dy: number) => [(pos[i].x += dx), (pos[i].y += dy)];
+  for (let step = 0; step < 300; step++) {
+    for (const [a, b] of links)
+      pos.forEach((c, i) => {
+        if (i === a || i === b) return;
+        const [ex, ey] = [pos[b].x - pos[a].x, pos[b].y - pos[a].y];
+        const t = ((c.x - pos[a].x) * ex + (c.y - 8 - pos[a].y) * ey) / (ex * ex + ey * ey || 1);
+        const [nx, ny] = [c.x - pos[a].x - t * ex, c.y - 8 - pos[a].y - t * ey];
+        const d = Math.hypot(nx, ny) || 1;
+        const gap = (sizes[i] / 2 + 8 - d) / d;
+        if (t <= 0 || t >= 1 || gap <= 0) return;
+        [push(i, nx * gap * 0.6, ny * gap * 0.6), push(a, -nx * gap * 0.2, -ny * gap * 0.2), push(b, -nx * gap * 0.2, -ny * gap * 0.2)];
+      });
+    for (let i = 0; i < pos.length; i++)
+      for (let j = i + 1; j < pos.length; j++) {
+        const [dx, dy] = [pos[j].x - pos[i].x, pos[j].y - pos[i].y];
+        const [ox, oy] = [88 - Math.abs(dx), (sizes[i] + sizes[j]) / 2 + 24 - Math.abs(dy)];
+        if (ox <= 0 || oy <= 0) continue;
+        const [sx, sy] = ox < oy ? [(Math.sign(dx) || 1) * ox * 0.5, 0] : [0, (Math.sign(dy) || 1) * oy * 0.5];
+        [push(i, -sx, -sy), push(j, sx, sy)];
+      }
+    pos.forEach((p, i) => {
+      p.x = Math.min(Math.max(p.x, 44), width - 44);
+      p.y = Math.min(Math.max(p.y, sizes[i] / 2 + 16), height - sizes[i] / 2 - 16);
+    });
+  }
+  return pos.map((p) => ({ x: (100 * p.x) / width, y: (100 * p.y) / height }));
 };
 
 interface FriendGraphProps {
@@ -244,14 +271,34 @@ const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
   const [selected, setSelected] = useState<string>();
   const [hovered, setHovered] = useState<string>();
   const [scaleBy, setScaleBy] = useState<"links" | "friends">("links");
-  const ids = players.map((p) => p.id).sort();
-  const key = JSON.stringify([ids, friendships]);
-  const pos = useMemo(() => layout(ids, friendships), [key]);
+  const [box, setBox] = useState<{ width: number; height: number }>();
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) =>
+      setBox({ width: Math.round(entry.contentRect.width), height: Math.round(entry.contentRect.height) }),
+    );
+    observer.observe(panel.current!);
+    return () => observer.disconnect();
+  }, []);
   const touches = (id: string) => friendships.some((pair) => pair.includes(selected!) && pair.includes(id));
   const count = (id: string) => friendships.filter((pair) => pair.includes(id)).length;
-  const weight = (p: MasterImportedPlayer) => (scaleBy === "links" ? count(p.id) : p.friendCount);
-  const maxWeight = Math.max(1, ...players.map(weight));
-  const sizeOf = (p: MasterImportedPlayer) => 24 + 32 * Math.sqrt(weight(p) / maxWeight);
+  const maxLinks = Math.max(1, ...players.map((p) => count(p.id)));
+  const maxFriends = Math.max(1, ...players.map((p) => p.friendCount));
+  const sizes = {
+    links: (p: MasterImportedPlayer) => 24 + 32 * Math.sqrt(count(p.id) / maxLinks),
+    friends: (p: MasterImportedPlayer) => 24 + 32 * Math.sqrt(p.friendCount / maxFriends),
+  };
+  const sizeOf = sizes[scaleBy];
+  const sorted = players.toSorted((a, b) => a.id.localeCompare(b.id));
+  const ids = sorted.map((p) => p.id);
+  const bounds = sorted.map((p) => Math.max(sizes.links(p), sizes.friends(p)));
+  const unit = useMemo(() => layout(ids, friendships), [JSON.stringify([ids, friendships])]);
+  const pos = useMemo(() => {
+    const index = new Map(ids.map((id, i) => [id, i]));
+    const links = friendships.map(([a, b]) => [index.get(a)!, index.get(b)!]);
+    const spots = box ? untangle(unit, links, bounds, box.width, box.height) : unit.map((p) => ({ x: p.x * 100, y: p.y * 100 }));
+    return new Map(ids.map((id, i) => [id, spots[i]]));
+  }, [unit, box?.width, box?.height, JSON.stringify(bounds)]);
   const card = players.find((p) => p.id === hovered);
   const cardPos = card && pos.get(card.id);
   return (
@@ -267,7 +314,11 @@ const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
         <ToggleGroupItem value="links">Koblinger</ToggleGroupItem>
         <ToggleGroupItem value="friends">Venner</ToggleGroupItem>
       </ToggleGroup>
-      <div className="relative aspect-square w-full rounded-lg border bg-card sm:aspect-[4/3]" onClick={() => setSelected(undefined)}>
+      <div
+        ref={panel}
+        className="relative aspect-square w-full rounded-lg border bg-card sm:aspect-[4/3]"
+        onClick={() => setSelected(undefined)}
+      >
         <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           {friendships.map(([a, b]) => (
             <line
