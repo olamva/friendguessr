@@ -499,7 +499,7 @@ const AdminPage = ({ params }: AdminPageProps) => {
           </AlertDialog>
         )}
       </header>
-      <Dialog open={joining} onOpenChange={setJoining}>
+      <Dialog open={joining} onOpenChange={setJoining} modal="trap-focus">
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Spill med</DialogTitle>
