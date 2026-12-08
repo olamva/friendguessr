@@ -433,13 +433,13 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
                   >
                     <div
                       className={cn(
-                        "relative rounded-full transition-[scale,box-shadow] duration-200 ease-out group-hover:scale-110 group-focus-visible:ring-3 group-focus-visible:ring-ring/50",
+                        "relative rounded-[30%] transition-[scale,box-shadow] duration-200 ease-out group-hover:scale-110 group-focus-visible:ring-3 group-focus-visible:ring-ring/50",
                         dragging === player.id && "scale-115 shadow-xl shadow-black/50",
                       )}
                       style={{ width: 2 * r, height: 2 * r }}
                     >
                       {active && (
-                        <span className="absolute inset-0 animate-[ping_1s_cubic-bezier(0,0,0.2,1)_forwards] rounded-full bg-primary/25" />
+                        <span className="absolute inset-0 animate-[ping_1s_cubic-bezier(0,0,0.2,1)_forwards] rounded-[30%] bg-primary/25" />
                       )}
                       <Person
                         name={player.name}

@@ -132,7 +132,7 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
           <div className="flex gap-8">
             {[0, 1, 2].map((i) => (
               <Hop key={i} index={i}>
-                <div className="size-36 rounded-full bg-muted" />
+                <div className="size-36 rounded-[30%] bg-muted" />
               </Hop>
             ))}
           </div>

@@ -90,12 +90,12 @@ export const Mystery = ({ name, photoUrl, className }: PersonProps) => {
       <button
         type="button"
         aria-label={t.fullscreen}
-        className="flex flex-col items-center gap-5 rounded-full"
+        className="flex flex-col items-center gap-5 rounded-[30%]"
         onClick={() => [setOpen(true), saved.set("photoHint", "1")]}
       >
-        <span className="relative rounded-full">
+        <span className="relative rounded-[30%]">
           <Person name={name} photoUrl={photoUrl} className={className} />
-          {hint && <span className="coach-pulse pointer-events-none absolute -inset-1.5 rounded-full ring-2 ring-foreground" />}
+          {hint && <span className="coach-pulse pointer-events-none absolute -inset-1.5 rounded-[32%] ring-2 ring-foreground" />}
         </span>
         {hint && <Coach className="relative text-center before:left-1/2 before:-translate-x-1/2">{t.photoHint}</Coach>}
       </button>

@@ -42,7 +42,7 @@ const JoinHeading = ({ room, ended }: JoinHeadingProps) => {
                 .slice(0, 5)
                 .map((p) => <Person key={p.id} name={p.name} photoUrl={p.photoUrl} className="size-14 ring-4 ring-background" />)
             : [0, 1, 2].map((i) => (
-                <span key={i} className="size-14 rounded-full border-2 border-dashed border-muted-foreground/40 bg-background" />
+                <span key={i} className="size-14 rounded-[30%] border-2 border-dashed border-muted-foreground/40 bg-background" />
               ))}
         </div>
         <span className="text-sm text-muted-foreground">{joined.length > 0 ? t.playersJoined(joined.length) : t.nobodyJoined}</span>
