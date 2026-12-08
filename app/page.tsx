@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { cn } from "cn";
 import { post, saved } from "@/lib/client";
+import { Or } from "@/components/game";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -106,8 +107,8 @@ const Home = () => {
           </form>
         </CardContent>
       </Card>
-      <div className="flex flex-col items-center gap-2">
-        <span className="text-xs text-muted-foreground">Skal du lede spillet?</span>
+      <div className="flex w-full max-w-sm flex-col items-center gap-6">
+        <Or />
         <Button variant="outline" size="lg" onClick={create} disabled={creating}>
           {creating ? <Loader2 className="animate-spin" /> : <Tv />}
           Lag rom

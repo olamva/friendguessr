@@ -6,7 +6,7 @@ import { cn } from "cn";
 import { profileUrlOf } from "@/lib/facebook";
 import { deviceId, post, saved, useRoom } from "@/lib/client";
 import type { Friend, RoomView } from "@/lib/types";
-import { BallotDrop, Board, CastButton, Person, PlayerName, Podium, Presenters, StackingShapes, voteCounts } from "@/components/game";
+import { BallotDrop, Board, CastButton, Or, Person, PlayerName, Podium, Presenters, StackingShapes, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -60,11 +60,7 @@ const Join = ({ room, onJoin }: JoinProps) => {
       <div className="flex flex-col gap-1.5">
         <h1 className="text-3xl font-bold tracking-tight">Hvem er du?</h1>
         <p className="text-sm text-muted-foreground">
-          {open
-            ? "Søk etter navnet ditt for å bli med i spillet."
-            : free.length > 0
-              ? "Velg navnet ditt for å se resultatet."
-              : "Spillet er ferdig."}
+          {open ? "Søk etter navnet ditt for å bli med." : free.length > 0 ? "Velg navnet ditt for å se resultatet." : "Spillet er ferdig."}
         </p>
       </div>
       {open && (
@@ -85,6 +81,7 @@ const Join = ({ room, onJoin }: JoinProps) => {
               className="h-14 w-full rounded-xl px-1 dark:bg-card [&_input]:text-base"
               placeholder="Søk etter fornavn og etternavn"
               autoComplete="name"
+              autoFocus
               disabled={pending}
               showTrigger={false}
             >
@@ -137,8 +134,8 @@ const Join = ({ room, onJoin }: JoinProps) => {
         </p>
       )}
       {free.length > 0 && (
-        <section className="flex flex-col gap-2.5 pt-2">
-          {open && <h2 className="text-sm font-medium text-muted-foreground">Allerede lagt til? Velg navnet ditt.</h2>}
+        <section className="flex flex-col gap-4 pt-2">
+          {open && <Or>Eller velg navnet ditt</Or>}
           <div className="divide-y divide-border overflow-hidden rounded-xl border bg-card/50">
             {free.map((p) => (
               <button
