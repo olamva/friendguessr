@@ -15,6 +15,7 @@ const upgrade = app.getUpgradeHandler();
 const rooms = new Map<string, Set<WebSocket>>();
 const admins = new Set<WebSocket>();
 const hosts = ((globalThis as { roomHosts?: Map<string, number> }).roomHosts ??= new Map());
+const scrapers = ((globalThis as { roomScrapers?: Map<string, Set<{ current?: string; at: number }>> }).roomScrapers ??= new Map());
 const pending = new Set<string>();
 let adminPending = false;
 const api = (path: string, key = "") =>
@@ -46,23 +47,26 @@ const pushAdmin = () => {
 };
 
 changes.on("change", (key: string) => {
-  if (key.startsWith("room:")) {
-    const code = key.split(":")[1];
-    push(code);
-    if (key.endsWith(":scraper")) setTimeout(() => [push(code), pushAdmin()], 15_100);
-  } else if (key.startsWith("friends:")) {
-    for (const code of rooms.keys()) push(code);
-  }
+  if (key.startsWith("room:")) push(key.split(":")[1]);
+  else if (key.startsWith("friends:")) for (const code of rooms.keys()) push(code);
   pushAdmin();
 });
 
 const wss = new WebSocketServer({ noServer: true });
-setInterval(() => wss.clients.forEach((ws) => ws.ping()), 30_000);
+const alive = new WeakSet<WebSocket>();
+const track = (ws: WebSocket) => [alive.add(ws), ws.on("pong", () => alive.add(ws))];
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!alive.has(ws)) ws.terminate();
+    else [alive.delete(ws), ws.ping()];
+  }
+}, 15_000);
 
 const server = createServer((req, res) => handle(req, res));
 server.on("upgrade", (req, socket, head) => {
   if (req.url === "/api/admin/ws") {
     return wss.handleUpgrade(req, socket, head, (ws) => {
+      track(ws);
       ws.on("message", async (key) => {
         const res = await adminApi(String(key)).catch(() => undefined);
         if (!res || ws.readyState !== ws.OPEN) return;
@@ -81,16 +85,66 @@ server.on("upgrade", (req, socket, head) => {
   const code = req.url?.match(/^\/api\/rooms\/(\w+)\/ws$/)?.[1]?.toUpperCase();
   if (!code) return upgrade(req, socket, head);
   wss.handleUpgrade(req, socket, head, async (ws) => {
+    track(ws);
     const sockets = rooms.get(code) ?? new Set();
     rooms.set(code, sockets.add(ws));
     let host = false;
-    ws.once("message", async (key) => {
-      host = (await api(`${code}/import`, String(key))).ok;
-      if (host && ws.readyState === ws.OPEN) hostCount(code, 1);
-      else host = false;
+    let authenticating = false;
+    let scraper: { current?: string; at: number } | undefined;
+    let latestCurrent: string | undefined;
+    ws.on("message", async (raw) => {
+      const text = String(raw);
+      if (text.startsWith("{")) {
+        let msg: { key?: string; current?: string };
+        try {
+          msg = JSON.parse(text) as { key?: string; current?: string };
+        } catch {
+          return;
+        }
+        latestCurrent = msg.current;
+        if (scraper) {
+          scraper.current = msg.current;
+          scraper.at = Date.now();
+          return void [push(code), pushAdmin()];
+        }
+        if (host || authenticating || !msg.key) return;
+        authenticating = true;
+        const ok = await api(`${code}/import`, msg.key).then(
+          (r) => r.ok,
+          () => false,
+        );
+        authenticating = false;
+        if (!ok || ws.readyState !== ws.OPEN) return;
+        scraper = { current: latestCurrent, at: Date.now() };
+        (scrapers.get(code) ?? scrapers.set(code, new Set()).get(code)!).add(scraper);
+        return void [push(code), pushAdmin()];
+      }
+      if (host || scraper || authenticating) return;
+      authenticating = true;
+      const ok = await api(`${code}/import`, text).then(
+        (r) => r.ok,
+        () => false,
+      );
+      authenticating = false;
+      if (ok && ws.readyState === ws.OPEN) {
+        host = true;
+        hostCount(code, 1);
+      }
     });
-    ws.on("close", () => [sockets.delete(ws), host && hostCount(code, -1)]);
-    ws.send(await view(code));
+    ws.on("close", () => {
+      sockets.delete(ws);
+      if (!sockets.size) rooms.delete(code);
+      if (host) hostCount(code, -1);
+      if (scraper) {
+        const set = scrapers.get(code);
+        set?.delete(scraper);
+        if (!set?.size) scrapers.delete(code);
+        push(code);
+        pushAdmin();
+      }
+    });
+    const body = await view(code).catch(() => undefined);
+    if (body && ws.readyState === ws.OPEN) ws.send(body);
   });
 });
 server.listen(port, hostname, () => console.log(`Ready on http://${hostname}:${port}`));
