@@ -394,16 +394,15 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
           const active = selected === player.id;
           return (
             <div key={player.id} data-node={player.id} className={cn("absolute top-0 left-0", hovered?.id === player.id && "z-10")}>
-              <div
-                className={cn(
-                  "absolute w-20 -translate-x-1/2 transition-opacity duration-300",
-                  selected && !active && (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
-                )}
-                style={{ top: -r }}
-              >
+              <div className="absolute w-20 -translate-x-1/2" style={{ top: -r }}>
                 <button
                   type="button"
-                  className="graph-pop group flex w-full cursor-[inherit] flex-col items-center gap-0.5 outline-none"
+                  className={cn(
+                    "graph-pop group flex w-full cursor-[inherit] flex-col items-center gap-0.5 transition-opacity duration-300 outline-none",
+                    selected &&
+                      !active &&
+                      (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
+                  )}
                   style={{ animationDelay: `${delays.current.get(player.id)}ms` }}
                   aria-pressed={active}
                   onPointerEnter={(e) => {
