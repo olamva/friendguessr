@@ -68,7 +68,10 @@ const Home = () => {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-10 px-4 py-20">
       <TopBar />
-      <h1 className="text-center text-4xl font-black tracking-tight text-balance sm:text-7xl">VenneGuessr</h1>
+      <h1 className="flex items-center gap-3 text-4xl font-black tracking-tight sm:gap-5 sm:text-7xl">
+        <img src="/icon.svg" alt="" className="size-10 sm:size-18" />
+        VenneGuessr
+      </h1>
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <CardTitle className="text-xl">Bli med i et rom</CardTitle>

@@ -103,10 +103,12 @@ interface TopBarProps {
 }
 
 export const TopBar = ({ admin, children }: TopBarProps) => (
-  <header className="absolute inset-x-0 top-0 flex h-16 items-center gap-1 px-4">
-    <a href="/" aria-label="Forside" className="mr-auto rounded-lg">
-      <img src="/icon.svg" alt="" className="size-9" />
-    </a>
+  <header className="absolute inset-x-0 top-0 mx-auto flex h-16 max-w-3xl items-center justify-end gap-1 px-4">
+    {admin && (
+      <a href="/" aria-label="Forside" className="mr-auto rounded-lg">
+        <img src="/icon.svg" alt="" className="size-9" />
+      </a>
+    )}
     {children}
     <Button variant="ghost" nativeButton={false} render={<a href={admin ? "/" : "/admin"} />}>
       {admin ? <House /> : <SlidersHorizontal />}
