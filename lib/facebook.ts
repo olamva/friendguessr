@@ -4,6 +4,7 @@ export interface RawLink {
   href: string;
   text: string;
   img?: string;
+  family?: boolean;
 }
 
 const RESERVED = new Set([
@@ -90,9 +91,5 @@ const sharedLength = (a: Friend[], b: Friend[]) => {
   return n;
 };
 
-export const withoutPages = (friends: Friend[], family: Friend[] = []) => {
-  const tail = sharedLength(friends.toReversed(), family.toReversed());
-  const head = Math.min(sharedLength(friends, family), family.length - tail);
-  const pictured = (list: Friend[]) => list.filter((f) => f.photoUrl);
-  return { friends: pictured(friends.slice(0, friends.length - tail)), family: pictured(family.slice(head, family.length - tail)) };
-};
+export const withoutPages = (friends: Friend[], details: Friend[] = []) =>
+  friends.slice(0, friends.length - sharedLength(friends.toReversed(), details.toReversed())).filter((f) => f.photoUrl);

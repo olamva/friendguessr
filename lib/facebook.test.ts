@@ -53,17 +53,17 @@ describe("withoutPages", () => {
   const header = [person("silje"), person("mathea")];
   const sections = [person("egon"), page("festiss")];
 
-  it("keeps the friends grid and drops the header friends and the sections below the grid", () => {
+  it("keeps the friends grid and drops the sections below the grid", () => {
     const friends = [...header, person("tor"), person("kari"), ...sections];
-    const family = [...header, person("mor"), ...sections];
-    expect(withoutPages(friends, family)).toEqual({ friends: [...header, person("tor"), person("kari")], family: [person("mor")] });
+    const details = [person("mor"), ...header, ...sections];
+    expect(withoutPages(friends, details)).toEqual([...header, person("tor"), person("kari")]);
   });
 
-  it("drops entries without a photo from a list without a family page", () => {
-    expect(withoutPages([page("ntnu"), ...header])).toEqual({ friends: header, family: [] });
+  it("drops entries without a photo from a list without a details page", () => {
+    expect(withoutPages([page("ntnu"), ...header])).toEqual(header);
   });
 
   it("returns no friends when the friends page shows only the profile sections", () => {
-    expect(withoutPages([...header, ...sections], [...header, ...sections])).toEqual({ friends: [], family: [] });
+    expect(withoutPages([...header, ...sections], [...header, ...sections])).toEqual([]);
   });
 });

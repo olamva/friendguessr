@@ -41,16 +41,26 @@ const collect = async (context: BrowserContext, url: string) => {
   }
   const links: RawLink[] = await anchors.evaluateAll((nodes) =>
     nodes.map((a) => {
-      const image = a.querySelector("image");
+      const family = /^(Familiemedlemmer|Family members)$/.test(a.closest("section")?.querySelector("h2")?.textContent?.trim() ?? "");
+      let row: Element = a;
+      while (family && row.parentElement && !row.querySelector("image")) row = row.parentElement;
+      const image = row.querySelector("image");
       return {
         href: (a as HTMLAnchorElement).href,
         text: (a.textContent ?? "").trim(),
         img: a.querySelector("img")?.src ?? image?.getAttribute("xlink:href") ?? image?.getAttribute("href") ?? undefined,
+        family,
       };
     }),
   );
-  return { links, ownerId: profileId(page.url().replace(/\/(friends|about_family)\/?$/, "")) ?? "" };
+  return { links, ownerId: profileId(page.url().replace(/\/friends\/?$/, "")) ?? "" };
 };
+
+interface Scraped {
+  friends: Friend[];
+  details?: Friend[];
+  family: Friend[];
+}
 
 interface Target {
   code: string;
@@ -102,9 +112,10 @@ const savedPeople = () =>
   readdirSync(".fb-cache")
     .filter((file) => file.endsWith(".json"))
     .flatMap((file) => {
-      const data = JSON.parse(readFileSync(`.fb-cache/${file}`, "utf8")) as Friend[] | { friends: Friend[]; family: Friend[] };
-      const lists = Array.isArray(data) ? withoutPages(data) : withoutPages(data.friends, data.family);
-      return [...lists.friends, ...lists.family];
+      const data = JSON.parse(readFileSync(`.fb-cache/${file}`, "utf8")) as Friend[] | Scraped;
+      return Array.isArray(data)
+        ? withoutPages(data)
+        : [...withoutPages(data.friends, data.details), ...withoutPages(data.details ? data.family : [])];
     });
 
 const me = async (target: Target) => {
@@ -251,18 +262,26 @@ const pending = async () => {
 const importPlayer = async (target: Target, player: RoomView["players"][number], setCurrent: (id?: string) => void) => {
   setCurrent(player.id);
   try {
-    const scraped = await cached(
+    const scraped = await cached<Scraped>(
       player.id,
       async () => {
         const friends = parseProfileLinks((await collect(await browser(), profilePage(player.profileUrl, "friends"))).links, player.id);
         await wait(2000, 5000);
-        const family = parseProfileLinks((await collect(await browser(), profilePage(player.profileUrl, "about_family"))).links, player.id);
+        const { links } = await collect(await browser(), profilePage(player.profileUrl, "directory_personal_details"));
         await wait(2000, 5000);
-        return { friends, family };
+        return {
+          friends,
+          details: parseProfileLinks(links, player.id),
+          family: parseProfileLinks(
+            links.filter((l) => l.family),
+            player.id,
+          ),
+        };
       },
-      (data) => data.friends.length > 0,
+      (data) => data.friends.length > 0 && !!data.details,
     );
-    const { friends, family } = withoutPages(scraped.friends, scraped.family);
+    const friends = withoutPages(scraped.friends, scraped.details);
+    const { family } = scraped;
     const status = friends.length ? "imported" : "hidden";
     await upload(target, { playerId: player.id, status, friends, family });
     console.log(`${player.name}: ${status}, ${friends.length} friends, ${family.length} family members.`);
