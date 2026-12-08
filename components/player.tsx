@@ -3,7 +3,7 @@
 import { Check, ChevronRight, Eye, EyeOff, Mic, Minus, Search, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "cn";
-import { fullPhoto, nameMatches, profileUrlOf, SUGGESTION_PAGE } from "@/lib/facebook";
+import { fullPhoto, profileUrlOf, searchByName, SUGGESTION_PAGE } from "@/lib/facebook";
 import { castVote, deviceId, post, saved } from "@/lib/client";
 import { useT } from "@/lib/lang";
 import type { Friend, RoomView } from "@/lib/types";
@@ -112,10 +112,10 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
 
   const query = search.trim();
   const matches = found?.query === search ? found.people : [];
-  const people = [
-    ...free.filter((p) => nameMatches(p.name, query)),
-    ...matches.filter((f) => !room.players.some((p) => p.id === f.id)).map((f) => ({ ...f, profileUrl: profileUrlOf(f.id) })),
-  ];
+  const people = searchByName(
+    [...free, ...matches.filter((f) => !room.players.some((p) => p.id === f.id)).map((f) => ({ ...f, profileUrl: profileUrlOf(f.id) }))],
+    query,
+  );
   const notFound = query.length > 1 && found?.query === search && !people.length;
 
   const join = async (name: string, url: string) => {

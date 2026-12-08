@@ -66,6 +66,19 @@ export const nameMatches = (name: string, query: string) =>
     .split(/\s+/)
     .every((word) => fold(name).includes(word));
 
+const wordRank = (words: string[], word: string) => {
+  const index = words.findIndex((w) => w.startsWith(word));
+  return index < 0 ? 4 : (index ? 2 : 0) + Number(words[index] !== word);
+};
+
+const matchRank = (name: string, query: string) =>
+  fold(query)
+    .split(/\s+/)
+    .reduce((rank, word) => rank + wordRank(fold(name).split(/[\s-]+/), word), 0);
+
+export const searchByName = <T extends { name: string }>(people: T[], query: string) =>
+  people.filter((p) => nameMatches(p.name, query)).sort((a, b) => matchRank(a.name, query) - matchRank(b.name, query));
+
 export const sortFriendSuggestions = (friends: Friend[], importedIds: Set<string>) =>
   [...friends].sort((a, b) => Number(importedIds.has(b.id)) - Number(importedIds.has(a.id)) || a.name.localeCompare(b.name, "nb"));
 
