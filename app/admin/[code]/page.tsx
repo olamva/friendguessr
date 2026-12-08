@@ -128,7 +128,7 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
         inputValue={search}
         onInputValueChange={(value, { reason }) => reason !== "input-clear" && setSearch(value)}
         open={open && matches.length > 0}
-        onOpenChange={setOpen}
+        onOpenChange={(next, { reason }) => reason !== "item-press" && setOpen(next)}
         limit={8}
         autoHighlight
       >
