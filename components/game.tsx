@@ -56,7 +56,7 @@ interface CastButtonProps {
 
 export const CastButton = ({ code }: CastButtonProps) => {
   const [supported, setSupported] = useState(false);
-  useEffect(() => setSupported("PresentationRequest" in window), []);
+  useEffect(() => setSupported(process.env.NEXT_PUBLIC_CAST === "1" && "PresentationRequest" in window), []);
   if (!supported) return null;
   return (
     <Button
