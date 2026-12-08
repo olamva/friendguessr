@@ -1,44 +1,118 @@
 "use client";
 
+import { Loader2, Tv } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { cn } from "cn";
 import { post, saved } from "@/lib/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const Home = () => {
   const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const join = async (target: string) => {
+    setChecking(true);
+    setError(undefined);
+    const res = await fetch(`/api/rooms/${target}`).catch(() => undefined);
+    if (res?.ok) return router.push(`/play/${target}`);
+    setError(
+      !res ? "Kunne ikke koble til. Prøv igjen." : res.status === 404 ? `Fant ingen rom med koden ${target}` : "Noe gikk galt. Prøv igjen.",
+    );
+    setChecking(false);
+    requestAnimationFrame(() => input.current?.select());
+  };
+
+  const type = (value: string) => {
+    const next = value
+      .toUpperCase()
+      .replace(/[^A-Z]/g, "")
+      .slice(0, 4);
+    setCode(next);
+    setError(undefined);
+    if (next.length === 4 && next !== code) join(next);
+  };
 
   const create = async () => {
-    setBusy(true);
+    setCreating(true);
     const room = await post<{ code: string; adminKey: string }>("/api/rooms", {}).catch(() => undefined);
-    if (!room) return setBusy(false);
+    if (!room) return setCreating(false);
     saved.set(`admin:${room.code}`, room.adminKey);
     router.push(`/present/${room.code}`);
   };
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-16 px-4 py-10">
-      <h1 className="text-center text-5xl font-black tracking-tight text-balance sm:text-8xl">Hvem kjenner du?</h1>
-      <Button size="xl" className="h-20 px-14 text-3xl" onClick={create} disabled={busy}>
-        Lag rom
-      </Button>
-      <form className="flex gap-3" onSubmit={(e) => [e.preventDefault(), router.push(`/play/${code}`)]}>
-        <Input
-          aria-label="Romkode"
-          className="h-14 w-44 text-center font-mono text-2xl tracking-[0.3em] uppercase md:text-2xl"
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))}
-          placeholder="KODE"
-          maxLength={4}
-          autoCapitalize="characters"
-        />
-        <Button type="submit" size="xl" variant="secondary" disabled={code.length !== 4}>
-          Bli med
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-10 px-4 py-10">
+      <h1 className="text-center text-4xl font-black tracking-tight text-balance sm:text-7xl">Hvem kjenner du?</h1>
+      <Card className="w-full max-w-sm">
+        <CardHeader className="text-center">
+          <CardTitle className="text-xl">Bli med i et rom</CardTitle>
+          <CardDescription id="room-code-hint">Romkoden har 4 bokstaver</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form className="flex flex-col gap-4" onSubmit={(e) => [e.preventDefault(), join(code)]}>
+            <div className="group relative">
+              <div aria-hidden className={cn("grid grid-cols-4 gap-3", error && "shake")}>
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className={cn(
+                      "flex h-16 items-center justify-center rounded-xl border border-input bg-input/30 font-mono text-3xl font-bold transition-all sm:h-20 sm:text-4xl",
+                      code[i] && "border-foreground/30",
+                      !error &&
+                        !checking &&
+                        i === Math.min(code.length, 3) &&
+                        "group-focus-within:border-ring group-focus-within:ring-3 group-focus-within:ring-ring/50",
+                      error && "border-destructive bg-destructive/10",
+                      checking && "opacity-70",
+                    )}
+                  >
+                    {code[i]}
+                  </div>
+                ))}
+              </div>
+              <input
+                ref={input}
+                aria-label="Romkode"
+                aria-invalid={!!error}
+                aria-describedby={error ? "room-code-error" : "room-code-hint"}
+                className="absolute inset-0 cursor-text text-base opacity-0"
+                value={code}
+                autoFocus
+                autoCapitalize="characters"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
+                readOnly={checking}
+                onFocus={(e) => error && e.currentTarget.select()}
+                onChange={(e) => type(e.target.value)}
+              />
+            </div>
+            {error && (
+              <p id="room-code-error" role="alert" className="text-center text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <Button type="submit" size="xl" className="w-full" disabled={code.length !== 4 || checking}>
+              {checking && <Loader2 className="animate-spin" />}
+              Bli med
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+      <div className="flex flex-col items-center gap-2">
+        <span className="text-xs text-muted-foreground">Skal du lede spillet?</span>
+        <Button variant="outline" size="lg" onClick={create} disabled={creating}>
+          {creating ? <Loader2 className="animate-spin" /> : <Tv />}
+          Lag rom
         </Button>
-      </form>
+      </div>
     </main>
   );
 };

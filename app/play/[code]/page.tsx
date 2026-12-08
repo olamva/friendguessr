@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Eye, EyeOff, Mic, X } from "lucide-react";
+import { Check, ChevronRight, Eye, EyeOff, Mic, Search, X } from "lucide-react";
 import { use, useEffect, useState } from "react";
 import { cn } from "cn";
 import { profileUrlOf } from "@/lib/facebook";
@@ -9,9 +9,10 @@ import type { Friend, RoomView } from "@/lib/types";
 import { BallotDrop, Board, CastButton, Person, PlayerName, Podium, Presenters, StackingShapes, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
+import { InputGroupAddon } from "@/components/ui/input-group";
 
 interface JoinProps {
   room: RoomView;
@@ -29,6 +30,7 @@ const Join = ({ room, onJoin }: JoinProps) => {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
+    if (!open) return;
     let live = true;
     fetch(`/api/rooms/${room.code}/people?q=${encodeURIComponent(search)}`)
       .then((r) => r.json())
@@ -37,7 +39,7 @@ const Join = ({ room, onJoin }: JoinProps) => {
         () => {},
       );
     return () => void (live = false);
-  }, [room.code, search]);
+  }, [open, room.code, search]);
 
   const matches = found?.people ?? [];
   const notFound = search.trim().length > 1 && found?.query === search && !matches.length;
@@ -54,84 +56,103 @@ const Join = ({ room, onJoin }: JoinProps) => {
   };
 
   return (
-    <div className="flex flex-col gap-8 pt-2">
+    <div className="flex flex-col gap-6 pt-4">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-3xl font-bold tracking-tight">Hvem er du?</h1>
+        <p className="text-sm text-muted-foreground">
+          {open
+            ? "Søk etter navnet ditt for å bli med i spillet."
+            : free.length > 0
+              ? "Velg navnet ditt for å se resultatet."
+              : "Spillet er ferdig."}
+        </p>
+      </div>
       {open && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xl">Bli med</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <Combobox
-              items={matches}
-              filter={null}
-              itemToStringLabel={(f: Friend) => f.name}
-              value={null}
-              onValueChange={(f: Friend | null) => f && join(f.name, profileUrlOf(f.id))}
-              inputValue={search}
-              onInputValueChange={(value, { reason }) => reason !== "input-clear" && [setSearch(value), setError(undefined)]}
-              open={listOpen && matches.length > 0}
-              onOpenChange={setListOpen}
-              autoHighlight
-            >
-              <ComboboxInput
-                className="h-12 [&_input]:text-base"
-                placeholder="Fornavn og etternavn"
-                autoComplete="name"
-                disabled={pending}
-                showTrigger={false}
-              />
-              <ComboboxContent>
-                <ComboboxList>
-                  {(f: Friend) => (
-                    <ComboboxItem key={f.id} value={f} className="min-h-12 text-base">
-                      <Person name={f.name} photoUrl={f.photoUrl} className="size-8" />
-                      {f.name}
-                    </ComboboxItem>
-                  )}
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
-            {notFound && (
-              <form className="flex flex-col gap-2" onSubmit={(e) => [e.preventDefault(), join(search.trim(), profileUrl)]}>
-                <label htmlFor="join-url" className="text-sm text-muted-foreground">
-                  Fant vi deg ikke? Lim inn lenken til Facebook-profilen din.
-                </label>
-                <div className="flex gap-2">
-                  <Input
-                    id="join-url"
-                    className="h-12 text-base"
-                    placeholder="facebook.com/navn"
-                    inputMode="url"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    value={profileUrl}
-                    onChange={(e) => setProfileUrl(e.target.value)}
-                  />
-                  <Button type="submit" size="xl" disabled={pending || !profileUrl.trim()}>
-                    Bli med
-                  </Button>
-                </div>
-              </form>
-            )}
-          </CardContent>
-        </Card>
-      )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      {free.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm text-muted-foreground">{open ? "Allerede lagt til? Velg navnet ditt." : "Hvem er du?"}</h2>
-          {free.map((p) => (
-            <Button
-              key={p.id}
-              variant="outline"
-              size="xl"
-              className="h-14 justify-start text-base"
+        <div className="flex flex-col gap-4">
+          <Combobox
+            items={matches}
+            filter={null}
+            itemToStringLabel={(f: Friend) => f.name}
+            value={null}
+            onValueChange={(f: Friend | null) => f && join(f.name, profileUrlOf(f.id))}
+            inputValue={search}
+            onInputValueChange={(value, { reason }) => reason !== "input-clear" && [setSearch(value), setError(undefined)]}
+            open={listOpen && matches.length > 0}
+            onOpenChange={setListOpen}
+            autoHighlight
+          >
+            <ComboboxInput
+              className="h-14 w-full rounded-xl px-1 dark:bg-card [&_input]:text-base"
+              placeholder="Søk etter fornavn og etternavn"
+              autoComplete="name"
               disabled={pending}
-              onClick={() => join(p.name, p.profileUrl)}
+              showTrigger={false}
             >
-              <PlayerName room={room} id={p.id} />
-            </Button>
-          ))}
+              <InputGroupAddon align="inline-start" className="pl-3">
+                <Search className="size-5" />
+              </InputGroupAddon>
+            </ComboboxInput>
+            <ComboboxContent>
+              <ComboboxList>
+                {(f: Friend) => (
+                  <ComboboxItem key={f.id} value={f} className="min-h-12 text-base">
+                    <Person name={f.name} photoUrl={f.photoUrl} className="size-8" />
+                    {f.name}
+                  </ComboboxItem>
+                )}
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
+          {notFound && (
+            <Card size="sm">
+              <CardContent>
+                <form className="flex flex-col gap-3" onSubmit={(e) => [e.preventDefault(), join(search.trim(), profileUrl)]}>
+                  <label htmlFor="join-url" className="text-sm text-muted-foreground">
+                    Fant vi deg ikke? Lim inn lenken til Facebook-profilen din.
+                  </label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="join-url"
+                      className="h-12 text-base"
+                      placeholder="facebook.com/navn"
+                      inputMode="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      value={profileUrl}
+                      onChange={(e) => setProfileUrl(e.target.value)}
+                    />
+                    <Button type="submit" size="xl" className="h-12" disabled={pending || !profileUrl.trim()}>
+                      Bli med
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {free.length > 0 && (
+        <section className="flex flex-col gap-2.5 pt-2">
+          {open && <h2 className="text-sm font-medium text-muted-foreground">Allerede lagt til? Velg navnet ditt.</h2>}
+          <div className="divide-y divide-border overflow-hidden rounded-xl border bg-card/50">
+            {free.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-base transition-colors hover:bg-muted/60 active:bg-muted disabled:pointer-events-none disabled:opacity-50"
+                disabled={pending}
+                onClick={() => join(p.name, p.profileUrl)}
+              >
+                <PlayerName room={room} id={p.id} className="font-medium" />
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            ))}
+          </div>
         </section>
       )}
     </div>
@@ -338,8 +359,17 @@ const PlayPage = ({ params }: PlayPageProps) => {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <header className="flex h-12 items-center gap-2">
-        <span className="flex-1 font-mono text-lg font-semibold tracking-widest text-muted-foreground">{room.code}</span>
+        <div className="flex-1">
+          <Badge variant="secondary" className="h-7 px-2.5 font-mono text-sm font-semibold tracking-widest text-muted-foreground">
+            {room.code}
+          </Badge>
+        </div>
         <CastButton code={room.code} />
+        {!known && room.players.length > 0 && (
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {room.players.length} {room.players.length === 1 ? "spiller" : "spillere"}
+          </span>
+        )}
         {known && (
           <div className="flex min-w-0 items-center gap-1">
             <PlayerName room={room} id={voterId} className="font-medium" />
