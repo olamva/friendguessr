@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { castVote, nameOf, scrapeCommand } from "./client";
+import { dicts } from "./i18n";
 
 const room = {
   players: [
@@ -35,21 +36,21 @@ test("castVote saves the choice on success, locks on duplicate vote, and reports
     "fetch",
     vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })),
   );
-  expect(await castVote("ABCD", "t1", "ola", "kari")).toEqual({ ok: true, choice: "kari" });
+  expect(await castVote("ABCD", "t1", "ola", "kari", dicts.nb)).toEqual({ ok: true, choice: "kari" });
   expect(storage.get("vote:t1")).toBe("kari");
 
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => new Response(JSON.stringify({ error: "Du har allerede stemt." }), { status: 409 })),
   );
-  expect(await castVote("ABCD", "t2", "ola", "per")).toEqual({ ok: true, choice: undefined });
+  expect(await castVote("ABCD", "t2", "ola", "per", dicts.nb)).toEqual({ ok: true, choice: undefined });
   expect(storage.get("vote:t2")).toBeUndefined();
 
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => new Response(JSON.stringify({ error: "Avstemningen er stengt." }), { status: 400 })),
   );
-  expect(await castVote("ABCD", "t3", "ola", "per")).toEqual({ ok: false, error: "Avstemningen er stengt." });
+  expect(await castVote("ABCD", "t3", "ola", "per", dicts.nb)).toEqual({ ok: false, error: "Avstemningen er stengt." });
 
   vi.stubGlobal(
     "fetch",
@@ -57,5 +58,5 @@ test("castVote saves the choice on success, locks on duplicate vote, and reports
       throw new Error("offline");
     }),
   );
-  expect(await castVote("ABCD", "t3", "ola", "per")).toEqual({ ok: false, error: "Mistet forbindelsen. Prøv igjen." });
+  expect(await castVote("ABCD", "t3", "ola", "per", dicts.nb)).toEqual({ ok: false, error: "Mistet forbindelsen. Prøv igjen." });
 });

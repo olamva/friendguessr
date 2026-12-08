@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { dictOf } from "@/lib/i18n";
 import { adminRoom, fail, keys, sharePhotos } from "@/lib/server";
 import { store } from "@/lib/store";
 import { sortFriendSuggestions } from "@/lib/facebook";
@@ -16,7 +17,7 @@ export const HEAD = async (req: Request, { params }: RouteContext<"/api/rooms/[c
 
 export const GET = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/import">) => {
   const room = await adminRoom(req, (await params).code);
-  if (!room) return fail("Feil romkode eller adminnøkkel", 403);
+  if (!room) return fail(dictOf(req).wrongAdminKey, 403);
   const [peopleRaw, imported] = await Promise.all([store.get(keys.me()), store.scan("friends:player:")]);
   const people = JSON.parse(peopleRaw ?? "[]") as Friend[];
   const importedIds = new Set(imported.map(({ key }) => key.slice("friends:player:".length)));
@@ -25,12 +26,12 @@ export const GET = async (req: Request, { params }: RouteContext<"/api/rooms/[co
 
 export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/import">) => {
   const room = await adminRoom(req, (await params).code);
-  if (!room) return fail("Feil romkode eller adminnøkkel", 403);
+  if (!room) return fail(dictOf(req).wrongAdminKey, 403);
   const { playerId, status, friends, family } = (await req.json()) as Body;
   if (!playerId) await store.set(keys.me(), JSON.stringify(friends));
   else {
     const player = room.players.find((p) => p.id === playerId);
-    if (!player) return fail("Ukjent spiller", 404);
+    if (!player) return fail(dictOf(req).unknownPlayer, 404);
     if (status === "imported") {
       const me = JSON.parse((await store.get(keys.me())) ?? "[]") as Friend[];
       const known = me.find((f) => f.id === playerId);

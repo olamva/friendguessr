@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { places, publicTurn, rank, scoreboard, tiedGroup, unplayed } from "./game";
+import { dictOf } from "./i18n";
 import { store } from "./store";
 import type {
   Friend,
@@ -172,11 +173,11 @@ const masterKey = () => process.env.MASTER_ADMIN_KEY?.trim() || undefined;
 
 export const masterAuthError = (req: Request) => {
   const configured = masterKey();
-  if (!configured) return process.env.NODE_ENV === "production" ? fail("MASTER_ADMIN_KEY er ikke satt på serveren.", 503) : undefined;
+  if (!configured) return process.env.NODE_ENV === "production" ? fail(dictOf(req).masterKeyUnset, 503) : undefined;
   const provided = req.headers.get("x-admin-key") ?? "";
   const a = Buffer.from(configured);
   const b = Buffer.from(provided);
-  return a.length === b.length && timingSafeEqual(a, b) ? undefined : fail("Feil hovedadminnøkkel.", 403);
+  return a.length === b.length && timingSafeEqual(a, b) ? undefined : fail(dictOf(req).wrongMasterKey, 403);
 };
 
 export const deleteRoom = async (code: string) => {

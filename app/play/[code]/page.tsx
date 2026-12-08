@@ -5,6 +5,7 @@ import { use, useState } from "react";
 import { cn } from "cn";
 import { castVote, saved, usePlayer, useRoom } from "@/lib/client";
 import { fullPhoto } from "@/lib/facebook";
+import { useT } from "@/lib/lang";
 import type { RoomView } from "@/lib/types";
 import { BallotDrop, Board, CastButton, Mystery, PlayerName, Podium, Presenters, voteCounts } from "@/components/game";
 import { JoinPicker, OnStage } from "@/components/player";
@@ -31,6 +32,7 @@ interface VoteProps {
 }
 
 const Vote = ({ room, voterId }: VoteProps) => {
+  const t = useT();
   const turn = room.turn!;
   const [choice, setChoice] = useState(() => saved.get(`vote:${turn.id}`));
   const [selected, setSelected] = useState<string>();
@@ -41,7 +43,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
 
   const confirm = async () => {
     setPending(true);
-    const result = await castVote(room.code, turn.id, voterId, selected!);
+    const result = await castVote(room.code, turn.id, voterId, selected!, t);
     if (result.ok) [result.choice && setChoice(result.choice), setLocked(true)];
     else setError(result.error);
     setPending(false);
@@ -49,7 +51,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
 
   if (locked || choice || room.voted.includes(voterId))
     return (
-      <Waiting visual={<BallotDrop />} title="Stemmen din er levert!">
+      <Waiting visual={<BallotDrop />} title={t.voteDelivered}>
         {choice && (
           <div className="flex w-full flex-col items-center">
             <div className="w-full pb-3 [clip-path:inset(0)]" aria-hidden={!shown}>
@@ -65,10 +67,10 @@ const Vote = ({ room, voterId }: VoteProps) => {
             <Button variant="outline" size="lg" className="h-11 px-4" onClick={() => setShown((v) => !v)}>
               <span className="grid *:col-start-1 *:row-start-1 *:inline-flex *:items-center *:justify-center *:gap-1.5">
                 <span className={cn(shown && "invisible")}>
-                  <Eye /> Vis valget mitt
+                  <Eye /> {t.showMyChoice}
                 </span>
                 <span className={cn(!shown && "invisible")}>
-                  <EyeOff /> Skjul valget
+                  <EyeOff /> {t.hideMyChoice}
                 </span>
               </span>
             </Button>
@@ -85,7 +87,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
           photoUrl={fullPhoto(turn.mystery.photoUrl)}
           className="photo-reveal size-40 [&_[data-slot=avatar-fallback]]:text-5xl"
         />
-        <h1 className="text-xl font-semibold tracking-tight">Hvem kjenner personen?</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{t.whoKnows}</h1>
       </div>
       <div className="mt-auto flex flex-col gap-3">
         {turn.speakers.map((id) => (
@@ -102,7 +104,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
           </Button>
         ))}
         <Button className="h-20 rounded-xl text-xl" disabled={!selected || pending} onClick={confirm}>
-          Stem
+          {t.vote}
         </Button>
         {error && <p className="text-center text-sm text-destructive">{error}</p>}
       </div>
@@ -111,15 +113,16 @@ const Vote = ({ room, voterId }: VoteProps) => {
 };
 
 const Reveal = ({ room, voterId }: VoteProps) => {
+  const t = useT();
   const turn = room.turn!;
   const pick = turn.votes[voterId];
   const received = voteCounts(turn.votes)[voterId] ?? 0;
   const right = turn.speakers.includes(voterId) || !pick ? undefined : pick === turn.ownerId;
   const [Icon, title, points] = turn.speakers.includes(voterId)
-    ? [Mic, `${received} ${received === 1 ? "stemme" : "stemmer"}`, received]
+    ? [Mic, t.votes(received), received]
     : right
-      ? [Check, "Riktig!", 1]
-      : [pick ? X : Minus, pick ? "Feil" : "Ingen stemme", 0];
+      ? [Check, t.correct, 1]
+      : [pick ? X : Minus, pick ? t.wrong : t.noVote, 0];
   return (
     <div className={cn("flex flex-1 flex-col items-center justify-center text-center", right !== undefined && "text-white")}>
       <div
@@ -138,7 +141,7 @@ const Reveal = ({ room, voterId }: VoteProps) => {
           className={cn("rounded-full bg-black/20 px-4 py-1.5 text-xl font-bold tabular-nums", !points && "invisible")}
           aria-hidden={!points}
         >
-          +{points} poeng
+          +{t.points(points)}
         </span>
       </div>
     </div>
@@ -162,6 +165,7 @@ interface PlayPageProps {
 }
 
 const PlayPage = ({ params }: PlayPageProps) => {
+  const t = useT();
   const { code } = use(params);
   const { room, error } = useRoom(code);
   const { ready, playerId, join, leave } = usePlayer(code, room);
@@ -180,7 +184,7 @@ const PlayPage = ({ params }: PlayPageProps) => {
           nativeButton={false}
           render={<a href={`/present/${room.code}`} />}
         >
-          <Monitor /> TV-visning
+          <Monitor /> {t.tvView}
         </Button>
         <CastButton code={room.code} />
         {playerId && (
@@ -188,7 +192,7 @@ const PlayPage = ({ params }: PlayPageProps) => {
             <PlayerName room={room} id={playerId} className="font-medium" />
             {room.phase !== "playing" && (
               <Button variant="ghost" size="lg" className="h-11 text-base text-muted-foreground" onClick={leave}>
-                Bytt
+                {t.change}
               </Button>
             )}
           </div>
@@ -198,7 +202,7 @@ const PlayPage = ({ params }: PlayPageProps) => {
       {!playerId ? (
         <JoinPicker room={room} onJoin={join} heading />
       ) : room.phase === "lobby" ? (
-        <Waiting title="Du er med" visual={<StackingShapes />} />
+        <Waiting title={t.youAreIn} visual={<StackingShapes />} />
       ) : room.phase === "playing" && room.turn ? (
         <Turn key={room.turn.id} room={room} voterId={playerId} />
       ) : (
