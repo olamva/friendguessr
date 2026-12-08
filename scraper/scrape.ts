@@ -162,13 +162,24 @@ const importRoom = async (target: Target) => {
     return undefined;
   });
   if (!opened) return false;
-  const { ws, view } = opened;
-  let latest = view;
-  ws.on("message", (raw) => {
-    const body = JSON.parse(String(raw)) as RoomView & { error?: string };
-    if (!body.error) latest = body;
-  });
-  const setCurrent = (current?: string) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ key: target.adminKey, current }));
+  let { ws, view: latest } = opened;
+  let current: string | undefined;
+  let done = false;
+  const setCurrent = (id?: string) => [
+    (current = id),
+    ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ key: target.adminKey, current })),
+  ];
+  const listen = (socket: WebSocket) => {
+    ws = socket;
+    socket.on("open", () => setCurrent(current));
+    socket.on("message", (raw) => {
+      const body = JSON.parse(String(raw)) as RoomView & { error?: string };
+      if (!body.error) latest = body;
+    });
+    socket.on("error", () => {});
+    socket.on("close", () => setTimeout(() => done || listen(new WebSocket(`${wsUrl}/api/rooms/${target.code}/ws`)), 1000));
+  };
+  listen(ws);
   try {
     let imported = false;
     if (!latest.friendsVersion) {
@@ -182,6 +193,7 @@ const importRoom = async (target: Target) => {
     }
     return imported;
   } finally {
+    done = true;
     ws.close();
   }
 };
