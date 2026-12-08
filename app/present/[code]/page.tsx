@@ -8,7 +8,7 @@ import { cn } from "cn";
 import { nameOf, saved, scrapeCommand, useAdminKey, useFriends, useRoom, useScraperStopped, voterIds } from "@/lib/client";
 import { fullPhoto } from "@/lib/facebook";
 import type { RoomView } from "@/lib/types";
-import { Board, Hop, Person, PlayerName, Podium, Presenters, Qr, voteCounts } from "@/components/game";
+import { Board, Hop, Person, PlayerName, Podium, Qr, voteCounts } from "@/components/game";
 import { AvatarGroup } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -153,34 +153,40 @@ const useAfter = (at: number | undefined, ms: number) => {
 
 const Turn = ({ room }: ViewProps) => {
   const turn = room.turn!;
+  const intro = turn.status === "intro";
   const revealed = turn.status === "revealed";
   const late = useAfter(turn.votingAt, 120_000);
   const missing = voterIds(room).filter((id) => !room.voted.includes(id));
   const counts = voteCounts(turn.votes);
-  const speaker = (id: string) => {
+  const speaker = (id: string, closed: string) => {
     const player = room.players.find((p) => p.id === id);
     const owner = revealed && id === turn.ownerId;
     return (
-      <div key={id} className={cn("flex flex-col gap-6 transition-opacity duration-500", revealed && !owner && "opacity-50")}>
-        <Card className={cn("transition-colors duration-500", owner && "bg-good text-black ring-good")}>
-          <CardContent className="flex min-h-80 flex-col items-center justify-center gap-6 text-center">
-            <Person name={player?.name} photoUrl={player?.photoUrl} className="size-36 [&_[data-slot=avatar-fallback]]:text-[2.25em]" />
-            <span className="max-w-full truncate text-[3.75em] font-semibold tracking-tight">{nameOf(room, id)}</span>
-          </CardContent>
-        </Card>
-        <span
-          className={cn("flex items-center justify-center gap-[0.4em] text-[2.25em] font-semibold tabular-nums", !revealed && "invisible")}
-          aria-label={`${counts[id] ?? 0} stemmer`}
-        >
-          <Users className="size-[1em]" /> {counts[id] ?? 0}
-        </span>
+      <div key={id} className={cn("z-10 transition-transform duration-700 ease-in-out motion-reduce:transition-none", intro && closed)}>
+        <div className={cn("flex flex-col gap-6 transition-opacity duration-200", revealed && !owner && "opacity-50")}>
+          <Card className={cn(owner && "bg-good text-black")}>
+            <CardContent className="flex min-h-80 flex-col items-center justify-center gap-6 text-center">
+              <Person name={player?.name} photoUrl={player?.photoUrl} className="size-36 [&_[data-slot=avatar-fallback]]:text-[2.25em]" />
+              <span className="max-w-full truncate text-[3.75em] font-semibold tracking-tight">{nameOf(room, id)}</span>
+            </CardContent>
+          </Card>
+          <span
+            className={cn(
+              "flex items-center justify-center gap-[0.4em] text-[2.25em] font-semibold tabular-nums",
+              !revealed && "invisible",
+            )}
+            aria-label={`${counts[id] ?? 0} stemmer`}
+          >
+            <Users className="size-[1em]" /> {counts[id] ?? 0}
+          </span>
+        </div>
       </div>
     );
   };
   return (
     <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-16">
-      {speaker(turn.speakers[0])}
-      <div key={turn.id} className="flex animate-in flex-col items-center gap-8 duration-500 fade-in">
+      {speaker(turn.speakers[0], "translate-x-68")}
+      <div key={turn.id} className={cn("flex flex-col items-center gap-8", intro && "invisible")}>
         <Person
           key={turn.mystery.photoUrl}
           name={turn.mystery.name}
@@ -189,7 +195,7 @@ const Turn = ({ room }: ViewProps) => {
         />
         <h1 className="min-h-[1lh] max-w-120 text-center text-[3.75em] font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>
       </div>
-      {speaker(turn.speakers[1])}
+      {speaker(turn.speakers[1], "-translate-x-68")}
       {!revealed && late && missing.length > 0 && (
         <div className="fixed bottom-12 left-12 flex max-w-[50vw] animate-in flex-wrap items-center gap-x-6 gap-y-3 text-[1.875em] text-muted-foreground fade-in">
           <Hourglass className="hourglass size-[1em]" />
@@ -247,13 +253,7 @@ const PresentPage = ({ params }: PresentPageProps) => {
       )}
       {error && <p className="text-center text-[1.25em] text-destructive">{error}</p>}
       {room.phase === "lobby" && <Lobby room={room} adminKey={adminKey} />}
-      {room.phase === "playing" &&
-        room.turn &&
-        (room.turn.status === "intro" ? (
-          <Presenters room={room} className="mx-auto w-full max-w-288 flex-1 justify-center text-[4.5em]" />
-        ) : (
-          <Turn key={room.turn.id} room={room} />
-        ))}
+      {room.phase === "playing" && room.turn && <Turn key={room.turn.id} room={room} />}
       {room.phase === "leaderboard" && (
         <div className="flex flex-1 items-center justify-center">
           <Podium room={room} className="w-full max-w-240 text-[3em]" />

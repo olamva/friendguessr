@@ -308,7 +308,7 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
               <div key={id} className="flex flex-col gap-2">
                 <div
                   className={cn(
-                    "flex min-h-16 items-center justify-center rounded-xl border bg-card p-3 text-center text-lg font-bold transition-colors duration-500",
+                    "flex min-h-16 items-center justify-center rounded-xl border bg-card p-3 text-center text-lg font-bold",
                     owner && "border-good bg-good text-black",
                   )}
                 >
