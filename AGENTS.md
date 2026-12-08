@@ -14,7 +14,7 @@ Create a new branch from the current `origin/main` only in a detached checkout.
 Keep edits in the task worktree. Do not change another task's branch or worktree.
 Coordinate changes to shared state with concurrent agents. Worktrees do not isolate this state:
 
-- the main checkout at `/Users/olavassbotn/Developer/who-do-you-know` and its `.git` directory, including the stash
+- the main checkout at `/Users/olavassbotn/Developer/friendguessr` and its `.git` directory, including the stash
 - the dev server port `3000`. Start a second dev server with `PORT=<free port> pnpm dev`
 - the Facebook session in `.fb-profile/` and the friend lists in `.fb-cache/`. They exist only in the main checkout. Run `pnpm scrape` only from the main checkout. Never pass `--force` without user approval, because Facebook can lock the account
 - GitHub settings and variables
