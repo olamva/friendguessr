@@ -14,12 +14,6 @@ import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } 
 import { Input } from "@/components/ui/input";
 import { InputGroupAddon } from "@/components/ui/input-group";
 
-const steps = [
-  ["Finn navnet ditt", "Spillet bruker Facebook-vennene dine."],
-  ["Snakk på scenen", "Du og en annen spiller sier at dere kjenner samme person. Bare én av dere gjør det."],
-  ["Stem på den du tror", "Når andre er på scenen, gjetter du hvem som snakker sant."],
-];
-
 interface JoinPickerProps {
   room: RoomView;
   onJoin: (voterId: string) => void;
@@ -29,6 +23,7 @@ interface JoinPickerProps {
 export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) => {
   const open = room.phase !== "finished";
   const free = room.players.filter((p) => !room.claimed.includes(p.id));
+  const joined = room.players.filter((p) => room.claimed.includes(p.id));
   const [search, setSearch] = useState("");
   const [found, setFound] = useState<{ query: string; people: Friend[] }>();
   const [listOpen, setListOpen] = useState(false);
@@ -62,56 +57,76 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
   };
 
   return (
-    <div className={cn("flex flex-col gap-6", heading && "pt-4")}>
+    <div className={cn("flex flex-col gap-6", heading && "flex-1")}>
       {heading && (
-        <div className="flex flex-col gap-1.5">
-          <h1 className="text-3xl font-bold tracking-tight">Hvem er du?</h1>
-          <p className="text-sm text-muted-foreground">
-            {open
-              ? "Søk etter navnet ditt for å bli med."
-              : free.length > 0
-                ? "Velg navnet ditt for å se resultatet."
-                : "Spillet er ferdig."}
-          </p>
+        <div className="flex flex-1 flex-col items-center justify-center gap-8 py-8 text-center">
+          <div className="flex flex-col gap-3">
+            <h1 className="text-5xl font-black tracking-tight">Hvem er du?</h1>
+            <p className="text-balance text-muted-foreground">
+              {!open
+                ? free.length > 0
+                  ? "Velg navnet ditt for å se resultatet."
+                  : "Spillet er ferdig."
+                : free.length > 0
+                  ? "Trykk på navnet ditt, eller søk etter det."
+                  : "Søk etter navnet ditt for å bli med."}
+            </p>
+          </div>
+          <div className="flex flex-col items-center gap-3">
+            <div className="flex -space-x-3">
+              {joined.length > 0
+                ? joined
+                    .slice(0, 5)
+                    .map((p) => <Person key={p.id} name={p.name} photoUrl={p.photoUrl} className="size-14 ring-4 ring-background" />)
+                : [0, 1, 2].map((i) => (
+                    <span key={i} className="size-14 rounded-full border-2 border-dashed border-muted-foreground/40 bg-background" />
+                  ))}
+            </div>
+            <span className="text-sm text-muted-foreground">
+              {joined.length > 0 ? `${joined.length} ${joined.length === 1 ? "spiller" : "spillere"} er med` : "Ingen er med ennå"}
+            </span>
+          </div>
         </div>
       )}
-      {open && (
-        <div className="flex flex-col gap-4">
-          <Combobox
-            items={matches}
-            filter={null}
-            itemToStringLabel={(f: Friend) => f.name}
-            value={null}
-            onValueChange={(f: Friend | null) => f && join(f.name, profileUrlOf(f.id))}
-            inputValue={search}
-            onInputValueChange={(value, { reason }) => reason !== "input-clear" && [setSearch(value), setError(undefined)]}
-            open={listOpen && matches.length > 0}
-            onOpenChange={setListOpen}
-            autoHighlight
-          >
-            <ComboboxInput
-              className="h-14 w-full rounded-xl px-1 dark:bg-card [&_input]:text-base"
-              placeholder="Søk etter fornavn og etternavn"
-              autoComplete="name"
-              autoFocus={heading}
-              disabled={pending}
-              showTrigger={false}
+      {(open || error) && (
+        <div className={cn("flex flex-col gap-4", heading && "order-last flex-col-reverse")}>
+          {open && (
+            <Combobox
+              items={matches}
+              filter={null}
+              itemToStringLabel={(f: Friend) => f.name}
+              value={null}
+              onValueChange={(f: Friend | null) => f && join(f.name, profileUrlOf(f.id))}
+              inputValue={search}
+              onInputValueChange={(value, { reason }) => reason !== "input-clear" && [setSearch(value), setError(undefined)]}
+              open={listOpen && matches.length > 0}
+              onOpenChange={setListOpen}
+              autoHighlight
             >
-              <InputGroupAddon align="inline-start" className="pl-3">
-                <Search className="size-5" />
-              </InputGroupAddon>
-            </ComboboxInput>
-            <ComboboxContent>
-              <ComboboxList>
-                {(f: Friend) => (
-                  <ComboboxItem key={f.id} value={f} className="min-h-12 text-base">
-                    <Person name={f.name} photoUrl={f.photoUrl} className="size-8" />
-                    {f.name}
-                  </ComboboxItem>
-                )}
-              </ComboboxList>
-            </ComboboxContent>
-          </Combobox>
+              <ComboboxInput
+                className="h-14 w-full rounded-xl px-1 dark:bg-card [&_input]:text-base"
+                placeholder="Søk etter fornavn og etternavn"
+                autoComplete="name"
+                autoFocus={heading}
+                disabled={pending}
+                showTrigger={false}
+              >
+                <InputGroupAddon align="inline-start" className="pl-3">
+                  <Search className="size-5" />
+                </InputGroupAddon>
+              </ComboboxInput>
+              <ComboboxContent side={heading ? "top" : "bottom"}>
+                <ComboboxList>
+                  {(f: Friend) => (
+                    <ComboboxItem key={f.id} value={f} className="min-h-12 text-base">
+                      <Person name={f.name} photoUrl={f.photoUrl} className="size-8" />
+                      {f.name}
+                    </ComboboxItem>
+                  )}
+                </ComboboxList>
+              </ComboboxContent>
+            </Combobox>
+          )}
           {notFound && (
             <Card size="sm">
               <CardContent>
@@ -138,16 +153,16 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
               </CardContent>
             </Card>
           )}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
         </div>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
       {free.length > 0 && (
-        <section className="flex flex-col gap-4">
-          {open && <Or>Eller velg navnet ditt</Or>}
+        <section className={cn("flex flex-col gap-4", heading && "flex-col-reverse")}>
+          {open && <Or>{heading ? "Eller søk" : "Eller velg navnet ditt"}</Or>}
           <div className={cn("divide-y divide-border overflow-y-auto rounded-xl border bg-card/50", !heading && "max-h-60")}>
             {free.map((p) => (
               <button
@@ -162,22 +177,6 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
               </button>
             ))}
           </div>
-        </section>
-      )}
-      {heading && open && (
-        <section className="flex flex-col gap-5 rounded-xl border bg-card/50 p-5">
-          <h2 className="font-semibold">Slik spiller du</h2>
-          <ol className="flex flex-col gap-5">
-            {steps.map(([title, text], i) => (
-              <li key={title} className="flex gap-4">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted font-semibold tabular-nums">{i + 1}</span>
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-medium">{title}</span>
-                  <span className="text-sm text-muted-foreground">{text}</span>
-                </div>
-              </li>
-            ))}
-          </ol>
         </section>
       )}
     </div>
