@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import { post, saved } from "@/lib/client";
+import { useT } from "@/lib/lang";
 import { Or, TopBar } from "@/components/game";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const Home = () => {
+  const t = useT();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState("");
@@ -22,9 +24,7 @@ const Home = () => {
     setError(undefined);
     const res = await fetch(`/api/rooms/${target}`).catch(() => undefined);
     if (res?.ok) return router.push(`/${page}/${target}`);
-    setError(
-      !res ? "Kunne ikke koble til. Prøv igjen." : res.status === 404 ? `Fant ingen rom med koden ${target}` : "Noe gikk galt. Prøv igjen.",
-    );
+    setError(!res ? t.connectFailed : res.status === 404 ? t.noRoom(target) : t.somethingWrong);
     setChecking(false);
     requestAnimationFrame(() => input.current?.select());
   };
@@ -70,11 +70,11 @@ const Home = () => {
       <TopBar />
       <h1 className="flex items-center gap-3 text-4xl font-black tracking-tight sm:gap-5 sm:text-7xl">
         <img src="/icon.svg" alt="" className="size-10 sm:size-18" />
-        VenneGuessr
+        {t.name}
       </h1>
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
-          <CardTitle className="text-xl">Bli med i et rom</CardTitle>
+          <CardTitle className="text-xl">{t.joinRoom}</CardTitle>
         </CardHeader>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={(e) => [e.preventDefault(), join(code)]}>
@@ -100,7 +100,7 @@ const Home = () => {
               </div>
               <input
                 ref={input}
-                aria-label="Romkode"
+                aria-label={t.roomCode}
                 aria-invalid={!!error}
                 aria-describedby={error ? "room-code-error" : undefined}
                 className="absolute inset-0 cursor-text text-base opacity-0"
@@ -123,10 +123,10 @@ const Home = () => {
             )}
             <Button type="submit" size="xl" className="w-full" disabled={code.length !== 4 || checking}>
               {checking && <Loader2 className="animate-spin" />}
-              Bli med
+              {t.join}
             </Button>
             <Button type="button" variant="ghost" size="lg" disabled={code.length !== 4 || checking} onClick={() => join(code, "present")}>
-              <Monitor /> TV-visning
+              <Monitor /> {t.tvView}
             </Button>
           </form>
         </CardContent>
@@ -135,7 +135,7 @@ const Home = () => {
         <Or />
         <Button variant="outline" size="lg" onClick={create} disabled={creating}>
           {creating ? <Loader2 className="animate-spin" /> : <Plus />}
-          Lag rom
+          {t.createRoom}
         </Button>
       </div>
     </main>

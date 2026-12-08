@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import { createServer } from "node:http";
 import next from "next";
 import { WebSocketServer, type WebSocket } from "ws";
+import { langOf, type Lang } from "./lib/i18n.ts";
 
 const port = Number(process.env.PORT ?? 3000);
 const hostname = process.env.HOSTNAME ?? "0.0.0.0";
@@ -18,11 +19,19 @@ const hosts = ((globalThis as { roomHosts?: Map<string, number> }).roomHosts ??=
 const scrapers = ((globalThis as { roomScrapers?: Map<string, Set<{ current?: string; at: number }>> }).roomScrapers ??= new Map());
 const pending = new Set<string>();
 let adminPending = false;
-const api = (path: string, key = "", method = "GET") =>
-  fetch(`http://127.0.0.1:${port}/api/rooms/${path}`, { method, cache: "no-store", headers: { "x-admin-key": key } });
-const adminApi = (key = "") =>
-  fetch(`http://127.0.0.1:${port}/api/admin`, { cache: "no-store", headers: key ? { "x-admin-key": key } : undefined });
-const view = (code: string) => api(code).then((r) => r.text());
+const langs = new WeakMap<WebSocket, Lang>();
+const api = (path: string, key = "", method = "GET", lang: Lang = "nb") =>
+  fetch(`http://127.0.0.1:${port}/api/rooms/${path}`, {
+    method,
+    cache: "no-store",
+    headers: { "x-admin-key": key, "accept-language": lang },
+  });
+const adminApi = (key = "", lang: Lang = "nb") =>
+  fetch(`http://127.0.0.1:${port}/api/admin`, {
+    cache: "no-store",
+    headers: { "accept-language": lang, ...(key && { "x-admin-key": key }) },
+  });
+const view = (code: string, lang: Lang) => api(code, "", "GET", lang).then((r) => r.text());
 const hostCount = (code: string, delta: number) => [hosts.set(code, (hosts.get(code) ?? 0) + delta), push(code), pushAdmin()];
 
 const push = (code: string) => {
@@ -30,8 +39,17 @@ const push = (code: string) => {
   pending.add(code);
   setTimeout(async () => {
     pending.delete(code);
-    const body = await view(code).catch(() => undefined);
-    if (body) for (const ws of rooms.get(code) ?? []) if (ws.readyState === ws.OPEN) ws.send(body);
+    const bodies = new Map<Lang, Promise<string | undefined>>();
+    for (const ws of rooms.get(code) ?? []) {
+      const lang = langs.get(ws) ?? "nb";
+      if (!bodies.has(lang))
+        bodies.set(
+          lang,
+          view(code, lang).catch(() => undefined),
+        );
+      const body = await bodies.get(lang);
+      if (body && ws.readyState === ws.OPEN) ws.send(body);
+    }
   }, 50);
 };
 
@@ -64,11 +82,12 @@ setInterval(() => {
 
 const server = createServer((req, res) => handle(req, res));
 server.on("upgrade", (req, socket, head) => {
+  const lang = langOf(req.headers["accept-language"]);
   if (req.url === "/api/admin/ws") {
     return wss.handleUpgrade(req, socket, head, (ws) => {
       track(ws);
       ws.on("message", async (key) => {
-        const res = await adminApi(String(key)).catch(() => undefined);
+        const res = await adminApi(String(key), lang).catch(() => undefined);
         if (!res || ws.readyState !== ws.OPEN) return;
         const body = await res.text();
         if (res.ok) {
@@ -86,6 +105,7 @@ server.on("upgrade", (req, socket, head) => {
   if (!code) return upgrade(req, socket, head);
   wss.handleUpgrade(req, socket, head, async (ws) => {
     track(ws);
+    langs.set(ws, lang);
     const sockets = rooms.get(code) ?? new Set();
     rooms.set(code, sockets.add(ws));
     let host = false;
@@ -143,7 +163,7 @@ server.on("upgrade", (req, socket, head) => {
         pushAdmin();
       }
     });
-    const body = await view(code).catch(() => undefined);
+    const body = await view(code, lang).catch(() => undefined);
     if (body && ws.readyState === ws.OPEN) ws.send(body);
   });
 });

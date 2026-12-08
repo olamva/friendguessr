@@ -17,6 +17,7 @@ import {
   useRoom,
   useScraperStopped,
 } from "@/lib/client";
+import { useT } from "@/lib/lang";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
 import { Board, CastButton, Person, PlayerName, Podium } from "@/components/game";
 import { JoinPicker } from "@/components/player";
@@ -43,18 +44,20 @@ interface ImportBadgeProps {
   onRetry: () => void;
 }
 
-const ImportBadge = ({ status, onRetry }: ImportBadgeProps) =>
-  status === "imported" ? (
-    <Check aria-label="Importert" className="size-5 text-good" />
+const ImportBadge = ({ status, onRetry }: ImportBadgeProps) => {
+  const t = useT();
+  return status === "imported" ? (
+    <Check aria-label={t.imported} className="size-5 text-good" />
   ) : status === "importing" ? (
-    <Loader2 aria-label="Importerer" className="size-5 animate-spin text-muted-foreground" />
+    <Loader2 aria-label={t.importing} className="size-5 animate-spin text-muted-foreground" />
   ) : status === "pending" ? (
-    <Badge variant="secondary">I kø</Badge>
+    <Badge variant="secondary">{t.queued}</Badge>
   ) : (
     <Button variant="ghost" size="sm" className="rounded-4xl bg-bad/15 text-bad hover:bg-bad/25 hover:text-bad" onClick={onRetry}>
-      <RotateCw /> {status === "hidden" ? "Skjult liste" : "Feilet"}
+      <RotateCw /> {status === "hidden" ? t.hiddenList : t.failed}
     </Button>
   );
+};
 
 interface LobbyProps extends ViewProps {
   adminKey: string;
@@ -63,6 +66,7 @@ interface LobbyProps extends ViewProps {
 }
 
 const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProps) => {
+  const t = useT();
   const loaded = useFriends(room, adminKey);
   const friends = loaded ?? [];
   const [search, setSearch] = useState("");
@@ -82,14 +86,14 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
     <>
       {stopped && (
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-bad">Skraperen kjører ikke. Kjør kommandoen på Mac-en:</p>
+          <p className="text-sm text-bad">{t.scraperStopped}</p>
           <div className="flex items-center gap-2 rounded-md bg-muted py-1 pr-1 pl-3 font-mono text-xs">
             <span className="min-w-0 flex-1 truncate">{command}</span>
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Kopier skraperkommandoen"
-              onClick={() => navigator.clipboard.writeText(command).then(() => toast.success("Kopiert"))}
+              aria-label={t.copyCommand}
+              onClick={() => navigator.clipboard.writeText(command).then(() => toast.success(t.copied))}
             >
               <Copy />
             </Button>
@@ -111,7 +115,7 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
       >
         <ComboboxInput
           className="h-12 [&_input]:text-base"
-          placeholder={friends.length ? "Legg til spiller" : "Venter på skraperen"}
+          placeholder={friends.length ? t.addPlayer : t.waitingForScraper}
           disabled={!friends.length}
           showTrigger={false}
         />
@@ -129,15 +133,15 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
       {query && !matches.length && friends.length > 0 && (
         <form className="flex gap-2" onSubmit={(e) => [e.preventDefault(), add(search.trim(), profileUrl)]}>
           <Input
-            aria-label={`Facebook-profillenke for ${search.trim()}`}
+            aria-label={t.profileLinkLabel(search.trim())}
             className="h-12 text-base"
             value={profileUrl}
             onChange={(e) => setProfileUrl(e.target.value)}
-            placeholder={`Profillenke for ${search.trim()}`}
+            placeholder={t.profileLinkPlaceholder(search.trim())}
             inputMode="url"
           />
           <Button type="submit" size="xl" disabled={!profileUrl || busy}>
-            Legg til
+            {t.add}
           </Button>
         </form>
       )}
@@ -158,7 +162,7 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
                   <Button
                     variant="ghost"
                     size="icon-xl"
-                    aria-label={`Fjern ${nameOf(room, p.id)}`}
+                    aria-label={t.remove(nameOf(room, p.id))}
                     onClick={() => act("removePlayer", { id: p.id }).then((ok) => ok && p.id === playerId && onSelfRemoved())}
                   >
                     <Trash2 />
@@ -172,13 +176,13 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
       <Dock>
         <Button size="xl" onClick={() => act("start")} disabled={room.players.length < 3 || importing || busy}>
           {room.players.length < 3
-            ? `Legg til ${3 - room.players.length} til`
+            ? t.addMore(3 - room.players.length)
             : importing
               ? !room.scraperRunning
-                ? "Venter på skraper…"
+                ? t.waitingScraper
                 : importingPlayer
-                  ? "Importerer…"
-                  : "Klargjør import…"
+                  ? t.importingNow
+                  : t.preparingImport
               : "Start"}
         </Button>
       </Dock>
@@ -191,20 +195,21 @@ interface KeyFormProps {
 }
 
 const KeyForm = ({ onSave }: KeyFormProps) => {
+  const t = useT();
   const [value, setValue] = useState("");
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-4">
-      <h1 className="text-xl font-bold">Adminnøkkel</h1>
+      <h1 className="text-xl font-bold">{t.adminKey}</h1>
       <form className="flex gap-2" onSubmit={(e) => [e.preventDefault(), onSave(value.trim())]}>
         <Input
-          aria-label="Adminnøkkel"
+          aria-label={t.adminKey}
           className="h-12 font-mono text-base"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           autoFocus
         />
         <Button type="submit" size="xl" disabled={!value.trim()}>
-          Lagre
+          {t.save}
         </Button>
       </form>
     </main>
@@ -216,6 +221,7 @@ interface AdminPageProps {
 }
 
 const AdminPage = ({ params }: AdminPageProps) => {
+  const t = useT();
   const { code } = use(params);
   const router = useRouter();
   const [adminKey, saveKey] = useAdminKey(code);
@@ -253,7 +259,7 @@ const AdminPage = ({ params }: AdminPageProps) => {
       <Dialog open={joining} onOpenChange={setJoining}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Spill med</DialogTitle>
+            <DialogTitle>{t.playToo}</DialogTitle>
           </DialogHeader>
           <JoinPicker
             room={room}
@@ -286,13 +292,14 @@ interface AdminHeaderProps {
 }
 
 const AdminHeader = ({ room, act, code, playerId, onLeave, onJoin }: AdminHeaderProps) => {
+  const t = useT();
   const live = room.phase === "playing" || room.phase === "leaderboard";
   const canJoin = room.phase !== "finished" || room.players.some((p) => !room.claimed.includes(p.id));
   return (
     <header className="flex h-12 items-center gap-1">
       <span className="flex-1 font-mono text-lg font-bold tracking-widest text-muted-foreground">{code}</span>
       <Button variant="ghost" size="lg" className="hidden md:inline-flex" nativeButton={false} render={<a href={`/present/${code}`} />}>
-        <Monitor /> TV-visning
+        <Monitor /> {t.tvView}
       </Button>
       <CastButton code={code} />
       {playerId ? (
@@ -300,32 +307,32 @@ const AdminHeader = ({ room, act, code, playerId, onLeave, onJoin }: AdminHeader
           <PlayerName room={room} id={playerId} className="font-medium" />
           {!live && (
             <Button variant="ghost" size="lg" className="h-11 text-base text-muted-foreground" onClick={onLeave}>
-              Bytt
+              {t.change}
             </Button>
           )}
         </div>
       ) : (
         canJoin && (
           <Button variant="secondary" size="lg" className="h-11" onClick={onJoin}>
-            Spill med
+            {t.playToo}
           </Button>
         )
       )}
       {live && (
         <AlertDialog>
           <AlertDialogTrigger render={<Button variant="ghost" size="lg" className="h-11 text-muted-foreground" />}>
-            Avslutt spill
+            {t.endGame}
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Avslutte spillet nå?</AlertDialogTitle>
+              <AlertDialogTitle>{t.endGameNow}</AlertDialogTitle>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel size="lg" className="h-11">
-                Avbryt
+                {t.cancel}
               </AlertDialogCancel>
               <AlertDialogAction variant="destructive" size="lg" className="h-11" onClick={() => act("end")}>
-                Avslutt spill
+                {t.endGame}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -339,18 +346,19 @@ interface ResultsProps extends ViewProps {
   playerId: string | null;
 }
 
-const Results = ({ room, act, busy, playerId }: ResultsProps) =>
-  room.phase === "leaderboard" ? (
+const Results = ({ room, act, busy, playerId }: ResultsProps) => {
+  const t = useT();
+  return room.phase === "leaderboard" ? (
     <>
       <Podium room={room} highlight={playerId ?? undefined} className="pt-4 text-lg" />
       <Dock>
         {room.more ? (
           <Button size="xl" onClick={() => act("continue")} disabled={busy}>
-            Fortsett
+            {t.continue}
           </Button>
         ) : (
           <Button size="xl" onClick={() => act("finish")} disabled={busy}>
-            Vis sluttresultat
+            {t.showFinal}
           </Button>
         )}
       </Dock>
@@ -361,13 +369,14 @@ const Results = ({ room, act, busy, playerId }: ResultsProps) =>
       <Board room={room} highlight={playerId ?? undefined} className="text-lg" />
       <Dock>
         <Button variant="secondary" size="xl" onClick={() => act("newRoom")} disabled={busy}>
-          Nye spillere
+          {t.newPlayers}
         </Button>
         <Button size="xl" onClick={() => act("newGame")} disabled={busy}>
-          Spill igjen
+          {t.playAgain}
         </Button>
       </Dock>
     </>
   );
+};
 
 export default AdminPage;

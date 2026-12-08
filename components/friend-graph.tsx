@@ -2,6 +2,7 @@
 
 import { Maximize, Minus, Plus, Sparkles } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useT } from "@/lib/lang";
 import type { MasterImportedPlayer, MasterOverview } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Person } from "@/components/game";
@@ -81,72 +82,73 @@ interface HoverCardProps {
   mutuals: number;
 }
 
-const HoverCard = ({ player: card, partner, common, place, friendships, mutuals }: HoverCardProps) => (
-  <div
-    className={cn(
-      "pointer-events-none absolute w-64 animate-in rounded-xl border bg-popover/95 p-3 text-xs text-popover-foreground shadow-xl shadow-black/40 backdrop-blur-md duration-150 fade-in zoom-in-95",
-      place.below ? "top-full mt-2" : "bottom-full mb-2",
-      place.flip ? "right-1/2" : "left-1/2",
-    )}
-    style={{
-      scale: "calc(1 / var(--k))",
-      transformOrigin: `${place.below ? "top" : "bottom"} ${place.flip ? "right" : "left"}`,
-    }}
-  >
-    {common && partner ? (
-      <>
-        <div className="flex items-center gap-3">
-          <div className="flex shrink-0 -space-x-3">
-            {[card, partner].map((p) => (
-              <Person key={p.id} name={p.name} photoUrl={p.photoUrl} className="size-9 ring-2 ring-popover" />
-            ))}
-          </div>
-          <p className="text-sm font-semibold tabular-nums">
-            {common[2]} felles {common[2] === 1 ? "venn" : "venner"}
-          </p>
-        </div>
-        <ul className="mt-3 flex flex-col gap-1.5">
-          {common[3].map((friend, i) => (
-            <li key={i} className="flex items-center gap-2">
-              <Person name={friend.name} photoUrl={friend.photoUrl} className="size-6 shrink-0 text-[10px]" />
-              <span className="min-w-0 flex-1 truncate">{friend.name}</span>
-              {friend.reach === 2 && (
-                <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
-                  <Sparkles className="size-3" />
-                  Bare de to
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-        {common[2] > common[3].length && <p className="mt-2 border-t pt-2 text-muted-foreground">og {common[2] - common[3].length} til</p>}
-      </>
-    ) : (
-      <>
-        <div className="flex items-center gap-3">
-          <Person name={card.name} photoUrl={card.photoUrl} className="size-10 shrink-0" />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{card.name}</p>
-            <p className="text-muted-foreground tabular-nums">
-              {card.friendCount} venner{card.familyCount > 0 && ` og ${card.familyCount} familie`}
-            </p>
-          </div>
-        </div>
-        <dl className="mt-3 grid grid-cols-2 gap-2">
-          {[
-            ["Venner i grafen", friendships],
-            ["Felles venn med", mutuals],
-          ].map(([label, value]) => (
-            <div key={label} className="flex flex-col-reverse rounded-lg bg-muted/60 px-2.5 py-2">
-              <dt className="text-[11px] text-muted-foreground">{label}</dt>
-              <dd className="text-lg leading-tight font-semibold tabular-nums">{value}</dd>
+const HoverCard = ({ player: card, partner, common, place, friendships, mutuals }: HoverCardProps) => {
+  const t = useT();
+  return (
+    <div
+      className={cn(
+        "pointer-events-none absolute w-64 animate-in rounded-xl border bg-popover/95 p-3 text-xs text-popover-foreground shadow-xl shadow-black/40 backdrop-blur-md duration-150 fade-in zoom-in-95",
+        place.below ? "top-full mt-2" : "bottom-full mb-2",
+        place.flip ? "right-1/2" : "left-1/2",
+      )}
+      style={{
+        scale: "calc(1 / var(--k))",
+        transformOrigin: `${place.below ? "top" : "bottom"} ${place.flip ? "right" : "left"}`,
+      }}
+    >
+      {common && partner ? (
+        <>
+          <div className="flex items-center gap-3">
+            <div className="flex shrink-0 -space-x-3">
+              {[card, partner].map((p) => (
+                <Person key={p.id} name={p.name} photoUrl={p.photoUrl} className="size-9 ring-2 ring-popover" />
+              ))}
             </div>
-          ))}
-        </dl>
-      </>
-    )}
-  </div>
-);
+            <p className="text-sm font-semibold tabular-nums">{t.mutualFriends(common[2])}</p>
+          </div>
+          <ul className="mt-3 flex flex-col gap-1.5">
+            {common[3].map((friend, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <Person name={friend.name} photoUrl={friend.photoUrl} className="size-6 shrink-0 text-[10px]" />
+                <span className="min-w-0 flex-1 truncate">{friend.name}</span>
+                {friend.reach === 2 && (
+                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                    <Sparkles className="size-3" />
+                    {t.onlyYou}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {common[2] > common[3].length && (
+            <p className="mt-2 border-t pt-2 text-muted-foreground">{t.andMore(common[2] - common[3].length)}</p>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="flex items-center gap-3">
+            <Person name={card.name} photoUrl={card.photoUrl} className="size-10 shrink-0" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{card.name}</p>
+              <p className="text-muted-foreground tabular-nums">{t.friendCount(card.friendCount, card.familyCount)}</p>
+            </div>
+          </div>
+          <dl className="mt-3 grid grid-cols-2 gap-2">
+            {[
+              [t.friendsInGraph, friendships],
+              [t.mutualFriendWith, mutuals],
+            ].map(([label, value]) => (
+              <div key={label} className="flex flex-col-reverse rounded-lg bg-muted/60 px-2.5 py-2">
+                <dt className="text-[11px] text-muted-foreground">{label}</dt>
+                <dd className="text-lg leading-tight font-semibold tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+    </div>
+  );
+};
 
 interface FriendGraphProps {
   players: MasterImportedPlayer[];
@@ -156,6 +158,7 @@ interface FriendGraphProps {
 }
 
 export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGraphProps) => {
+  const t = useT();
   const [selected, setSelected] = useState<string>();
   const [hovered, setHovered] = useState<{ id: string; below: boolean; flip: boolean }>();
   const [dragging, setDragging] = useState<string>();
@@ -461,13 +464,13 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
         })}
       </div>
       <div className="absolute right-4 bottom-4 flex gap-1" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-        <Button variant="outline" size="icon-sm" aria-label="Zoom ut" onClick={() => zoomBy(1 / 1.4)}>
+        <Button variant="outline" size="icon-sm" aria-label={t.zoomOut} onClick={() => zoomBy(1 / 1.4)}>
           <Minus />
         </Button>
-        <Button variant="outline" size="icon-sm" aria-label="Zoom inn" onClick={() => zoomBy(1.4)}>
+        <Button variant="outline" size="icon-sm" aria-label={t.zoomIn} onClick={() => zoomBy(1.4)}>
           <Plus />
         </Button>
-        <Button variant="outline" size="icon-sm" aria-label="Tilpass" onClick={() => [(view.current.auto = true), wake()]}>
+        <Button variant="outline" size="icon-sm" aria-label={t.fitView} onClick={() => [(view.current.auto = true), wake()]}>
           <Maximize />
         </Button>
       </div>

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { profileId, profileUrlOf } from "@/lib/facebook";
+import { dictOf } from "@/lib/i18n";
 import { claim, fail, keys, loadRoom, wakeMac } from "@/lib/server";
 import { store } from "@/lib/store";
 
@@ -10,15 +11,16 @@ interface Body {
 }
 
 export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/join">) => {
+  const t = dictOf(req);
   const room = await loadRoom((await params).code);
-  if (!room) return fail("Fant ikke rommet", 404);
+  if (!room) return fail(t.roomNotFound, 404);
   const { name, profileUrl, device } = (await req.json()) as Body;
   const id = profileUrl && profileId(profileUrl.trim().replace(/^(?!https?:\/\/)/, "https://"));
-  if (!name?.trim()) return fail("Skriv navnet ditt.");
-  if (!id) return fail("Lim inn adressen til Facebook-profilen din, for eksempel facebook.com/navn.");
+  if (!name?.trim()) return fail(t.enterName);
+  if (!id) return fail(t.pasteProfile);
   const known = room.players.some((p) => p.id === id);
-  if (!known && room.phase === "finished") return fail("Spillet er ferdig.");
-  if (!(await claim(room.code, id, device))) return fail("Noen andre har valgt dette navnet.", 409);
+  if (!known && room.phase === "finished") return fail(t.gameOver);
+  if (!(await claim(room.code, id, device))) return fail(t.nameTaken, 409);
   const player = { name: name.trim().slice(0, 40), profileUrl: profileUrlOf(id), at: Date.now() };
   if (!known && (await store.hsetnx(keys.joins(room.code), id, JSON.stringify(player)))) wakeMac();
   return NextResponse.json({ voterId: id });

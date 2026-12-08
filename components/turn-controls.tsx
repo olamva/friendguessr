@@ -4,6 +4,7 @@ import { Check, Eye, EyeOff, Mic, Pencil, Shuffle, Users } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "cn";
 import { fullPhoto } from "@/lib/facebook";
+import { useT } from "@/lib/lang";
 import { castVote, nameOf, saved, voterIds } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
 import { Mystery, PlayerName, Presenters, voteCounts } from "@/components/game";
@@ -39,13 +40,14 @@ interface BallotProps {
 }
 
 const Ballot = ({ room, playerId, onVoted }: BallotProps) => {
+  const t = useT();
   const turn = room.turn!;
   const [selected, setSelected] = useState<string>();
   const [voting, setVoting] = useState(false);
   const [voteError, setVoteError] = useState<string>();
   const confirmVote = async () => {
     setVoting(true);
-    const result = await castVote(room.code, turn.id, playerId, selected!);
+    const result = await castVote(room.code, turn.id, playerId, selected!, t);
     if (result.ok) onVoted(result.choice);
     else setVoteError(result.error);
     setVoting(false);
@@ -68,7 +70,7 @@ const Ballot = ({ room, playerId, onVoted }: BallotProps) => {
         ))}
       </div>
       <Button size="xl" className="w-full" disabled={!selected || voting} onClick={confirmVote}>
-        Stem
+        {t.vote}
       </Button>
       {voteError && <p className="text-center text-sm text-destructive">{voteError}</p>}
     </div>
@@ -80,6 +82,7 @@ interface RoomProps {
 }
 
 const Tallies = ({ room }: RoomProps) => {
+  const t = useT();
   const turn = room.turn!;
   const counts = voteCounts(turn.votes);
   return (
@@ -101,7 +104,7 @@ const Tallies = ({ room }: RoomProps) => {
                 "flex items-center justify-center gap-1.5 text-xl font-black tabular-nums",
                 turn.status !== "revealed" && "invisible",
               )}
-              aria-label={`${counts[id] ?? 0} stemmer`}
+              aria-label={t.votesLabel(counts[id] ?? 0)}
             >
               <Users className="size-5" /> {counts[id] ?? 0}
             </span>
@@ -118,17 +121,18 @@ interface VoteReceiptProps {
 }
 
 const VoteReceipt = ({ room, choice }: VoteReceiptProps) => {
+  const t = useT();
   const [shown, setShown] = useState(false);
   return (
     <div className="flex items-center justify-between gap-2 rounded-xl border bg-card px-4 py-3">
       <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
         <Check className="size-4 shrink-0 text-good" />
-        {shown && choice ? <PlayerName room={room} id={choice} /> : "Stemmen er levert"}
+        {shown && choice ? <PlayerName room={room} id={choice} /> : t.voteSent}
       </span>
       {choice && (
         <Button variant="ghost" size="sm" onClick={() => setShown((v) => !v)}>
           {shown ? <EyeOff /> : <Eye />}
-          {shown ? "Skjul" : "Vis valg"}
+          {shown ? t.hide : t.showChoice}
         </Button>
       )}
     </div>
@@ -142,6 +146,7 @@ interface ManualVotesProps {
 }
 
 const ManualVotes = ({ room, act, playerId }: ManualVotesProps) => {
+  const t = useT();
   const turn = room.turn!;
   const voters = voterIds(room);
   const [manual, setManual] = useState<Record<string, string>>({});
@@ -150,13 +155,13 @@ const ManualVotes = ({ room, act, playerId }: ManualVotesProps) => {
     act("setVote", { voterId, choice: pick }).then((ok) => ok && setManual((m) => ({ ...m, [voterId]: pick ?? "" })));
   const others = voters.filter((id) => id !== playerId);
   const groups = [
-    ["Venter på", others.filter((id) => !room.voted.includes(id))],
-    ["Stemt av deg", others.filter((id) => room.voted.includes(id) && id in manual)],
+    [t.waitingFor, others.filter((id) => !room.voted.includes(id))],
+    [t.votedByYou, others.filter((id) => room.voted.includes(id) && id in manual)],
   ] as const;
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between">
-        <span className="text-muted-foreground">Stemmer</span>
+        <span className="text-muted-foreground">{t.votesHeading}</span>
         <span className="text-2xl font-bold tabular-nums">
           {room.voted.length} / {voters.length}
         </span>
@@ -173,7 +178,7 @@ const ManualVotes = ({ room, act, playerId }: ManualVotesProps) => {
             <PlayerName room={room} id={id} className="min-w-0 flex-1 text-base font-medium" />
             {manual[id] && <span className="truncate text-muted-foreground">{nameOf(room, manual[id])}</span>}
             <Popover open={editing === id} onOpenChange={(open) => setEditing(open ? id : undefined)}>
-              <PopoverTrigger render={<Button variant="ghost" size="icon-xl" aria-label={`Stem for ${nameOf(room, id)}`} />}>
+              <PopoverTrigger render={<Button variant="ghost" size="icon-xl" aria-label={t.voteFor(nameOf(room, id))} />}>
                 <Pencil />
               </PopoverTrigger>
               <PopoverContent align="end" className="w-auto">
@@ -187,7 +192,7 @@ const ManualVotes = ({ room, act, playerId }: ManualVotesProps) => {
                     <ToggleGroupItem
                       key={speaker}
                       value={speaker}
-                      aria-label={`${nameOf(room, id)} stemmer på ${nameOf(room, speaker)}`}
+                      aria-label={t.votesOn(nameOf(room, id), nameOf(room, speaker))}
                       className="h-11 max-w-28 min-w-20 truncate px-3 text-base"
                     >
                       {nameOf(room, speaker)}
@@ -208,22 +213,23 @@ interface TurnDockProps extends ViewProps {
 }
 
 const TurnDock = ({ room, act, busy, ballotOpen }: TurnDockProps) => {
+  const t = useT();
   const status = room.turn!.status;
   return (
     <Dock>
       {status === "intro" && (
         <Button size="xl" onClick={() => act("showPhoto")} disabled={busy}>
-          Vis bilde
+          {t.showPhoto}
         </Button>
       )}
       {status === "voting" && (
         <Button size="xl" variant={ballotOpen ? "secondary" : "default"} onClick={() => act("reveal")} disabled={busy}>
-          Vis svar
+          {t.showAnswer}
         </Button>
       )}
       {status === "revealed" && (
         <Button size="xl" onClick={() => act("next")} disabled={busy}>
-          Neste
+          {t.next}
         </Button>
       )}
     </Dock>
@@ -236,13 +242,14 @@ interface MysteryCardProps extends ViewProps {
 }
 
 const MysteryCard = ({ room, act, busy, onStage, preview }: MysteryCardProps) => {
+  const t = useT();
   const turn = room.turn!;
   const intro = turn.status === "intro";
   return (
     <div className={cn("flex flex-col items-center gap-3", intro && !preview && "hidden")}>
       {onStage && turn.status === "voting" && (
         <Badge variant="secondary" className="h-8 gap-1.5 px-3 text-sm">
-          <Mic className="size-4" /> Din tur
+          <Mic className="size-4" /> {t.yourTurn}
         </Badge>
       )}
       <Mystery
@@ -252,7 +259,7 @@ const MysteryCard = ({ room, act, busy, onStage, preview }: MysteryCardProps) =>
       />
       {intro ? (
         <Button variant="outline" size="lg" className="h-11" onClick={() => act("reroll")} disabled={busy}>
-          <Shuffle /> Bytt person
+          <Shuffle /> {t.changePerson}
         </Button>
       ) : (
         <h2 className="min-h-8 text-center text-2xl font-extrabold tracking-tight">{turn.mystery.name}</h2>
