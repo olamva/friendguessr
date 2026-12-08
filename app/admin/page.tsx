@@ -304,8 +304,8 @@ const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
             key={`${a}-${b}`}
             {...ends(a, b)}
             vectorEffect="non-scaling-stroke"
-            strokeDasharray="4 4"
-            className={cn("stroke-muted-foreground transition-opacity", selected && a !== selected && b !== selected && "opacity-0")}
+            strokeDasharray="3 3"
+            className={cn("stroke-muted-foreground/25 transition-opacity", selected && a !== selected && b !== selected && "opacity-0")}
           />
         ))}
         {friendships.map(([a, b, mutual]) => (
@@ -313,9 +313,9 @@ const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
             key={`${a}-${b}`}
             {...ends(a, b)}
             vectorEffect="non-scaling-stroke"
-            strokeWidth={0.5 + 3.5 * Math.sqrt(mutual / maxMutual)}
+            strokeWidth={0.75 + 1.75 * Math.sqrt(mutual / maxMutual)}
             className={cn(
-              "stroke-muted-foreground transition-opacity",
+              "stroke-muted-foreground/30 transition-opacity",
               selected && (a === selected || b === selected ? "stroke-primary" : "opacity-10"),
             )}
           />
@@ -345,10 +345,12 @@ const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
                 <Person
                   name={player.name}
                   photoUrl={player.photoUrl}
-                  className={cn("size-full", selected === player.id && "ring-2 ring-primary")}
+                  className={cn("size-full ring-2", selected === player.id ? "ring-primary" : "ring-card")}
                 />
               </div>
-              <span className="w-full truncate text-center text-[10px] leading-tight sm:text-xs">{player.name}</span>
+              <span className="w-full truncate text-center text-[10px] leading-tight [text-shadow:0_0_3px_var(--card),0_0_3px_var(--card),0_0_3px_var(--card)] sm:text-xs">
+                {player.name}
+              </span>
             </button>
           );
         })}
