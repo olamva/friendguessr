@@ -305,7 +305,10 @@ const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
             {...ends(a, b)}
             vectorEffect="non-scaling-stroke"
             strokeDasharray="4 4"
-            className={cn("stroke-muted-foreground transition-opacity", selected && a !== selected && b !== selected && "opacity-0")}
+            className={cn(
+              "stroke-[color-mix(in_oklab,var(--muted-foreground)_30%,var(--card))] transition-opacity",
+              selected && a !== selected && b !== selected && "opacity-0",
+            )}
           />
         ))}
         {friendships.map(([a, b, mutual]) => (
@@ -315,7 +318,7 @@ const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
             vectorEffect="non-scaling-stroke"
             strokeWidth={0.5 + 3.5 * Math.sqrt(mutual / maxMutual)}
             className={cn(
-              "stroke-muted-foreground transition-opacity",
+              "stroke-[color-mix(in_oklab,var(--muted-foreground)_40%,var(--card))] transition-opacity",
               selected && (a === selected || b === selected ? "stroke-primary" : "opacity-10"),
             )}
           />
