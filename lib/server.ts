@@ -25,14 +25,10 @@ export const keys = {
   votes: (code: string, turnId: string) => `room:${code}:votes:${turnId}`,
   joins: (code: string) => `room:${code}:joins`,
   claims: (code: string) => `room:${code}:claims`,
-  mac: "scraper:mac",
 };
 
 export const wakeMac = () =>
-  process.env.MAC_SSH &&
-  void execFile("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", process.env.MAC_SSH], (error) =>
-    store.set(keys.mac, error ? "down" : "up"),
-  );
+  process.env.MAC_SSH && void execFile("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", process.env.MAC_SSH], () => {});
 
 export const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -122,17 +118,16 @@ interface ScraperSession {
 const roomScrapers = () => (globalThis as { roomScrapers?: Map<string, Set<ScraperSession>> }).roomScrapers;
 
 export const view = async (room: Room): Promise<RoomView> => {
-  const [imports, votes, me, photos, data, mac, claims] = await Promise.all([
+  const [imports, votes, me, photos, data, claims] = await Promise.all([
     store.hgetall(keys.imports(room.code)),
     currentVotes(room),
     store.get(keys.me()),
     store.hgetall(keys.photos(room.code)),
     loadData(room),
-    store.get(keys.mac),
     store.hgetall(keys.claims(room.code)),
   ]);
   const active = roomScrapers()?.get(room.code);
-  const scraperRunning = !!active?.size || (!!process.env.MAC_SSH && mac === "up");
+  const scraperRunning = !!active?.size;
   const turn = room.turns[room.current];
   const points = scoreboard(room.turns);
   const ids = room.players.map((p) => p.id);
