@@ -234,7 +234,11 @@ const TurnControls = ({ room, act, busy, playerId }: TurnControlsProps) => {
     else setVoteError(result.error);
     setVoting(false);
   };
-  const waiting = voters.filter((id) => id !== playerId && (!room.voted.includes(id) || id in manual));
+  const others = voters.filter((id) => id !== playerId);
+  const groups = [
+    ["Venter på", others.filter((id) => !room.voted.includes(id))],
+    ["Stemt av deg", others.filter((id) => room.voted.includes(id) && id in manual)],
+  ] as const;
 
   return (
     <>
@@ -325,35 +329,41 @@ const TurnControls = ({ room, act, busy, playerId }: TurnControlsProps) => {
             </span>
           </div>
           <Progress value={voters.length ? (room.voted.length / voters.length) * 100 : 0} />
-          {waiting.length > 0 && <h3 className="pt-2 text-sm text-muted-foreground">Venter på</h3>}
-          {waiting.map((id) => (
-            <div key={id} className="flex min-h-12 items-center gap-3">
-              <PlayerName room={room} id={id} className="min-w-0 flex-1 text-base font-medium" />
-              {editing !== id && !manual[id] ? (
-                <Button variant="ghost" size="icon-xl" aria-label={`Stem for ${nameOf(room, id)}`} onClick={() => setEditing(id)}>
-                  <Pencil />
-                </Button>
-              ) : (
-                <ToggleGroup
-                  variant="outline"
-                  spacing={0}
-                  value={manual[id] ? [manual[id]] : []}
-                  onValueChange={(v) => setVote(id, v[0] ?? null)}
-                >
-                  {turn.speakers.map((speaker) => (
-                    <ToggleGroupItem
-                      key={speaker}
-                      value={speaker}
-                      aria-label={`${nameOf(room, id)} stemmer på ${nameOf(room, speaker)}`}
-                      className="h-11 max-w-28 min-w-20 truncate px-3 text-base"
-                    >
-                      {nameOf(room, speaker)}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              )}
-            </div>
-          ))}
+          {groups.flatMap(([title, ids]) => [
+            ids.length > 0 && (
+              <h3 key={title} className="pt-2 text-sm text-muted-foreground">
+                {title}
+              </h3>
+            ),
+            ...ids.map((id) => (
+              <div key={id} className="flex min-h-12 items-center gap-3">
+                <PlayerName room={room} id={id} className="min-w-0 flex-1 text-base font-medium" />
+                {editing !== id && !manual[id] ? (
+                  <Button variant="ghost" size="icon-xl" aria-label={`Stem for ${nameOf(room, id)}`} onClick={() => setEditing(id)}>
+                    <Pencil />
+                  </Button>
+                ) : (
+                  <ToggleGroup
+                    variant="outline"
+                    spacing={0}
+                    value={manual[id] ? [manual[id]] : []}
+                    onValueChange={(v) => setVote(id, v[0] ?? null)}
+                  >
+                    {turn.speakers.map((speaker) => (
+                      <ToggleGroupItem
+                        key={speaker}
+                        value={speaker}
+                        aria-label={`${nameOf(room, id)} stemmer på ${nameOf(room, speaker)}`}
+                        className="h-11 max-w-28 min-w-20 truncate px-3 text-base"
+                      >
+                        {nameOf(room, speaker)}
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
+                )}
+              </div>
+            )),
+          ])}
         </section>
       )}
       <Dock>
