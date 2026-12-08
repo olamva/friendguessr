@@ -181,6 +181,8 @@ export const deleteRoom = async (code: string) => {
   return true;
 };
 
+export const deleteImportedFriendList = (id: string) => store.hdel(keys.friends(id));
+
 export const masterOverview = async (): Promise<MasterOverview> => {
   const [roomScan, friendScan, meRaw] = await Promise.all([store.scan("room:"), store.scan("friends:player:"), store.get(keys.me())]);
   const roomEntries: { code: string; room: Room; updatedAt: number }[] = [];
