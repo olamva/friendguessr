@@ -225,9 +225,15 @@ const MasterAdminPage = () => {
 
   useEffect(() => {
     const fromLink = location.hash.slice(1);
-    if (fromLink) [saved.set(STORAGE_KEY, fromLink), history.replaceState(null, "", location.pathname)];
+    if (fromLink) [saved.set(STORAGE_KEY, fromLink), history.replaceState(null, "", location.pathname + location.search)];
     setMasterKey(saved.get(STORAGE_KEY));
+    if (new URLSearchParams(location.search).get("view") === "graph") setView("graph");
   }, []);
+
+  const changeView = (next: typeof view) => {
+    setView(next);
+    history.replaceState(null, "", next === "graph" ? "?view=graph" : location.pathname);
+  };
 
   const { overview, error } = useMasterAdmin(masterKey, attempt);
 
@@ -330,7 +336,7 @@ const MasterAdminPage = () => {
               size="sm"
               spacing={0}
               value={[view]}
-              onValueChange={(v) => v[0] && setView(v[0] as typeof view)}
+              onValueChange={(v) => v[0] && changeView(v[0] as typeof view)}
               aria-label="Visning"
             >
               <ToggleGroupItem value="table">Tabell</ToggleGroupItem>
