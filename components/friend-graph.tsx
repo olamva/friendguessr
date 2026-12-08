@@ -29,8 +29,10 @@ interface View {
   k: number;
 }
 
-const step = (bodies: Map<string, Body>, links: Link[], alpha: number) => {
+const step = (bodies: Map<string, Body>, links: Link[], heat: number) => {
   const list = [...bodies.values()];
+  const alpha = Math.max(heat, 0.1);
+  let speed = 0;
   for (let i = 0; i < list.length; i++)
     for (let j = i + 1; j < list.length; j++) {
       const [p, q] = [list[i], list[j]];
@@ -57,7 +59,9 @@ const step = (bodies: Map<string, Body>, links: Link[], alpha: number) => {
     p.vx = (p.vx - p.x * 0.04 * alpha) * 0.6;
     p.vy = (p.vy - p.y * 0.04 * alpha) * 0.6;
     [(p.x += p.vx), (p.y += p.vy)];
+    speed = Math.max(speed, Math.abs(p.vx) + Math.abs(p.vy));
   }
+  return speed;
 };
 
 const fit = (bodies: Map<string, Body>, width: number, height: number): View => {
@@ -109,7 +113,7 @@ const HoverCard = ({ player: card, partner, common, place, friendships, mutuals 
               {friend.reach === 2 && (
                 <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
                   <Sparkles className="size-3" />
-                  Bare dere
+                  Bare de to
                 </span>
               )}
             </li>
@@ -195,8 +199,7 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
     const [h, v, el] = [heat.current, view.current, viewport.current];
     if (!el) return;
     h.alpha += (h.target - h.alpha) * 0.02;
-    step(bodies.current, links.current, h.alpha);
-    let busy = h.alpha > 0.003 || h.target > 0;
+    let busy = step(bodies.current, links.current, h.alpha) > 0.05 || h.alpha > 0.003 || h.target > 0;
     const goal = v.auto && bodies.current.size ? fit(bodies.current, el.clientWidth, el.clientHeight) : v.goal;
     if (goal) {
       [(v.x += (goal.x - v.x) * 0.12), (v.y += (goal.y - v.y) * 0.12), (v.k += (goal.k - v.k) * 0.12)];
@@ -364,10 +367,11 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
               key={`${a}-${b}`}
               data-a={a}
               data-b={b}
-              strokeDasharray="4 4"
+              strokeDasharray="5 4"
+              strokeWidth={selected && (a === selected || b === selected) ? 1.75 : 1}
               className={cn(
-                "animate-in stroke-muted-foreground/25 transition-opacity duration-700 fade-in",
-                selected && a !== selected && b !== selected && "opacity-0",
+                "animate-in stroke-muted-foreground/25 transition-[opacity,stroke] duration-700 fade-in",
+                selected && (a === selected || b === selected ? "stroke-primary/70" : "opacity-0"),
               )}
             />
           ))}
@@ -390,16 +394,15 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
           const active = selected === player.id;
           return (
             <div key={player.id} data-node={player.id} className={cn("absolute top-0 left-0", hovered?.id === player.id && "z-10")}>
-              <div
-                className={cn(
-                  "absolute w-20 -translate-x-1/2 transition-opacity duration-300",
-                  selected && !active && (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
-                )}
-                style={{ top: -r }}
-              >
+              <div className="absolute w-20 -translate-x-1/2" style={{ top: -r }}>
                 <button
                   type="button"
-                  className="graph-pop group flex w-full cursor-[inherit] flex-col items-center gap-0.5 outline-none"
+                  className={cn(
+                    "graph-pop group flex w-full cursor-[inherit] flex-col items-center gap-0.5 transition-opacity duration-300 outline-none",
+                    selected &&
+                      !active &&
+                      (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
+                  )}
                   style={{ animationDelay: `${delays.current.get(player.id)}ms` }}
                   aria-pressed={active}
                   onPointerEnter={(e) => {
@@ -417,7 +420,9 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
                     )}
                     style={{ width: 2 * r, height: 2 * r }}
                   >
-                    {active && <span className="absolute inset-0 animate-ping rounded-full bg-primary/25" />}
+                    {active && (
+                      <span className="absolute inset-0 animate-[ping_1s_cubic-bezier(0,0,0.2,1)_forwards] rounded-full bg-primary/25" />
+                    )}
                     <Person
                       name={player.name}
                       photoUrl={player.photoUrl}
