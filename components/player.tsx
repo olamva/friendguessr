@@ -305,7 +305,9 @@ const Vote = ({ room, voterId }: PlayerViewProps) => {
         <Button className="h-20 rounded-xl text-xl" disabled={!selected || pending} onClick={confirm}>
           {t.vote}
         </Button>
-        {error && <p className="text-center text-sm text-destructive">{error}</p>}
+        <p role="alert" className="min-h-5 text-center text-sm text-destructive">
+          {error}
+        </p>
       </div>
     </div>
   );
