@@ -1,7 +1,7 @@
 "use client";
 
 import { LogOut, Monitor, SlidersHorizontal, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { saved, useMasterAdmin } from "@/lib/client";
 import { cn } from "@/lib/utils";
@@ -192,47 +192,57 @@ const ImportedTable = ({ players, deletingId, onDelete }: ImportedTableProps) =>
   </Table>
 );
 
-const layout = (ids: string[], edges: [string, string][]) => {
-  const pos = ids.map((_, i) => ({ x: Math.cos((2 * Math.PI * i) / ids.length), y: Math.sin((2 * Math.PI * i) / ids.length) }));
-  const index = new Map(ids.map((id, i) => [id, i]));
-  const links = edges.map(([a, b]) => [index.get(a)!, index.get(b)!]);
-  for (let step = 0, steps = 300; step < steps; step++) {
-    const force = pos.map((p) => ({ x: -p.x * 0.05, y: -p.y * 0.05 }));
+const layout = (links: number[][], sizes: number[], width: number, height: number) => {
+  const k = 1.2 * Math.sqrt((width * height) / sizes.length);
+  const pos = sizes.map((_, i) => ({
+    x: width / 2 + (width / 3) * Math.cos((2 * Math.PI * i) / sizes.length),
+    y: height / 2 + (height / 3) * Math.sin((2 * Math.PI * i) / sizes.length),
+  }));
+  const push = (i: number, dx: number, dy: number) => [(pos[i].x += dx), (pos[i].y += dy)];
+  for (let step = 0, steps = 400; step < steps; step++) {
+    const force = pos.map((p) => ({ x: ((width / 2 - p.x) * k) / 2000, y: ((height / 2 - p.y) * k) / 2000 }));
     for (let i = 0; i < pos.length; i++)
       for (let j = 0; j < pos.length; j++) {
-        const dx = pos[i].x - pos[j].x;
-        const dy = pos[i].y - pos[j].y;
-        const d2 = dx * dx + dy * dy + 1e-3;
-        if (i !== j) [(force[i].x += (dx / d2) * 0.04), (force[i].y += (dy / d2) * 0.04)];
+        const [dx, dy] = [pos[i].x - pos[j].x, pos[i].y - pos[j].y];
+        const d2 = dx * dx + dy * dy || 1e-4;
+        if (i !== j) [(force[i].x += (dx * k * k) / d2), (force[i].y += (dy * k * k) / d2)];
       }
     for (const [a, b] of links) {
-      const dx = (pos[b].x - pos[a].x) * 0.1;
-      const dy = (pos[b].y - pos[a].y) * 0.1;
-      [(force[a].x += dx), (force[a].y += dy), (force[b].x -= dx), (force[b].y -= dy)];
+      const [dx, dy] = [pos[b].x - pos[a].x, pos[b].y - pos[a].y];
+      const m = Math.hypot(dx, dy) / k;
+      [(force[a].x += dx * m), (force[a].y += dy * m), (force[b].x -= dx * m), (force[b].y -= dy * m)];
     }
-    const heat = 0.5 * (1 - step / steps);
-    pos.forEach((p, i) => [(p.x += force[i].x * heat), (p.y += force[i].y * heat)]);
-  }
-  const [cx, cy] = [pos.reduce((s, p) => s + p.x, 0) / pos.length, pos.reduce((s, p) => s + p.y, 0) / pos.length];
-  pos
-    .map((p) => ({ p, r: Math.hypot(p.x - cx, p.y - cy) || 1 }))
-    .sort((a, b) => a.r - b.r)
-    .forEach(({ p, r }, rank) => {
-      const k = Math.sqrt((rank + 0.5) / pos.length) / r;
-      [(p.x = (p.x - cx) * k), (p.y = (p.y - cy) * k)];
+    const heat = (width / 10) * (1 - step / steps);
+    pos.forEach((_, i) => {
+      const m = Math.hypot(force[i].x, force[i].y) || 1;
+      push(i, (force[i].x / m) * Math.min(m, heat), (force[i].y / m) * Math.min(m, heat));
     });
-  const [minX, maxX, minY, maxY] = [
-    Math.min(...pos.map((p) => p.x)),
-    Math.max(...pos.map((p) => p.x)),
-    Math.min(...pos.map((p) => p.y)),
-    Math.max(...pos.map((p) => p.y)),
-  ];
-  return new Map(
-    ids.map((id, i) => [
-      id,
-      { x: 10 + (80 * (pos[i].x - minX)) / (maxX - minX || 1), y: 10 + (80 * (pos[i].y - minY)) / (maxY - minY || 1) },
-    ]),
-  );
+    if (step > steps / 2)
+      for (const [a, b] of links)
+        pos.forEach((c, i) => {
+          if (i === a || i === b) return;
+          const [ex, ey] = [pos[b].x - pos[a].x, pos[b].y - pos[a].y];
+          const t = ((c.x - pos[a].x) * ex + (c.y - 8 - pos[a].y) * ey) / (ex * ex + ey * ey || 1);
+          const [nx, ny] = [c.x - pos[a].x - t * ex, c.y - 8 - pos[a].y - t * ey];
+          const d = Math.hypot(nx, ny) || 1;
+          const gap = (sizes[i] / 2 + 8 - d) / d;
+          if (t <= 0 || t >= 1 || gap <= 0) return;
+          [push(i, nx * gap * 0.6, ny * gap * 0.6), push(a, -nx * gap * 0.2, -ny * gap * 0.2), push(b, -nx * gap * 0.2, -ny * gap * 0.2)];
+        });
+    for (let i = 0; i < pos.length; i++)
+      for (let j = i + 1; j < pos.length; j++) {
+        const [dx, dy] = [pos[j].x - pos[i].x, pos[j].y - pos[i].y];
+        const [ox, oy] = [88 - Math.abs(dx), (sizes[i] + sizes[j]) / 2 + 24 - Math.abs(dy)];
+        if (ox <= 0 || oy <= 0) continue;
+        const [sx, sy] = ox < oy ? [(Math.sign(dx) || 1) * ox * 0.5, 0] : [0, (Math.sign(dy) || 1) * oy * 0.5];
+        [push(i, -sx, -sy), push(j, sx, sy)];
+      }
+    pos.forEach((p, i) => {
+      p.x = Math.min(Math.max(p.x, 44), width - 44);
+      p.y = Math.min(Math.max(p.y, sizes[i] / 2 + 16), height - sizes[i] / 2 - 16);
+    });
+  }
+  return pos.map((p) => ({ x: (100 * p.x) / width, y: (100 * p.y) / height }));
 };
 
 interface FriendGraphProps {
@@ -244,14 +254,33 @@ const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
   const [selected, setSelected] = useState<string>();
   const [hovered, setHovered] = useState<string>();
   const [scaleBy, setScaleBy] = useState<"links" | "friends">("links");
-  const ids = players.map((p) => p.id).sort();
-  const key = JSON.stringify([ids, friendships]);
-  const pos = useMemo(() => layout(ids, friendships), [key]);
+  const [box, setBox] = useState<{ width: number; height: number }>();
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) =>
+      setBox({ width: Math.round(entry.contentRect.width), height: Math.round(entry.contentRect.height) }),
+    );
+    observer.observe(panel.current!);
+    return () => observer.disconnect();
+  }, []);
   const touches = (id: string) => friendships.some((pair) => pair.includes(selected!) && pair.includes(id));
   const count = (id: string) => friendships.filter((pair) => pair.includes(id)).length;
-  const weight = (p: MasterImportedPlayer) => (scaleBy === "links" ? count(p.id) : p.friendCount);
-  const maxWeight = Math.max(1, ...players.map(weight));
-  const sizeOf = (p: MasterImportedPlayer) => 24 + 32 * Math.sqrt(weight(p) / maxWeight);
+  const maxLinks = Math.max(1, ...players.map((p) => count(p.id)));
+  const maxFriends = Math.max(1, ...players.map((p) => p.friendCount));
+  const sizes = {
+    links: (p: MasterImportedPlayer) => 24 + 32 * Math.sqrt(count(p.id) / maxLinks),
+    friends: (p: MasterImportedPlayer) => 24 + 32 * Math.sqrt(p.friendCount / maxFriends),
+  };
+  const sizeOf = sizes[scaleBy];
+  const sorted = players.toSorted((a, b) => a.id.localeCompare(b.id));
+  const ids = sorted.map((p) => p.id);
+  const bounds = sorted.map((p) => Math.max(sizes.links(p), sizes.friends(p)));
+  const pos = useMemo(() => {
+    const index = new Map(ids.map((id, i) => [id, i]));
+    const links = friendships.map(([a, b]) => [index.get(a)!, index.get(b)!]);
+    const spots = box ? layout(links, bounds, box.width, box.height) : [];
+    return new Map(spots.map((spot, i) => [ids[i], spot]));
+  }, [box?.width, box?.height, JSON.stringify([ids, friendships, bounds])]);
   const card = players.find((p) => p.id === hovered);
   const cardPos = card && pos.get(card.id);
   return (
@@ -267,7 +296,11 @@ const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
         <ToggleGroupItem value="links">Koblinger</ToggleGroupItem>
         <ToggleGroupItem value="friends">Venner</ToggleGroupItem>
       </ToggleGroup>
-      <div className="relative aspect-square w-full rounded-lg border bg-card sm:aspect-[4/3]" onClick={() => setSelected(undefined)}>
+      <div
+        ref={panel}
+        className="relative aspect-square w-full rounded-lg border bg-card sm:aspect-[4/3]"
+        onClick={() => setSelected(undefined)}
+      >
         <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           {friendships.map(([a, b]) => (
             <line
@@ -284,33 +317,35 @@ const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
             />
           ))}
         </svg>
-        {players.map((player) => {
-          const size = sizeOf(player);
-          return (
-            <button
-              key={player.id}
-              type="button"
-              className={cn(
-                "absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 transition-opacity",
-                selected && player.id !== selected && !touches(player.id) && "opacity-20",
-              )}
-              style={{ left: `${pos.get(player.id)?.x}%`, top: `${pos.get(player.id)?.y}%` }}
-              aria-pressed={selected === player.id}
-              onMouseEnter={() => setHovered(player.id)}
-              onMouseLeave={() => setHovered(undefined)}
-              onClick={(e) => [e.stopPropagation(), setSelected(selected === player.id ? undefined : player.id)]}
-            >
-              <div className="transition-[width,height]" style={{ width: size, height: size }}>
-                <Person
-                  name={player.name}
-                  photoUrl={player.photoUrl}
-                  className={cn("size-full", selected === player.id && "ring-2 ring-primary")}
-                />
-              </div>
-              <span className="w-full truncate text-center text-[10px] leading-tight sm:text-xs">{player.name}</span>
-            </button>
-          );
-        })}
+        {players
+          .filter((player) => pos.has(player.id))
+          .map((player) => {
+            const size = sizeOf(player);
+            return (
+              <button
+                key={player.id}
+                type="button"
+                className={cn(
+                  "absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 transition-opacity",
+                  selected && player.id !== selected && !touches(player.id) && "opacity-20",
+                )}
+                style={{ left: `${pos.get(player.id)?.x}%`, top: `${pos.get(player.id)?.y}%` }}
+                aria-pressed={selected === player.id}
+                onMouseEnter={() => setHovered(player.id)}
+                onMouseLeave={() => setHovered(undefined)}
+                onClick={(e) => [e.stopPropagation(), setSelected(selected === player.id ? undefined : player.id)]}
+              >
+                <div className="transition-[width,height]" style={{ width: size, height: size }}>
+                  <Person
+                    name={player.name}
+                    photoUrl={player.photoUrl}
+                    className={cn("size-full", selected === player.id && "ring-2 ring-primary")}
+                  />
+                </div>
+                <span className="w-full truncate text-center text-[10px] leading-tight sm:text-xs">{player.name}</span>
+              </button>
+            );
+          })}
         {card && cardPos && (
           <div
             className={cn(
