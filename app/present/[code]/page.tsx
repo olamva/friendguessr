@@ -164,7 +164,7 @@ const Turn = ({ room }: ViewProps) => {
     return (
       <div key={id} className={cn("z-10 transition-transform duration-700 ease-in-out motion-reduce:transition-none", intro && closed)}>
         <div className={cn("flex flex-col gap-6 transition-opacity duration-200", revealed && !owner && "opacity-50")}>
-          <Card className={cn(owner && "bg-good text-black")}>
+          <Card className={cn("transition-colors duration-200", owner && "bg-good text-black")}>
             <CardContent className="flex min-h-80 flex-col items-center justify-center gap-6 text-center">
               <Person name={player?.name} photoUrl={player?.photoUrl} className="size-36 [&_[data-slot=avatar-fallback]]:text-[2.25em]" />
               <span className="max-w-full truncate text-[3.75em] font-semibold tracking-tight">{nameOf(room, id)}</span>
