@@ -134,11 +134,9 @@ const Home = () => {
                 onChange={(e) => type(e.target.value)}
               />
             </div>
-            {error && (
-              <p id="room-code-error" role="alert" className="text-center text-sm text-destructive">
-                {error}
-              </p>
-            )}
+            <p id="room-code-error" role="alert" className="-my-2 min-h-5 text-center text-sm text-destructive">
+              {error}
+            </p>
             <div className="flex gap-3">
               <Button type="submit" size="xl" className="flex-1" disabled={code.length !== 4 || checking}>
                 {checking && <Loader2 className="animate-spin" />}
