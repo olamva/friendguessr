@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Monitor, Plus } from "lucide-react";
+import { Loader2, Monitor, Plus, Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
@@ -10,6 +10,7 @@ import { Or, TopBar } from "@/components/game";
 import { QrScanButton } from "@/components/qr-scan";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 const Home = () => {
   const t = useT();
@@ -19,6 +20,8 @@ const Home = () => {
   const [checking, setChecking] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string>();
+  const [page, setPage] = useState("play");
+  useEffect(() => setPage(saved.get("homePage") ?? "play"), []);
 
   const join = async (target: string, page = "play") => {
     setChecking(true);
@@ -37,7 +40,7 @@ const Home = () => {
       .slice(0, 4);
     setCode(next);
     setError(undefined);
-    if (next.length === 4 && next !== code) join(next);
+    if (next.length === 4 && next !== code) join(next, page);
   };
 
   useEffect(() => {
@@ -74,11 +77,25 @@ const Home = () => {
         {t.name}
       </h1>
       <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
+        <CardHeader className="flex flex-col items-center gap-4 text-center">
           <CardTitle className="text-xl">{t.joinRoom}</CardTitle>
+          <ToggleGroup
+            variant="outline"
+            spacing={0}
+            value={[page]}
+            onValueChange={(v) => v[0] && [setPage(v[0]), saved.set("homePage", v[0]), input.current?.focus()]}
+            aria-label={t.view}
+          >
+            <ToggleGroupItem value="play" className="h-9 px-4">
+              <Smartphone /> {t.phone}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="present" className="h-9 px-4">
+              <Monitor /> {t.tv}
+            </ToggleGroupItem>
+          </ToggleGroup>
         </CardHeader>
         <CardContent>
-          <form className="flex flex-col gap-4" onSubmit={(e) => [e.preventDefault(), join(code)]}>
+          <form className="flex flex-col gap-4" onSubmit={(e) => [e.preventDefault(), join(code, page)]}>
             <div className="group relative">
               <div aria-hidden className={cn("grid grid-cols-4 gap-3", error && "shake")}>
                 {[0, 1, 2, 3].map((i) => (
@@ -122,21 +139,12 @@ const Home = () => {
                 {error}
               </p>
             )}
-            <Button type="submit" size="xl" className="w-full" disabled={code.length !== 4 || checking}>
-              {checking && <Loader2 className="animate-spin" />}
-              {t.join}
-            </Button>
-            <div className="grid grid-cols-2 gap-2">
-              <QrScanButton onScan={(target) => router.push(target)} />
-              <Button
-                type="button"
-                variant="ghost"
-                size="lg"
-                disabled={code.length !== 4 || checking}
-                onClick={() => join(code, "present")}
-              >
-                <Monitor /> {t.tvView}
+            <div className="flex gap-3">
+              <Button type="submit" size="xl" className="flex-1" disabled={code.length !== 4 || checking}>
+                {checking && <Loader2 className="animate-spin" />}
+                {page === "present" ? t.openTv : t.join}
               </Button>
+              <QrScanButton onScan={(target) => router.push(target)} />
             </div>
           </form>
         </CardContent>

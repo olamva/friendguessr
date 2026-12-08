@@ -56,8 +56,8 @@ export const QrScanButton = ({ onScan }: ScannerProps) => {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button type="button" variant="ghost" size="lg" />}>
-        <ScanQrCode /> {t.scanQr}
+      <DialogTrigger render={<Button type="button" variant="outline" size="icon-xl" className="size-14" aria-label={t.scanQr} />}>
+        <ScanQrCode className="size-6" />
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
