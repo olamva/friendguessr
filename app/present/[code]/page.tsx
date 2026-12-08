@@ -1,10 +1,11 @@
 "use client";
 
 import { Check, Copy, Hourglass, Smartphone } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { nameOf, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
+import { nameOf, saved, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
 import { Board, Hop, Person, PlayerName, Podium, Presenters, Qr, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
@@ -206,8 +207,15 @@ interface PresentPageProps {
 
 const PresentPage = ({ params }: PresentPageProps) => {
   const { code } = use(params);
+  const router = useRouter();
   const { room, error } = useRoom(code);
   const [adminKey] = useAdminKey(code);
+
+  useEffect(() => {
+    if (!room?.nextCode || room.code !== code.toUpperCase() || adminKey === undefined) return;
+    if (adminKey) saved.set(`admin:${room.nextCode}`, adminKey);
+    router.replace(`/present/${room.nextCode}`);
+  }, [room?.code, room?.nextCode, code, adminKey, router]);
   if (!room) return <main className="grid h-dvh place-items-center text-2xl text-muted-foreground">{error ?? "…"}</main>;
   return (
     <main className="flex min-h-dvh flex-col gap-8 p-12 text-[length:var(--u)] [--radius:calc(var(--u)*0.625)] [--spacing:calc(var(--u)*0.25)] [--u:clamp(8px,min(0.85vw,1.5dvh),32px)]">

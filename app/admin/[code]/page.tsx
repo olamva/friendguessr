@@ -1,11 +1,12 @@
 "use client";
 
 import { Check, Loader2, Monitor, Pencil, RotateCw, Trash2 } from "lucide-react";
-import { use, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { use, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { nameMatches, profileUrlOf } from "@/lib/facebook";
-import { isImporting, nameOf, post, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
+import { isImporting, nameOf, post, saved, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
 import { Board, CastButton, Person, PlayerName, Podium, Presenters, voteCounts } from "@/components/game";
 import {
@@ -295,9 +296,16 @@ interface AdminPageProps {
 
 const AdminPage = ({ params }: AdminPageProps) => {
   const { code } = use(params);
+  const router = useRouter();
   const [adminKey, saveKey] = useAdminKey(code);
   const { room, setRoom, error } = useRoom(code, adminKey);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!room?.nextCode || room.code !== code.toUpperCase() || !adminKey) return;
+    saved.set(`admin:${room.nextCode}`, adminKey);
+    router.replace(`/admin/${room.nextCode}`);
+  }, [room?.code, room?.nextCode, code, adminKey, router]);
 
   if (adminKey === undefined) return null;
   if (!adminKey) return <KeyForm onSave={saveKey} />;
@@ -369,10 +377,10 @@ const AdminPage = ({ params }: AdminPageProps) => {
           <Podium room={room} className="pt-4 text-lg" />
           <Board room={room} className="text-lg" />
           <Dock>
-            <Button variant="secondary" size="xl" onClick={() => act("newGame", { keepPlayers: false })} disabled={busy}>
+            <Button variant="secondary" size="xl" onClick={() => act("newRoom")} disabled={busy}>
               Nye spillere
             </Button>
-            <Button size="xl" onClick={() => act("newGame", { keepPlayers: true })} disabled={busy}>
+            <Button size="xl" onClick={() => act("newGame")} disabled={busy}>
               Spill igjen
             </Button>
           </Dock>

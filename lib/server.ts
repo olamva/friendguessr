@@ -52,6 +52,18 @@ export const loadRoom = async (code: string) => {
 
 export const saveRoom = (room: Room) => store.set(keys.room(room.code), JSON.stringify(room));
 
+const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+export const createRoom = async (adminKey = crypto.randomUUID()): Promise<Room> => {
+  let code = "";
+  do code = Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join("");
+  while (await loadRoom(code));
+  const room: Room = { code, adminKey, phase: "lobby", players: [], turns: [], current: 0, tiebreakPoints: {} };
+  await saveRoom(room);
+  wakeMac();
+  return room;
+};
+
 export const adminRoom = async (req: Request, code: string) => {
   const room = await loadRoom(code);
   return room && req.headers.get("x-admin-key") === room.adminKey ? room : undefined;
@@ -150,6 +162,7 @@ export const view = async (room: Room): Promise<RoomView> => {
     ranking: rank(ids, points, room.tiebreakPoints),
     places: places(ids, points, room.tiebreakPoints),
     tiedGroup: tiedGroup(ids, points, room.tiebreakPoints),
+    ...(room.nextCode && { nextCode: room.nextCode }),
   };
 };
 

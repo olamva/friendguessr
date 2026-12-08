@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { POST as adminPost } from "../app/api/rooms/[code]/admin/route";
 import { claim, deleteRoom, keys, loadRoom, masterAuthError, masterOverview, saveRoom, view } from "./server";
 import { store } from "./store";
-import type { Room } from "./types";
+import type { Room, RoomView } from "./types";
 
 const makeRoom = (code: string, overrides: Partial<Room> = {}): Room => ({
   code,
@@ -233,5 +234,77 @@ describe("claim", () => {
     expect(await claim("CLAM", "ola", "phone-b")).toBe(false);
     expect(await claim("CLAM", "ola", "phone-a")).toBe(true);
     expect((await view((await loadRoom("CLAM"))!)).claimed).toEqual(["ola"]);
+  });
+});
+
+const postAdmin = (code: string, adminKey: string, body: Record<string, unknown>) =>
+  adminPost(
+    new Request(`http://localhost/api/rooms/${code}/admin`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-admin-key": adminKey },
+      body: JSON.stringify(body),
+    }),
+    { params: Promise.resolve({ code }) },
+  );
+
+describe("admin newRoom", () => {
+  it("ends the finished room without wiping it and opens a new room with a new code", async () => {
+    const oldRoom = makeRoom("DONE", {
+      phase: "finished",
+      players: [
+        { id: "ola", name: "Ola", profileUrl: "https://www.facebook.com/ola" },
+        { id: "kari", name: "Kari", profileUrl: "https://www.facebook.com/kari" },
+      ],
+      turns: [
+        {
+          id: "t1",
+          tiebreak: false,
+          speakers: ["ola", "kari"],
+          ownerId: "ola",
+          mystery: { id: "m1", name: "Per" },
+          status: "revealed",
+          manualVotes: {},
+          votes: { per: "ola" },
+        },
+      ],
+    });
+    await track(oldRoom);
+    await claim("DONE", "ola", "phone-a");
+
+    const res = await postAdmin("DONE", oldRoom.adminKey, { action: "newRoom" });
+    expect(res.status).toBe(200);
+    const oldView = (await res.json()) as RoomView;
+    const nextCode = oldView.nextCode;
+    expect(nextCode).toMatch(/^[A-Z]{4}$/);
+    expect(nextCode).not.toBe("DONE");
+    created.push(nextCode!);
+
+    expect(oldView.phase).toBe("finished");
+    expect(oldView.players.map((p) => p.id)).toEqual(["ola", "kari"]);
+    expect(oldView.claimed).toEqual(["ola"]);
+    expect((await loadRoom("DONE"))?.turns).toHaveLength(1);
+
+    const nextRoom = await loadRoom(nextCode!);
+    expect(nextRoom).toMatchObject({
+      code: nextCode,
+      adminKey: oldRoom.adminKey,
+      phase: "lobby",
+      players: [],
+      turns: [],
+    });
+
+    const repeat = await postAdmin("DONE", oldRoom.adminKey, { action: "newRoom" });
+    expect(repeat.status).toBe(200);
+    expect(((await repeat.json()) as RoomView).nextCode).toBe(nextCode);
+
+    const restart = await postAdmin("DONE", oldRoom.adminKey, { action: "newGame" });
+    expect(restart.status).toBe(400);
+  });
+
+  it("rejects newRoom before the game is finished", async () => {
+    await track(makeRoom("OPEN", { phase: "playing" }));
+    const res = await postAdmin("OPEN", "key-OPEN", { action: "newRoom" });
+    expect(res.status).toBe(400);
+    expect((await loadRoom("OPEN"))?.nextCode).toBeUndefined();
   });
 });
