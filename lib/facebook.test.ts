@@ -25,12 +25,12 @@ describe("profilePage", () => {
 
 describe("nameMatches", () => {
   it.each([
-    ["Elias Krumsvik", true],
-    ["elias krum", true],
-    ["Krumsvik Elias", true],
-    ["Elias Hansen", false],
-  ])("matches %s to Elias Langvatn Krumsvik: %s", (query, expected) => {
-    expect(nameMatches("Elias Langvatn Krumsvik", query)).toBe(expected);
+    ["Siri Dahl", true],
+    ["siri nord", true],
+    ["Dahl Siri", true],
+    ["Siri Hansen", false],
+  ])("matches %s to Siri Nordmann Dahl: %s", (query, expected) => {
+    expect(nameMatches("Siri Nordmann Dahl", query)).toBe(expected);
   });
 });
 

@@ -7,8 +7,9 @@
     "dev": "node scripts/dev.ts",
     "build": "next build",
     "start": "NODE_ENV=production node server.ts",
-    "test": "prettier --check . && vitest run lib && node --test 'test/**/*.test.ts'",
+    "test": "prettier --check . && oxlint && vitest run lib && node --test 'test/**/*.test.ts'",
     "typecheck": "next typegen && tsc --noEmit",
+    "lint": "oxlint",
     "format": "prettier --write .",
     "worktree:cleanup": "node scripts/worktree-cleanup.ts",
     "scrape": "tsx scraper/scrape.ts"
@@ -36,6 +37,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
+    "oxlint": "^1.97.0",
     "playwright": "^1.65.2",
     "postcss": "^8.5.34",
     "prettier": "^3.10.2",

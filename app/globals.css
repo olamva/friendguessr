@@ -190,7 +190,26 @@
   animation: photo-reveal 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes graph-pop {
+  0% {
+    scale: 0;
+    opacity: 0;
+  }
+  60% {
+    scale: 1.15;
+    opacity: 1;
+  }
+  80% {
+    scale: 0.95;
+  }
+}
+
+.graph-pop {
+  animation: graph-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .graph-pop,
   .hop,
   .hop-shadow,
   .ballot,
@@ -210,7 +229,7 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply min-h-dvh bg-background font-sans text-foreground antialiased;
+    @apply min-h-dvh overflow-x-clip bg-background font-sans text-foreground antialiased;
   }
   :is(button, [role="button"], [role="option"], a[href]):not(:disabled, [aria-disabled="true"], [data-disabled]) {
     @apply cursor-pointer;

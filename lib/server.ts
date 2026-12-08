@@ -50,6 +50,7 @@ export const loadRoom = async (code: string) => {
 export const saveRoom = (room: Room) => store.set(keys.room(room.code), JSON.stringify(room));
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const SHARED_SHOWN = 8;
 
 export const createRoom = async (adminKey = crypto.randomUUID()): Promise<Room> => {
   let code = "";
@@ -188,33 +189,13 @@ export const deleteRoom = async (code: string) => {
 
 export const deleteImportedFriendList = (id: string) => store.hdel(keys.friends(id));
 
-export const masterOverview = async (): Promise<MasterOverview> => {
-  const [roomScan, friendScan, meRaw] = await Promise.all([store.scan("room:"), store.scan("friends:player:"), store.get(keys.me())]);
-  const roomEntries: { code: string; room: Room; updatedAt: number }[] = [];
+type RoomEntry = { code: string; room: Room; updatedAt: number };
+type FriendEntry = { playerId: string; data: FriendData; updatedAt: number };
+type RoomHashes = Map<string, { imports: Record<string, string>; photos: Record<string, string> }>;
+type People = Map<string, { name?: string; photoUrl?: string }>;
 
-  for (const entry of roomScan) {
-    const roomMatch = entry.key.match(/^room:([A-Z0-9]+)$/);
-    if (roomMatch) roomEntries.push({ code: roomMatch[1], room: JSON.parse(entry.value) as Room, updatedAt: entry.updatedAt });
-  }
-
-  await Promise.all(roomEntries.map((r) => withJoins(r.room)));
-  const friendEntries = friendScan.map((entry) => ({
-    playerId: entry.key.slice("friends:player:".length),
-    data: JSON.parse(entry.value) as FriendData,
-    updatedAt: entry.updatedAt,
-  }));
-  const importedIds = new Set(friendEntries.map((f) => f.playerId));
-  const me = meRaw ? (JSON.parse(meRaw) as Friend[]) : [];
-  const hashes = new Map(
-    await Promise.all(
-      roomEntries.map(
-        async ({ code }) =>
-          [code, { imports: await store.hgetall(keys.imports(code)), photos: await store.hgetall(keys.photos(code)) }] as const,
-      ),
-    ),
-  );
-
-  const people = new Map<string, { name?: string; photoUrl?: string }>();
+const collectPeople = (me: Friend[], friendEntries: FriendEntry[], roomEntries: RoomEntry[], hashes: RoomHashes) => {
+  const people: People = new Map();
   const recordPerson = (id: string, name?: string, photoUrl?: string) => {
     const current = people.get(id);
     people.set(id, {
@@ -232,35 +213,65 @@ export const masterOverview = async (): Promise<MasterOverview> => {
   for (const { photos } of hashes.values()) {
     for (const [id, photoUrl] of Object.entries(photos)) recordPerson(id, undefined, photoUrl);
   }
+  return people;
+};
 
-  const hosts = (globalThis as { roomHosts?: Map<string, number> }).roomHosts;
-  const scrapers = roomScrapers();
-  const games: MasterGame[] = [];
+const masterGame = (
+  { code, room, updatedAt }: RoomEntry,
+  imports: Record<string, string>,
+  importedIds: Set<string>,
+): MasterGame | undefined => {
+  const active = roomScrapers()?.get(code);
+  const scraperRunning = !!active?.size;
+  const hostOnline = !!(globalThis as { roomHosts?: Map<string, number> }).roomHosts?.get(code);
+  if (room.phase === "lobby" && !room.players.length && !hostOnline && !scraperRunning) return undefined;
+  const turn = room.turns[room.current];
+  return {
+    code,
+    adminKey: room.adminKey,
+    phase: room.phase,
+    turnStatus: turn?.status,
+    tiebreak: turn?.tiebreak,
+    turnNumber: turnNumber(room),
+    playerCount: room.players.length,
+    importedCount: room.players.filter((p) => imports[p.id] === "imported" || importedIds.has(p.id)).length,
+    hostOnline,
+    scraperRunning,
+    updatedAt: Math.max(updatedAt, ...(active ? [...active].map((s) => s.at) : [0])),
+  };
+};
 
-  for (const { code, room, updatedAt } of roomEntries) {
-    const { imports = {} } = hashes.get(code) ?? {};
-    const active = scrapers?.get(code);
-    const scraperRunning = !!active?.size;
-    const hostOnline = !!hosts?.get(code);
-    const nonIdle = room.phase !== "lobby" || room.players.length > 0 || hostOnline || scraperRunning;
-    if (!nonIdle) continue;
-    const turn = room.turns[room.current];
-    games.push({
-      code,
-      adminKey: room.adminKey,
-      phase: room.phase,
-      turnStatus: turn?.status,
-      tiebreak: turn?.tiebreak,
-      turnNumber: turnNumber(room),
-      playerCount: room.players.length,
-      importedCount: room.players.filter((p) => imports[p.id] === "imported" || importedIds.has(p.id)).length,
-      hostOnline,
-      scraperRunning,
-      updatedAt: Math.max(updatedAt, ...(active ? [...active].map((s) => s.at) : [0])),
-    });
+export const masterOverview = async (): Promise<MasterOverview> => {
+  const [roomScan, friendScan, meRaw] = await Promise.all([store.scan("room:"), store.scan("friends:player:"), store.get(keys.me())]);
+  const roomEntries: RoomEntry[] = [];
+
+  for (const entry of roomScan) {
+    const roomMatch = entry.key.match(/^room:([A-Z0-9]+)$/);
+    if (roomMatch) roomEntries.push({ code: roomMatch[1], room: JSON.parse(entry.value) as Room, updatedAt: entry.updatedAt });
   }
 
-  games.sort((a, b) => PHASE_ORDER[a.phase] - PHASE_ORDER[b.phase] || b.updatedAt - a.updatedAt || a.code.localeCompare(b.code));
+  await Promise.all(roomEntries.map((r) => withJoins(r.room)));
+  const friendEntries: FriendEntry[] = friendScan.map((entry) => ({
+    playerId: entry.key.slice("friends:player:".length),
+    data: JSON.parse(entry.value) as FriendData,
+    updatedAt: entry.updatedAt,
+  }));
+  const importedIds = new Set(friendEntries.map((f) => f.playerId));
+  const me = meRaw ? (JSON.parse(meRaw) as Friend[]) : [];
+  const hashes: RoomHashes = new Map(
+    await Promise.all(
+      roomEntries.map(
+        async ({ code }) =>
+          [code, { imports: await store.hgetall(keys.imports(code)), photos: await store.hgetall(keys.photos(code)) }] as const,
+      ),
+    ),
+  );
+
+  const people = collectPeople(me, friendEntries, roomEntries, hashes);
+  const games = roomEntries
+    .map((entry) => masterGame(entry, hashes.get(entry.code)?.imports ?? {}, importedIds))
+    .filter((game) => game !== undefined)
+    .sort((a, b) => PHASE_ORDER[a.phase] - PHASE_ORDER[b.phase] || b.updatedAt - a.updatedAt || a.code.localeCompare(b.code));
 
   const importedPlayers: MasterImportedPlayer[] = friendEntries
     .map(({ playerId, data, updatedAt }) => {
@@ -286,15 +297,18 @@ export const masterOverview = async (): Promise<MasterOverview> => {
     ([a, b]) => !friendsOf.get(a)!.has(b) && [...friendsOf.get(a)!].some((id) => !friendsOf.has(id) && friendsOf.get(b)!.has(id)),
   );
 
+  const reach = new Map<string, number>();
+  for (const friends of friendsOf.values()) for (const id of friends) reach.set(id, (reach.get(id) ?? 0) + 1);
   const shared = pairs
-    .map(([a, b]): [string, string, string[]] => [
-      a,
-      b,
-      [...friendsOf.get(a)!.intersection(friendsOf.get(b)!)]
-        .map((id) => people.get(id)?.name ?? id)
-        .sort((x, y) => x.localeCompare(y, "nb")),
-    ])
-    .filter(([, , names]) => names.length);
+    .map(([a, b]): MasterOverview["shared"][number] => {
+      const common = [...friendsOf.get(a)!.intersection(friendsOf.get(b)!)];
+      const friends = common
+        .map((id) => ({ name: people.get(id)?.name ?? id, photoUrl: people.get(id)?.photoUrl, reach: reach.get(id)! }))
+        .sort((x, y) => x.reach - y.reach || x.name.localeCompare(y.name, "nb"))
+        .slice(0, SHARED_SHOWN);
+      return [a, b, common.length, friends];
+    })
+    .filter(([, , total]) => total);
 
   return { authRequired: !!masterKey(), games, importedPlayers, friendships, mutuals, shared };
 };

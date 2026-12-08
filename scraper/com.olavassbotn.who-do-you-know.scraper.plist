@@ -4,11 +4,11 @@
 <dict>
   <key>Label</key><string>com.olavassbotn.who-do-you-know.scraper</string>
   <key>ProgramArguments</key>
-  <array><string>/Users/olavassbotn/Library/pnpm/bin/pnpm</string><string>scrape</string><string>pending</string><string>--url</string><string>https://venneguessr.ola-vassbotn.no</string></array>
-  <key>WorkingDirectory</key><string>/Users/olavassbotn/Developer/friendguessr</string>
+  <array><string>__HOME__/Library/pnpm/bin/pnpm</string><string>scrape</string><string>pending</string><string>--url</string><string>__APP_URL__</string></array>
+  <key>WorkingDirectory</key><string>__REPO__</string>
   <key>EnvironmentVariables</key>
-  <dict><key>PATH</key><string>/opt/homebrew/bin:/Users/olavassbotn/Library/pnpm/bin:/usr/bin:/bin</string></dict>
-  <key>StandardOutPath</key><string>/Users/olavassbotn/Library/Logs/who-do-you-know-scraper.log</string>
-  <key>StandardErrorPath</key><string>/Users/olavassbotn/Library/Logs/who-do-you-know-scraper.log</string>
+  <dict><key>PATH</key><string>/opt/homebrew/bin:__HOME__/Library/pnpm/bin:/usr/bin:/bin</string></dict>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/who-do-you-know-scraper.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/who-do-you-know-scraper.log</string>
 </dict>
 </plist>
