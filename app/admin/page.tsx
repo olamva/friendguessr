@@ -213,6 +213,14 @@ const layout = (ids: string[], edges: [string, string][]) => {
     const heat = 0.5 * (1 - step / steps);
     pos.forEach((p, i) => [(p.x += force[i].x * heat), (p.y += force[i].y * heat)]);
   }
+  const [cx, cy] = [pos.reduce((s, p) => s + p.x, 0) / pos.length, pos.reduce((s, p) => s + p.y, 0) / pos.length];
+  pos
+    .map((p) => ({ p, r: Math.hypot(p.x - cx, p.y - cy) || 1 }))
+    .sort((a, b) => a.r - b.r)
+    .forEach(({ p, r }, rank) => {
+      const k = Math.sqrt((rank + 0.5) / pos.length) / r;
+      [(p.x = (p.x - cx) * k), (p.y = (p.y - cy) * k)];
+    });
   const [minX, maxX, minY, maxY] = [
     Math.min(...pos.map((p) => p.x)),
     Math.max(...pos.map((p) => p.x)),
