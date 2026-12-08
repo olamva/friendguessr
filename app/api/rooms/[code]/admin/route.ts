@@ -134,9 +134,21 @@ export const GET = async (req: Request, { params }: RouteContext<"/api/rooms/[co
   return room ? NextResponse.json({ photoUrl: room.turns[room.current]?.mystery.photoUrl }) : fail(dictOf(req).wrongAdminKey, 403);
 };
 
+const queues = new Map<string, Promise<unknown>>();
+
 export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/admin">) => {
+  const code = (await params).code.toUpperCase();
+  const next = (queues.get(code) ?? Promise.resolve()).then(() => handle(req, code));
+  queues.set(
+    code,
+    next.catch(() => {}),
+  );
+  return next;
+};
+
+const handle = async (req: Request, code: string) => {
   const t = dictOf(req);
-  const room = await adminRoom(req, (await params).code);
+  const room = await adminRoom(req, code);
   if (!room) return fail(t.wrongAdminKey, 403);
   const body = (await req.json()) as Body;
   const action = actions[body.action];

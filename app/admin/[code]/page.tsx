@@ -18,7 +18,7 @@ import {
   useScraperStopped,
 } from "@/lib/client";
 import { useT } from "@/lib/lang";
-import type { ImportStatus, RoomView } from "@/lib/types";
+import type { Friend, ImportStatus, RoomView } from "@/lib/types";
 import { Board, CastButton, Loading, PlayerName, Podium, RoomMissing } from "@/components/game";
 import { JoinPicker } from "@/components/player";
 import { Dock, TurnControls, type Act, type ViewProps } from "@/components/turn-controls";
@@ -60,6 +60,42 @@ const ImportBadge = ({ status, onRetry }: ImportBadgeProps) => {
   );
 };
 
+interface RemoveButtonProps {
+  room: RoomView;
+  id: string;
+  disabled: boolean;
+  onRemove: () => void;
+}
+
+const RemoveButton = ({ room, id, disabled, onRemove }: RemoveButtonProps) => {
+  const t = useT();
+  const name = nameOf(room, id);
+  return room.claimed.includes(id) ? (
+    <AlertDialog>
+      <AlertDialogTrigger render={<Button variant="ghost" size="icon-xl" aria-label={t.remove(name)} disabled={disabled} />}>
+        <Trash2 />
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t.removeNow(name)}</AlertDialogTitle>{" "}
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel size="lg" className="h-11">
+            {t.cancel}
+          </AlertDialogCancel>
+          <AlertDialogAction variant="destructive" size="lg" className="h-11" onClick={onRemove}>
+            {t.removeAction}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  ) : (
+    <Button variant="ghost" size="icon-xl" aria-label={t.remove(name)} disabled={disabled} onClick={onRemove}>
+      <Trash2 />
+    </Button>
+  );
+};
+
 interface LobbyProps extends ViewProps {
   adminKey: string;
   playerId: string | null;
@@ -73,18 +109,26 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [profileUrl, setProfileUrl] = useState("");
+  const [pending, setPending] = useState<RoomView["players"]>([]);
 
+  const shown = { ...room, players: [...room.players, ...pending.filter((p) => !room.players.some((q) => q.id === p.id))] };
   const query = search.trim();
   const matches = searchByName(
-    friends.filter((f) => !room.players.some((p) => p.id === f.id)),
+    friends.filter((f) => !shown.players.some((p) => p.id === f.id)),
     query,
   );
-  const importing = isImporting(room);
+  const importing = isImporting(shown);
   const importingPlayer = room.players.some((p) => p.importStatus === "importing");
   const command = scrapeCommand(room.code, adminKey);
   const stopped = useScraperStopped(room, loaded);
   const add = (name: string, url: string) =>
     act("addPlayer", { name, profileUrl: url }).then((ok) => ok && [setSearch(""), setProfileUrl("")]);
+  const pick = (f: Friend) => {
+    const player = { id: f.id, name: f.name, profileUrl: profileUrlOf(f.id), photoUrl: f.photoUrl, importStatus: "pending" as const };
+    setSearch("");
+    setPending((list) => [...list, player]);
+    act("addPlayer", { name: f.name, profileUrl: player.profileUrl }).then(() => setPending((list) => list.filter((p) => p !== player)));
+  };
 
   return (
     <>
@@ -107,9 +151,9 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
       <FriendSearch
         items={matches}
         value={null}
-        onValueChange={(f) => f && add(f.name, profileUrlOf(f.id))}
+        onValueChange={(f) => f && pick(f)}
         inputValue={search}
-        onInputValueChange={(value, { reason }) => reason !== "input-clear" && setSearch(value)}
+        onInputValueChange={(value, { reason }) => !["input-clear", "item-press"].includes(reason) && setSearch(value)}
         open={open && matches.length > 0}
         onOpenChange={(next, { reason }) => reason !== "item-press" && setOpen(next)}
         autoHighlight
@@ -136,13 +180,13 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
           </Button>
         </form>
       )}
-      {room.players.length > 0 && (
+      {shown.players.length > 0 && (
         <Table className="text-base">
           <TableBody>
-            {room.players.map((p) => (
+            {shown.players.map((p) => (
               <TableRow key={p.id}>
                 <TableCell className="w-full max-w-0 truncate font-medium">
-                  <PlayerName room={room} id={p.id} />
+                  <PlayerName room={shown} id={p.id} />
                 </TableCell>
                 <TableCell>
                   <div className="flex justify-center">
@@ -150,14 +194,12 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
                   </div>
                 </TableCell>
                 <TableCell className="w-12 p-0">
-                  <Button
-                    variant="ghost"
-                    size="icon-xl"
-                    aria-label={t.remove(nameOf(room, p.id))}
-                    onClick={() => act("removePlayer", { id: p.id }).then((ok) => ok && p.id === playerId && onSelfRemoved())}
-                  >
-                    <Trash2 />
-                  </Button>
+                  <RemoveButton
+                    room={shown}
+                    id={p.id}
+                    disabled={!room.players.some((q) => q.id === p.id)}
+                    onRemove={() => act("removePlayer", { id: p.id }).then((ok) => ok && p.id === playerId && onSelfRemoved())}
+                  />
                 </TableCell>
               </TableRow>
             ))}
@@ -165,9 +207,9 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
         </Table>
       )}
       <Dock>
-        <Button size="xl" onClick={() => act("start")} disabled={room.players.length < 3 || importing || busy}>
-          {room.players.length < 3
-            ? t.addMore(3 - room.players.length)
+        <Button size="xl" onClick={() => act("start")} disabled={shown.players.length < 3 || importing || busy}>
+          {shown.players.length < 3
+            ? t.addMore(3 - shown.players.length)
             : importing
               ? !room.scraperRunning
                 ? t.waitingScraper
