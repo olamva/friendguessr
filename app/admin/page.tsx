@@ -208,7 +208,9 @@ const MasterKeyForm = ({ error, onSave }: MasterKeyFormProps) => {
           {t.logIn}
         </Button>
       </form>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <p role="alert" className="min-h-5 text-sm text-destructive">
+        {error}
+      </p>
     </main>
   );
 };
