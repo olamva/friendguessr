@@ -133,7 +133,12 @@ const Reveal = ({ room, voterId }: VoteProps) => {
           <Icon className="size-16" strokeWidth={3} />
         </span>
         <h1 className="text-5xl font-black tracking-tight">{title}</h1>
-        {points > 0 && <span className="rounded-full bg-black/20 px-4 py-1.5 text-xl font-bold tabular-nums">+{points} poeng</span>}
+        <span
+          className={cn("rounded-full bg-black/20 px-4 py-1.5 text-xl font-bold tabular-nums", !points && "invisible")}
+          aria-hidden={!points}
+        >
+          +{points} poeng
+        </span>
       </div>
     </div>
   );
