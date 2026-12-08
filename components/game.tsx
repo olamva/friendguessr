@@ -10,7 +10,7 @@ import { hasPhoto } from "@/lib/facebook";
 import { places as placesOf, rank } from "@/lib/game";
 import { useT } from "@/lib/lang";
 import type { RoomView } from "@/lib/types";
-import { Avatar, AvatarFallback, AvatarGroup, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -259,23 +259,25 @@ interface MissingVotersProps {
 export const MissingVoters = ({ room, className }: MissingVotersProps) => {
   const missing = voterIds(room).filter((id) => !room.voted.includes(id));
   if (!missing.length) return null;
+  const crowded = missing.length > 3;
   return (
-    <div className={cn("flex animate-in flex-wrap items-center gap-x-6 gap-y-3 text-muted-foreground fade-in", className)}>
-      <Hourglass className="hourglass size-[1em]" />
-      {missing.length > 3 ? (
-        <AvatarGroup className="flex-wrap -space-x-[0.4em] gap-y-[0.25em] *:data-[slot=avatar]:ring-[0.1em]">
+    <div className={cn("flex animate-in items-center gap-x-6 gap-y-3 text-muted-foreground fade-in", !crowded && "flex-wrap", className)}>
+      <Hourglass className="hourglass size-[1em] shrink-0" />
+      {crowded ? (
+        <div className="flex min-w-0">
           {missing.map((id) => {
             const player = room.players.find((p) => p.id === id);
             return (
-              <Person
-                key={id}
-                name={player?.name}
-                photoUrl={player?.photoUrl}
-                className="size-[1.5em] [&_[data-slot=avatar-fallback]]:text-[0.5em]"
-              />
+              <span key={id} className="w-[1.1em] min-w-0 last:w-[1.5em] last:shrink-0">
+                <Person
+                  name={player?.name}
+                  photoUrl={player?.photoUrl}
+                  className="size-[1.5em] ring-[0.1em] ring-background [&_[data-slot=avatar-fallback]]:text-[0.5em]"
+                />
+              </span>
             );
           })}
-        </AvatarGroup>
+        </div>
       ) : (
         missing.map((id) => <PlayerName key={id} room={room} id={id} />)
       )}
