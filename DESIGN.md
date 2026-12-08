@@ -24,11 +24,11 @@ The host QR code opens the admin page on the phone of the host and carries the a
 
 ## Friend data import
 
-1. Run `pnpm scrape login`. A browser opens with a persistent profile in `.fb-profile/`. Log in to Facebook by hand. The profile folder holds your session, so `.gitignore` must contain it.
+1. Run `pnpm scrape login`. A browser opens with a persistent profile in `.fb-profile/`. Log in to Facebook by hand. The profile folder holds your session, so `.gitignore` must contain it. All other scraper runs use a headless browser, so no window opens.
 2. Run the scrape command that the screen shows. The script reads your own friend list. It uploads your list and each saved list in `.fb-cache/` as one list. The web app uses this list for the player search. The script uploads the list again after each player import.
-3. Players join on their phones. Each player searches for their name and picks it. The admin can also add players on the admin page with the same search. When the search finds nobody, paste the profile URL of the player.
+3. Players join on their phones at any time before the game is finished. Each player searches for their name and picks it. The search matches each word of the query on its own, so "Elias Krumsvik" finds "Elias Langvatn Krumsvik". Only one phone can pick a name. The admin can also add players on the admin page with the same search. When the search finds nobody, paste the profile URL of the player.
 4. The script keeps running and reads the room. For each new player, it reads the friends page and the "Family and relationships" page, then uploads the result.
-5. The admin screen marks each player as `imported`, `hidden list` or `failed`. A player with a hidden list must share the list with you, or the game cannot use that player as the real friend.
+5. The admin screen marks each player as `imported`, `hidden list` or `failed`. Tap a `hidden list` or `failed` mark to import the player again. A player with a hidden list must share the list with you, or the game cannot use that player as the real friend.
 
 The script authenticates with the room admin key in `ROOM_ADMIN_KEY`. Put the value in `.env.local`, which `.gitignore` must contain.
 
@@ -47,8 +47,8 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 ## Matchmaking
 
-- One round gives each player at least one turn on stage.
-- Shuffle the players and pair them. Avoid pairs that played together in earlier rounds.
+- At the start, the server makes turns that give each player at least one turn on stage. A player who joins during the game gets a turn with a partner who already played, after the planned turns.
+- Shuffle the players and pair them. Avoid pairs that played together before.
 - With an odd count, one player talks twice with a new partner. The player with the fewest extra turns gets the next extra turn.
 - In each turn, pick the real friend from the two players. Balance it so each player is the real friend about half of the time.
 - If no candidate passes the filter, swap the roles of the two players. If that also fails, pick a new pair.
@@ -57,23 +57,23 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 1. **Intro** — The screen and the phones show the two players who present now. The photo stays hidden. The admin shows the photo.
 2. **Vote** — The admin shows the photo. This also opens the vote. The screen shows the two players and the photo of the mystery person. The name stays hidden until the reveal. The players talk. All players not on stage vote on their phones. A voter selects a player, then confirms. The server keeps the first confirmed vote and rejects each later vote. The phone hides the choice until the voter shows it. The screen shows no vote count.
-3. **Manual votes** — The admin page lists the voters who did not vote yet. The admin can vote for them. A manual vote replaces the phone vote of that voter.
+3. **Manual votes** — The admin page lists the voters who did not vote yet. The admin taps the pencil next to a voter to vote for them. A manual vote replaces the phone vote of that voter. Two minutes after the vote opens, the screen shows the voters who did not vote yet in the bottom-left corner.
 4. **Reveal** — The admin closes the vote. The screen shows the real friend, the vote split and the points.
+5. **Podium** — The screen and the phones show the top 3 players on a podium. The admin picks "Fortsett" for the next turn or "Vis sluttresultat" to finish. When each player has been on stage, "Vis sluttresultat" is the only choice.
 
 ## Scoring
 
 - A player on stage gets 1 point for each vote they receive.
 - A voter gets 1 point for each correct guess.
 
-## Rounds and leaderboard
+## Final result
 
-- A game has 1 round by default.
-- After each round, the screen shows the leaderboard. The admin then picks "Neste runde" or "Avslutt".
-- "Neste runde" adds one more round.
+- After "Vis sluttresultat", the screen and the phones show the podium and the full leaderboard.
+- "Spill igjen" starts a new game with the same players. "Nye spillere" starts a new game with no players.
 
 ## Tiebreaker
 
-- After "Finish", run a tiebreaker only when a tie changes places 1, 2 or 3.
+- After "Vis sluttresultat", run a tiebreaker only when a tie changes places 1, 2 or 3.
 - Two tied players play one duel. A new mystery person is a friend of one of them. The player with the most votes takes the higher place.
 - Three or more tied players play one turn together. The mystery person is a friend of only one of them. The most-voted player takes the highest open place. Repeat for the players that are still tied.
 - If a tiebreaker vote is also a tie, play again with a new mystery person.
@@ -83,14 +83,15 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 | Key                          | Type | Content                                   |
 | ---------------------------- | ---- | ----------------------------------------- |
-| `room:{code}`                | JSON | Settings, players, rounds, turns, phase   |
+| `room:{code}`                | JSON | Settings, players, turns, phase           |
 | `friends:me`                 | JSON | Host friend list for player search        |
 | `friends:player:{playerId}`  | JSON | Friend list and family list of one player |
 | `room:{code}:votes:{turnId}` | Hash | `voterId → playerId`                      |
 | `room:{code}:joins`          | Hash | `playerId → { name, profileUrl, at }`     |
 | `room:{code}:photos`         | Hash | `playerId → photoUrl`                     |
+| `room:{code}:claims`         | Hash | `playerId → deviceId`                     |
 
-Only the admin writes `room:{code}`. Phones write only the votes hash and the joins hash. A phone that joins adds a field to the joins hash. The server merges the joins hash into the player list each time it loads the room, so a join and an admin action do not overwrite each other. When the admin removes a player, the server deletes the player from both. The scraper writes the photos hash when a friend list arrives, because players get their photos from the friend lists of others. So there are no write conflicts.
+Only the admin writes `room:{code}`. Phones write only the votes hash, the joins hash and the claims hash. A phone claims a name when it joins or votes. The server rejects a join or a vote for a name that another phone claimed. "Bytt" releases the claim. A phone that joins adds a field to the joins hash. The server merges the joins hash into the player list each time it loads the room, so a join and an admin action do not overwrite each other. When the admin removes a player, the server deletes the player from both. The scraper writes the photos hash when a friend list arrives, because players get their photos from the friend lists of others. So there are no write conflicts.
 
 ## Environment variables
 

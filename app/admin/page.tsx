@@ -43,16 +43,10 @@ const TURN_LABEL: Record<TurnStatus, string> = {
   revealed: "Avslørt",
 };
 
-const gameDetail = (game: MasterGame) => {
-  if (game.phase === "playing") {
-    const step = game.turnStatus ? TURN_LABEL[game.turnStatus] : undefined;
-    if (game.tiebreak) return step;
-    const progress = `Runde ${game.round}, ${game.turnNumber}/${game.turnsInRound}`;
-    return step ? `${progress} · ${step}` : progress;
-  }
-  if (game.phase === "leaderboard" || (game.phase === "finished" && game.round > 0)) return `Runde ${game.round}`;
-  return undefined;
-};
+const gameDetail = (game: MasterGame) =>
+  game.phase === "playing"
+    ? [!game.tiebreak && `Tur ${game.turnNumber}`, game.turnStatus && TURN_LABEL[game.turnStatus]].filter(Boolean).join(" · ")
+    : undefined;
 
 interface GamesTableProps {
   games: MasterGame[];
@@ -78,9 +72,7 @@ const GamesTable = ({ games, deletingCode, onDelete }: GamesTableProps) => (
             <TableCell className="pl-0 font-mono font-bold tracking-widest">{game.code}</TableCell>
             <TableCell className="whitespace-normal">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <Badge variant={PHASE_VARIANT[game.phase]}>
-                  {game.tiebreak && game.phase === "playing" ? "Omspill" : PHASE_LABEL[game.phase]}
-                </Badge>
+                <Badge variant={PHASE_VARIANT[game.phase]}>{PHASE_LABEL[game.phase]}</Badge>
                 {detail && <span className="text-xs text-muted-foreground sm:text-sm">{detail}</span>}
               </div>
             </TableCell>

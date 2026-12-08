@@ -24,12 +24,12 @@ export type TurnStatus = "intro" | "voting" | "revealed";
 
 export interface Turn {
   id: string;
-  round: number;
   tiebreak: boolean;
   speakers: string[];
   ownerId: string;
   mystery: Friend;
   status: TurnStatus;
+  votingAt?: number;
   manualVotes: Record<string, string>;
   votes: Record<string, string>;
 }
@@ -40,7 +40,6 @@ export interface Room {
   code: string;
   adminKey: string;
   phase: Phase;
-  round: number;
   players: Player[];
   turns: Turn[];
   current: number;
@@ -53,14 +52,13 @@ export type PublicTurn = Omit<Turn, "ownerId" | "manualVotes" | "mystery"> & { o
 export interface RoomView {
   code: string;
   phase: Phase;
-  round: number;
   players: (Player & { importStatus: ImportStatus })[];
+  claimed: string[];
+  more: boolean;
   scraperRunning: boolean;
   friendsVersion: number;
   hostOnline: boolean;
   turn?: PublicTurn;
-  turnNumber: number;
-  turnsInRound: number;
   voted: string[];
   points: Record<string, number>;
   ranking: string[];
@@ -72,11 +70,9 @@ export interface MasterGame {
   code: string;
   adminKey: string;
   phase: Phase;
-  round: number;
   turnStatus?: TurnStatus;
   tiebreak?: boolean;
   turnNumber: number;
-  turnsInRound: number;
   playerCount: number;
   importedCount: number;
   hostOnline: boolean;

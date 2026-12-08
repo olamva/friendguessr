@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { places, publicTurn, rank, scoreboard, tiedGroup } from "./game";
+import { places, publicTurn, rank, scoreboard, tiedGroup, unplayed } from "./game";
 import { store } from "./store";
 import type {
   Friend,
@@ -24,6 +24,7 @@ export const keys = {
   photos: (code: string) => `room:${code}:photos`,
   votes: (code: string, turnId: string) => `room:${code}:votes:${turnId}`,
   joins: (code: string) => `room:${code}:joins`,
+  claims: (code: string) => `room:${code}:claims`,
   mac: "scraper:mac",
 };
 
@@ -66,6 +67,9 @@ export const loadData = async (room: Room): Promise<Record<string, FriendData | 
     ),
   );
 
+export const readyPlayers = (room: Room, imports: Record<string, string>, data: Record<string, FriendData | undefined>) =>
+  room.players.filter((p) => imports[p.id] || data[p.id]);
+
 export const fillPhotos = async (room: Room) => {
   if (room.players.every((p) => p.photoUrl)) return;
   const mine = JSON.parse((await store.get(keys.me())) ?? "[]") as Friend[];
@@ -77,6 +81,14 @@ export const fillPhotos = async (room: Room) => {
 export const sharePhotos = async (room: Room) => {
   await fillPhotos(room);
   await Promise.all(room.players.flatMap((p) => (p.photoUrl ? [store.hset(keys.photos(room.code), p.id, p.photoUrl)] : [])));
+};
+
+export const claim = async (code: string, id: string, device?: string) =>
+  !!device && ((await store.hsetnx(keys.claims(code), id, device)) || (await store.hgetall(keys.claims(code)))[id] === device);
+
+const turnNumber = (room: Room) => {
+  const turn = room.turns[room.current];
+  return turn && !turn.tiebreak ? room.turns.filter((t) => !t.tiebreak).indexOf(turn) + 1 : 0;
 };
 
 export const currentVotes = async (room: Room) => {
@@ -98,24 +110,23 @@ interface ScraperSession {
 const roomScrapers = () => (globalThis as { roomScrapers?: Map<string, Set<ScraperSession>> }).roomScrapers;
 
 export const view = async (room: Room): Promise<RoomView> => {
-  const [imports, votes, me, photos, data, mac] = await Promise.all([
+  const [imports, votes, me, photos, data, mac, claims] = await Promise.all([
     store.hgetall(keys.imports(room.code)),
     currentVotes(room),
     store.get(keys.me()),
     store.hgetall(keys.photos(room.code)),
     loadData(room),
     store.get(keys.mac),
+    store.hgetall(keys.claims(room.code)),
   ]);
   const active = roomScrapers()?.get(room.code);
   const scraperRunning = !!active?.size || (!!process.env.MAC_SSH && mac === "up");
   const turn = room.turns[room.current];
-  const roundTurns = room.turns.filter((t) => t.round === turn?.round && !t.tiebreak);
   const points = scoreboard(room.turns);
   const ids = room.players.map((p) => p.id);
   return {
     code: room.code,
     phase: room.phase,
-    round: room.round,
     players: room.players.map((p) => ({
       ...p,
       photoUrl: p.photoUrl ?? photos[p.id] ?? data[p.id]?.photoUrl,
@@ -123,12 +134,17 @@ export const view = async (room: Room): Promise<RoomView> => {
         (imports[p.id] as ImportStatus) ??
         (data[p.id] ? "imported" : active && [...active].some((s) => s.current === p.id) ? "importing" : "pending"),
     })),
+    claimed: Object.keys(claims),
+    more:
+      room.current < room.turns.length - 1 ||
+      unplayed(
+        readyPlayers(room, imports, data).map((p) => p.id),
+        room.turns,
+      ).length > 0,
     scraperRunning,
     friendsVersion: me?.length ?? 0,
     hostOnline: !!(globalThis as { roomHosts?: Map<string, number> }).roomHosts?.get(room.code),
     turn: turn && publicTurn(turn),
-    turnNumber: turn && !turn.tiebreak ? roundTurns.indexOf(turn) + 1 : 0,
-    turnsInRound: roundTurns.length,
     voted: Object.keys(votes),
     points,
     ranking: rank(ids, points, room.tiebreakPoints),
@@ -214,16 +230,13 @@ export const masterOverview = async (): Promise<MasterOverview> => {
     const nonIdle = room.phase !== "lobby" || room.players.length > 0 || hostOnline || scraperRunning;
     if (!nonIdle) continue;
     const turn = room.turns[room.current];
-    const roundTurns = room.turns.filter((t) => t.round === turn?.round && !t.tiebreak);
     games.push({
       code,
       adminKey: room.adminKey,
       phase: room.phase,
-      round: room.round,
       turnStatus: turn?.status,
       tiebreak: turn?.tiebreak,
-      turnNumber: turn && !turn.tiebreak ? roundTurns.indexOf(turn) + 1 : 0,
-      turnsInRound: roundTurns.length,
+      turnNumber: turnNumber(room),
       playerCount: room.players.length,
       importedCount: room.players.filter((p) => imports[p.id] === "imported" || importedIds.has(p.id)).length,
       hostOnline,

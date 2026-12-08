@@ -1,15 +1,15 @@
 "use client";
 
-import { Check, Eye, EyeOff, Mic, Trophy, X } from "lucide-react";
+import { Check, Eye, EyeOff, Mic, X } from "lucide-react";
 import { use, useEffect, useState } from "react";
 import { cn } from "cn";
 import { profileUrlOf } from "@/lib/facebook";
-import { post, saved, useRoom } from "@/lib/client";
+import { deviceId, post, saved, useRoom } from "@/lib/client";
 import type { Friend, RoomView } from "@/lib/types";
-import { BallotDrop, Board, CastButton, StackingShapes, Person, PlayerName, Presenters, roundLabel, voteCounts } from "@/components/game";
+import { BallotDrop, Board, CastButton, Person, PlayerName, Podium, Presenters, StackingShapes, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 
@@ -19,7 +19,8 @@ interface JoinProps {
 }
 
 const Join = ({ room, onJoin }: JoinProps) => {
-  const open = room.phase === "lobby" || room.phase === "leaderboard";
+  const open = room.phase !== "finished";
+  const free = room.players.filter((p) => !room.claimed.includes(p.id));
   const [search, setSearch] = useState("");
   const [found, setFound] = useState<{ query: string; people: Friend[] }>();
   const [listOpen, setListOpen] = useState(false);
@@ -44,7 +45,7 @@ const Join = ({ room, onJoin }: JoinProps) => {
   const join = async (name: string, url: string) => {
     setPending(true);
     try {
-      const { voterId } = await post<{ voterId: string }>(`/api/rooms/${room.code}/join`, { name, profileUrl: url });
+      const { voterId } = await post<{ voterId: string }>(`/api/rooms/${room.code}/join`, { name, profileUrl: url, device: deviceId() });
       onJoin(voterId);
     } catch (err) {
       setError((err as Error).message);
@@ -58,7 +59,6 @@ const Join = ({ room, onJoin }: JoinProps) => {
         <Card>
           <CardHeader>
             <CardTitle className="text-xl">Bli med</CardTitle>
-            <CardDescription>Søk etter navnet ditt.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <Combobox
@@ -113,15 +113,22 @@ const Join = ({ room, onJoin }: JoinProps) => {
                 </div>
               </form>
             )}
-            {error && <p className="text-sm text-destructive">{error}</p>}
           </CardContent>
         </Card>
       )}
-      {room.players.length > 0 && (
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {free.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-sm text-muted-foreground">{open ? "Allerede lagt til? Velg navnet ditt." : "Hvem er du?"}</h2>
-          {room.players.map((p) => (
-            <Button key={p.id} variant="outline" size="xl" className="h-14 justify-start text-base" onClick={() => onJoin(p.id)}>
+          {free.map((p) => (
+            <Button
+              key={p.id}
+              variant="outline"
+              size="xl"
+              className="h-14 justify-start text-base"
+              disabled={pending}
+              onClick={() => join(p.name, p.profileUrl)}
+            >
               <PlayerName room={room} id={p.id} />
             </Button>
           ))}
@@ -155,21 +162,11 @@ interface OnStageProps {
 }
 
 const OnStage = ({ room, voterId }: OnStageProps) => {
-  const turn = room.turn!;
-  const rival = turn.speakers.find((id) => id !== voterId)!;
+  const rival = room.turn!.speakers.find((id) => id !== voterId)!;
   return (
     <div className="flex flex-1 animate-in flex-col items-center justify-center gap-8 text-center fade-in">
-      {turn.status === "voting" ? (
-        <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-40 [&_[data-slot=avatar-fallback]]:text-5xl" />
-      ) : (
-        <Mic className="size-12" />
-      )}
-      <div className="flex flex-col gap-2">
-        <h1 className="text-5xl font-semibold tracking-tight">Din tur!</h1>
-        <p className="text-muted-foreground">
-          {turn.status === "voting" ? "Overbevis de andre om at du kjenner personen." : "Gå frem til TV-en."}
-        </p>
-      </div>
+      <Mic className="size-12" />
+      <h1 className="text-5xl font-semibold tracking-tight">Din tur!</h1>
       <Badge variant="secondary" className="h-9 px-3 text-sm">
         Mot <PlayerName room={room} id={rival} />
       </Badge>
@@ -197,7 +194,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
       const res = await fetch(`/api/rooms/${room.code}/vote`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ voterId, choice: selected }),
+        body: JSON.stringify({ voterId, choice: selected, device: deviceId() }),
       });
       if (res.ok) [saved.set(`vote:${turn.id}`, selected!), setChoice(selected!)];
       if (res.ok || res.status === 409) setLocked(true);
@@ -211,7 +208,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
 
   if (locked || choice || room.voted.includes(voterId))
     return (
-      <Waiting visual={<BallotDrop />} title="Stemmen er levert" text="Venter på de andre.">
+      <Waiting visual={<BallotDrop />} title="Stemmen er levert">
         {choice && (
           <div className="flex w-full flex-col items-center gap-3">
             <div className={cn("flex h-12 items-center text-lg font-medium", !shown && "invisible")}>
@@ -312,11 +309,7 @@ const Turn = ({ room, voterId }: VoteProps) => {
   if (turn.speakers.includes(voterId)) return <OnStage room={room} voterId={voterId} />;
   if (turn.status === "voting") return <Vote room={room} voterId={voterId} />;
   return (
-    <div className="flex flex-1 animate-in flex-col justify-center gap-8 text-center fade-in">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Neste på scenen</h1>
-        <p className="text-muted-foreground">Gjør deg klar til å stemme.</p>
-      </div>
+    <div className="flex flex-1 flex-col justify-center">
       <Presenters room={room} className="text-2xl" />
     </div>
   );
@@ -336,8 +329,11 @@ const PlayPage = ({ params }: PlayPageProps) => {
   if (!room) return <main className="grid min-h-dvh place-items-center text-muted-foreground">{error ?? "…"}</main>;
 
   const join = (id: string | null) => [saved.set(`voter:${code}`, id), setVoterId(id)];
+  const leave = () => [
+    fetch(`/api/rooms/${code}/join`, { method: "DELETE", body: JSON.stringify({ id: voterId, device: deviceId() }) }),
+    join(null),
+  ];
   const known = voterId && room.players.some((p) => p.id === voterId);
-  const champion = room.ranking[0];
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -346,11 +342,9 @@ const PlayPage = ({ params }: PlayPageProps) => {
         <CastButton code={room.code} />
         {known && (
           <div className="flex min-w-0 items-center gap-1">
-            <span className="truncate font-medium">
-              <PlayerName room={room} id={voterId} />
-            </span>
+            <PlayerName room={room} id={voterId} className="font-medium" />
             {room.phase !== "playing" && (
-              <Button variant="ghost" size="lg" className="h-11 text-muted-foreground" onClick={() => join(null)}>
+              <Button variant="ghost" size="lg" className="h-11 text-base text-muted-foreground" onClick={leave}>
                 Bytt
               </Button>
             )}
@@ -365,18 +359,9 @@ const PlayPage = ({ params }: PlayPageProps) => {
       ) : room.phase === "playing" && room.turn ? (
         <Turn key={room.turn.id} room={room} voterId={voterId} />
       ) : (
-        <div className="flex flex-col gap-6 pt-2">
-          {room.phase === "finished" && champion && (
-            <div className="flex flex-col items-center gap-3 py-4 text-center">
-              <Trophy className="size-10" />
-              <span className="text-3xl font-semibold tracking-tight">
-                <PlayerName room={room} id={champion} />
-              </span>
-              <span className="text-muted-foreground">{champion === voterId ? "Du vant!" : "Vinneren"}</span>
-            </div>
-          )}
-          {room.phase === "leaderboard" && <h1 className="text-center text-2xl font-semibold tracking-tight">Etter runde {room.round}</h1>}
-          <Board room={room} highlight={voterId} className="text-lg" />
+        <div className="flex flex-col gap-6 pt-6">
+          <Podium room={room} highlight={voterId} className="text-lg" />
+          {room.phase === "finished" && <Board room={room} highlight={voterId} className="text-lg" />}
         </div>
       )}
     </main>

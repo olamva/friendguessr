@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { profileId } from "@/lib/facebook";
-import { buildRound, buildTiebreak, scoreboard, tiebreakWinner, tiedGroup } from "@/lib/game";
-import { adminRoom, currentVotes, fail, fillPhotos, keys, loadData, saveRoom, view, wakeMac } from "@/lib/server";
+import { buildTiebreak, buildTurns, scoreboard, tiebreakWinner, tiedGroup, unplayed } from "@/lib/game";
+import { adminRoom, currentVotes, fail, fillPhotos, keys, loadData, readyPlayers, saveRoom, view, wakeMac } from "@/lib/server";
 import { store } from "@/lib/store";
 import type { Room } from "@/lib/types";
 
@@ -19,14 +19,31 @@ const startTiebreakOrFinish = async (room: Room) => {
   const ids = room.players.map((p) => p.id);
   const group = tiedGroup(ids, scoreboard(room.turns), room.tiebreakPoints);
   if (!group) return void (room.phase = "finished");
-  room.turns.push(buildTiebreak(group, room.players, await loadData(room), room.turns, room.round, undefined, room.usedMysteries));
+  room.turns.push(buildTiebreak(group, room.players, await loadData(room), room.turns, undefined, room.usedMysteries));
   room.current = room.turns.length - 1;
   room.phase = "playing";
 };
 
+const addTurns = async (room: Room) => {
+  const [imports, data] = await Promise.all([store.hgetall(keys.imports(room.code)), loadData(room)]);
+  const ready = readyPlayers(room, imports, data);
+  const pending = room.players.filter((p) => !ready.includes(p));
+  if (room.phase === "lobby" && pending.length)
+    throw new Error(
+      `Importer vennelistene først. Kjør skraperkommandoen fra storskjermen. Ikke importert: ${pending.map((p) => p.name).join(", ")}.`,
+    );
+  const speakers = unplayed(
+    ready.map((p) => p.id),
+    room.turns,
+  );
+  if (!speakers.length) throw new Error("Alle har vært på scenen. Vis sluttresultatet.");
+  room.current = room.turns.length;
+  room.turns.push(...buildTurns(ready, data, room.turns, undefined, room.usedMysteries, speakers));
+};
+
 const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> = {
   addPlayer: (room, { name, profileUrl }) => {
-    if (room.phase !== "lobby" && room.phase !== "leaderboard") throw new Error("Legg til spillere mellom rundene.");
+    if (room.phase === "finished") throw new Error("Spillet er ferdig.");
     const id = profileUrl && profileId(profileUrl);
     if (!name?.trim() || !id) throw new Error("Oppgi et navn og en gyldig Facebook-profillenke.");
     if (room.players.some((p) => p.id === id)) throw new Error("Spilleren er allerede med.");
@@ -35,24 +52,22 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
   removePlayer: async (room, { id }) => {
     if (room.phase !== "lobby") throw new Error("Fjern spillere før spillet starter.");
     room.players = room.players.filter((p) => p.id !== id);
-    await store.hdel(keys.joins(room.code), id);
+    await Promise.all([store.hdel(keys.joins(room.code), id), store.hdel(keys.claims(room.code), id)]);
   },
-  startRound: async (room) => {
-    if (room.phase !== "lobby" && room.phase !== "leaderboard") throw new Error("Fullfør runden først.");
-    const [imports, data] = await Promise.all([store.hgetall(keys.imports(room.code)), loadData(room)]);
-    const pending = room.players.filter((p) => !imports[p.id] && !data[p.id]).map((p) => p.name);
-    if (pending.length)
-      throw new Error(`Importer vennelistene først. Kjør skraperkommandoen fra storskjermen. Ikke importert: ${pending.join(", ")}.`);
-    const turns = buildRound(room.players, data, room.turns, room.round + 1, undefined, room.usedMysteries);
-    room.round += 1;
-    room.current = room.turns.length;
-    room.turns.push(...turns);
+  retryImport: async (room, { id }) => {
+    if (!id) throw new Error("Velg en spiller.");
+    await store.hdel(keys.imports(room.code), id);
+  },
+  start: async (room) => {
+    if (room.phase !== "lobby") throw new Error("Spillet er allerede i gang.");
+    await addTurns(room);
     room.phase = "playing";
   },
   showPhoto: (room) => {
     const turn = room.turns[room.current];
     if (!turn || turn.status === "voting" || turn.status === "revealed") throw new Error("Bildet vises allerede.");
     turn.status = "voting";
+    turn.votingAt = Date.now();
   },
   setVote: (room, { voterId, choice }) => {
     const turn = room.turns[room.current];
@@ -70,38 +85,40 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
   next: async (room) => {
     const turn = room.turns[room.current];
     if (turn?.status !== "revealed") throw new Error("Vis svaret først.");
-    if (turn.tiebreak) {
-      const winner = tiebreakWinner(turn);
-      const left =
-        tiedGroup(
-          room.players.map((p) => p.id),
-          scoreboard(room.turns),
-          room.tiebreakPoints,
-        )?.length ?? 2;
-      for (const loser of winner ? turn.speakers.filter((id) => id !== winner) : [])
-        room.tiebreakPoints[loser] = (room.tiebreakPoints[loser] ?? 0) - (left - 1);
-      return startTiebreakOrFinish(room);
-    }
+    if (!turn.tiebreak) return void (room.phase = "leaderboard");
+    const winner = tiebreakWinner(turn);
+    const left =
+      tiedGroup(
+        room.players.map((p) => p.id),
+        scoreboard(room.turns),
+        room.tiebreakPoints,
+      )?.length ?? 2;
+    for (const loser of winner ? turn.speakers.filter((id) => id !== winner) : [])
+      room.tiebreakPoints[loser] = (room.tiebreakPoints[loser] ?? 0) - (left - 1);
+    return startTiebreakOrFinish(room);
+  },
+  continue: async (room) => {
+    if (room.phase !== "leaderboard") throw new Error("Vis svaret først.");
     if (room.current < room.turns.length - 1) room.current += 1;
-    else room.phase = "leaderboard";
+    else await addTurns(room);
+    room.phase = "playing";
   },
   finish: (room) => {
-    if (room.phase !== "leaderboard") throw new Error("Fullfør runden først.");
+    if (room.phase !== "leaderboard") throw new Error("Vis svaret først.");
     return startTiebreakOrFinish(room);
   },
   end: (room) => void (room.phase = "finished"),
   newGame: async (room, { keepPlayers }) => {
     if (room.phase !== "finished") throw new Error("Avslutt spillet først.");
-    if (!keepPlayers) await store.hdel(keys.joins(room.code));
+    if (!keepPlayers) await Promise.all([store.hdel(keys.joins(room.code)), store.hdel(keys.claims(room.code))]);
     const usedMysteries = [...(room.usedMysteries ?? []), ...room.turns.map((t) => t.mystery.id)];
     Object.assign(room, {
       phase: "lobby",
-      round: 0,
+      players: keepPlayers ? room.players : [],
       turns: [],
       current: 0,
       tiebreakPoints: {},
       usedMysteries,
-      players: keepPlayers ? room.players : [],
     });
   },
 };
@@ -119,6 +136,6 @@ export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[c
   }
   await fillPhotos(room);
   await saveRoom(room);
-  if (body.action === "addPlayer") wakeMac();
+  if (body.action === "addPlayer" || body.action === "retryImport") wakeMac();
   return NextResponse.json(await view(room));
 };

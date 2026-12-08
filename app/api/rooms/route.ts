@@ -16,7 +16,7 @@ export const POST = async () => {
   do code = Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join("");
   while (await loadRoom(code));
   const adminKey = crypto.randomUUID();
-  await saveRoom({ code, adminKey, phase: "lobby", round: 0, players: [], turns: [], current: 0, tiebreakPoints: {} });
+  await saveRoom({ code, adminKey, phase: "lobby", players: [], turns: [], current: 0, tiebreakPoints: {} });
   wakeMac();
   return NextResponse.json({ code, adminKey });
 };

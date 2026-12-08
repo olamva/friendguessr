@@ -63,9 +63,8 @@ export const pickMystery = (
   return pickOne(fresh.length ? fresh : pool, rand);
 };
 
-const newTurn = (round: number, tiebreak: boolean, speakers: string[], ownerId: string, mystery: Friend): Turn => ({
+const newTurn = (tiebreak: boolean, speakers: string[], ownerId: string, mystery: Friend): Turn => ({
   id: crypto.randomUUID(),
-  round,
   tiebreak,
   speakers,
   ownerId,
@@ -77,13 +76,15 @@ const newTurn = (round: number, tiebreak: boolean, speakers: string[], ownerId: 
 
 const pairKey = (a: string, b: string) => [a, b].sort().join("|");
 
-export const buildRound = (
+export const unplayed = (ids: string[], turns: Turn[]) => ids.filter((id) => !turns.some((t) => !t.tiebreak && t.speakers.includes(id)));
+
+export const buildTurns = (
   players: Player[],
   data: DataMap,
   history: Turn[],
-  round: number,
   rand: Rand = Math.random,
   exclude: string[] = [],
+  speakers = players.map((p) => p.id),
 ): Turn[] => {
   if (players.length < 3) throw new Error("Legg til minst tre spillere.");
   const played = history.filter((t) => !t.tiebreak);
@@ -109,7 +110,7 @@ export const buildRound = (
         .find((m) => m.mystery);
       if (!made?.mystery) return undefined;
       used.add(made.mystery.id);
-      turns.push(newTurn(round, false, shuffle(pair, rand), made.ownerId, made.mystery));
+      turns.push(newTurn(false, shuffle(pair, rand), made.ownerId, made.mystery));
     }
     return turns;
   };
@@ -117,14 +118,11 @@ export const buildRound = (
   let best: Turn[] | undefined;
   let bestRepeats = Infinity;
   for (let attempt = 0; attempt < 200 && bestRepeats > 0; attempt++) {
-    const order = shuffle(
-      players.map((p) => p.id),
-      rand,
-    );
+    const order = shuffle(speakers, rand);
     const pairs: string[][] = [];
     for (let i = 0; i + 1 < order.length; i += 2) pairs.push([order[i], order[i + 1]]);
     if (order.length % 2) {
-      const rest = order.slice(0, -1);
+      const rest = players.map((p) => p.id).filter((id) => id !== order.at(-1));
       const fewest = Math.min(...rest.map((id) => talks[id] ?? 0));
       pairs.push([
         order[order.length - 1],
@@ -148,7 +146,6 @@ export const buildTiebreak = (
   players: Player[],
   data: DataMap,
   history: Turn[],
-  round: number,
   rand: Rand = Math.random,
   exclude: string[] = [],
 ): Turn => {
@@ -164,10 +161,10 @@ export const buildTiebreak = (
         used,
         rand,
       );
-      if (mystery) return newTurn(round, true, shuffle(pair, rand), ownerId, mystery);
+      if (mystery) return newTurn(true, shuffle(pair, rand), ownerId, mystery);
     }
   }
-  throw new Error("Fant ingen gyldig mysterieperson for omspillet.");
+  throw new Error("Fant ingen gyldig mysterieperson for å avgjøre uavgjort.");
 };
 
 export const scoreboard = (turns: Turn[]) => {

@@ -1,12 +1,12 @@
 "use client";
 
-import { Check, Copy, Smartphone, Trophy } from "lucide-react";
+import { Check, Copy, Hourglass, Smartphone } from "lucide-react";
 import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { nameOf, scraperStopped, useAdminKey, useFriends, useRoom } from "@/lib/client";
+import { nameOf, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { RoomView } from "@/lib/types";
-import { Board, Hop, Person, PlayerName, Presenters, Qr, roundLabel, voteCounts } from "@/components/game";
+import { Board, Hop, Person, PlayerName, Podium, Presenters, Qr, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -102,12 +102,7 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
         </CardContent>
       </Card>
       <section className="flex min-w-0 flex-col gap-16">
-        <div className="flex flex-col gap-3">
-          <h1 className="text-[4.5em] font-semibold tracking-tight">Hvem kjenner du?</h1>
-          <p className="text-[1.875em] text-muted-foreground">
-            {count ? `${count} ${count === 1 ? "spiller" : "spillere"} er med. Skann koden for å bli med.` : "Skann koden for å bli med."}
-          </p>
-        </div>
+        <h1 className="text-[4.5em] font-semibold tracking-tight">Hvem kjenner du?</h1>
         {count ? (
           <div className="flex flex-col gap-12">
             {rows.map((row, r) => (
@@ -145,9 +140,21 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
   );
 };
 
+const useAfter = (at: number | undefined, ms: number) => {
+  const [due, setDue] = useState(false);
+  useEffect(() => {
+    if (!at) return;
+    const timer = setTimeout(() => setDue(true), at + ms - Date.now());
+    return () => clearTimeout(timer);
+  }, [at, ms]);
+  return due;
+};
+
 const Turn = ({ room }: ViewProps) => {
   const turn = room.turn!;
   const revealed = turn.status === "revealed";
+  const late = useAfter(turn.votingAt, 120_000);
+  const missing = voterIds(room).filter((id) => !room.voted.includes(id));
   const counts = voteCounts(turn.votes);
   const speaker = (id: string) => {
     const player = room.players.find((p) => p.id === id);
@@ -178,30 +185,17 @@ const Turn = ({ room }: ViewProps) => {
       {speaker(turn.speakers[0])}
       <div key={turn.id} className="flex animate-in flex-col items-center gap-8 duration-500 fade-in">
         <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-120 [&_[data-slot=avatar-fallback]]:text-[6em]" />
-        {revealed ? (
-          <h1 className="max-w-120 text-center text-[3.75em] font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>
-        ) : (
-          <p className="text-[1.875em] text-muted-foreground">Stem på mobilen</p>
-        )}
+        {revealed && <h1 className="max-w-120 text-center text-[3.75em] font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>}
       </div>
       {speaker(turn.speakers[1])}
-    </div>
-  );
-};
-
-const Champion = ({ room }: ViewProps) => {
-  const champion = room.ranking[0];
-  return (
-    <div className="flex flex-1 items-center justify-center gap-24">
-      {champion && (
-        <div className="flex animate-in flex-col items-center gap-6 duration-500 fade-in zoom-in-95">
-          <Trophy className="size-24" />
-          <div className="text-[6em] font-semibold tracking-tight">
-            <PlayerName room={room} id={champion} />
-          </div>
+      {!revealed && late && missing.length > 0 && (
+        <div className="fixed bottom-12 left-12 flex max-w-[50vw] animate-in flex-wrap items-center gap-x-6 gap-y-3 text-[1.875em] text-muted-foreground fade-in">
+          <Hourglass className="hourglass size-[1em]" />
+          {missing.map((id) => (
+            <PlayerName key={id} room={room} id={id} />
+          ))}
         </div>
       )}
-      <Board room={room} className="w-full max-w-192 text-[2.25em] [&_td]:px-4 [&_td]:py-4" />
     </div>
   );
 };
@@ -219,10 +213,7 @@ const PresentPage = ({ params }: PresentPageProps) => {
     <main className="flex min-h-dvh flex-col gap-8 p-12 text-[length:var(--u)] [--radius:calc(var(--u)*0.625)] [--spacing:calc(var(--u)*0.25)] [--u:clamp(8px,min(0.85vw,1.5dvh),32px)]">
       {room.phase !== "lobby" && (
         <header className="flex h-12 items-center gap-6 text-[1.5em] text-muted-foreground">
-          <span className="flex-1">
-            {room.phase === "playing" && room.turn && roundLabel(room)}
-            {room.phase === "leaderboard" && `Runde ${room.round}`}
-          </span>
+          <span className="flex-1" />
           <span className="font-mono font-semibold tracking-widest">{room.code}</span>
           {adminKey && (
             <Button variant="outline" size="xl" nativeButton={false} render={<a href={`/admin/${room.code}`} />}>
@@ -238,14 +229,19 @@ const PresentPage = ({ params }: PresentPageProps) => {
         (room.turn.status === "intro" ? (
           <Presenters room={room} className="mx-auto w-full max-w-288 flex-1 justify-center text-[4.5em]" />
         ) : (
-          <Turn room={room} />
+          <Turn key={room.turn.id} room={room} />
         ))}
       {room.phase === "leaderboard" && (
         <div className="flex flex-1 items-center justify-center">
-          <Board room={room} className="w-full max-w-192 text-[2.25em] [&_td]:px-4 [&_td]:py-4" />
+          <Podium room={room} className="w-full max-w-240 text-[3em]" />
         </div>
       )}
-      {room.phase === "finished" && <Champion room={room} />}
+      {room.phase === "finished" && (
+        <div className="flex flex-1 items-center justify-center gap-24">
+          <Podium room={room} className="w-full max-w-200 text-[2.5em]" />
+          <Board room={room} className="w-full max-w-160 text-[2em] [&_td]:px-4 [&_td]:py-3" />
+        </div>
+      )}
     </main>
   );
 };

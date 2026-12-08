@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deleteRoom, keys, loadRoom, masterAuthError, masterOverview, saveRoom, view } from "./server";
+import { claim, deleteRoom, keys, loadRoom, masterAuthError, masterOverview, saveRoom, view } from "./server";
 import { store } from "./store";
 import type { Room } from "./types";
 
@@ -7,7 +7,6 @@ const makeRoom = (code: string, overrides: Partial<Room> = {}): Room => ({
   code,
   adminKey: `key-${code}`,
   phase: "lobby",
-  round: 0,
   players: [],
   turns: [],
   current: 0,
@@ -73,12 +72,10 @@ describe("masterOverview and deleteRoom", () => {
     await track(
       makeRoom("PLAY", {
         phase: "playing",
-        round: 1,
         players: [{ id: "ola", name: "Ola Nordmann", profileUrl: "https://fb/ola" }],
         turns: [
           {
             id: "t1",
-            round: 1,
             tiebreak: false,
             speakers: ["ola", "kari"],
             ownerId: "ola",
@@ -91,7 +88,7 @@ describe("masterOverview and deleteRoom", () => {
       }),
     );
 
-    await track(makeRoom("DONE", { phase: "finished", round: 2 }));
+    await track(makeRoom("DONE", { phase: "finished" }));
 
     const overview = await masterOverview();
     expect(overview.games.map((g) => g.code)).toEqual(["PLAY", "SCRP", "HOST", "DONE"]);
@@ -100,7 +97,6 @@ describe("masterOverview and deleteRoom", () => {
       phase: "playing",
       turnStatus: "voting",
       turnNumber: 1,
-      turnsInRound: 1,
       adminKey: "key-PLAY",
     });
     expect(overview.games[1]).toMatchObject({ code: "SCRP", scraperRunning: true });
@@ -227,5 +223,15 @@ describe("store.hsetnx", () => {
     expect(await store.hsetnx("votes", "kari", "ola")).toBe(true);
     expect(await store.hsetnx("votes", "kari", "per")).toBe(false);
     expect(await store.hgetall("votes")).toEqual({ kari: "ola" });
+  });
+});
+
+describe("claim", () => {
+  it("lets only the first phone pick a name, and lets that phone pick it again", async () => {
+    await track(withHost("CLAM"));
+    expect(await claim("CLAM", "ola", "phone-a")).toBe(true);
+    expect(await claim("CLAM", "ola", "phone-b")).toBe(false);
+    expect(await claim("CLAM", "ola", "phone-a")).toBe(true);
+    expect((await view((await loadRoom("CLAM"))!)).claimed).toEqual(["ola"]);
   });
 });

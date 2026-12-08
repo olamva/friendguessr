@@ -11,9 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 
-export const roundLabel = (room: RoomView) =>
-  room.turn?.tiebreak ? "Omspill" : `Runde ${room.turn?.round} · Tur ${room.turnNumber} av ${room.turnsInRound}`;
-
 export const voteCounts = (votes: Record<string, string>) =>
   Object.values(votes).reduce<Record<string, number>>((acc, id) => ({ ...acc, [id]: (acc[id] ?? 0) + 1 }), {});
 
@@ -104,7 +101,7 @@ export const BallotDrop = () => (
       <span className="h-1 w-full rounded-full bg-primary-foreground/25" />
       <span className="h-1 w-2/3 rounded-full bg-primary-foreground/25" />
     </div>
-    <div className="ballot-box absolute inset-x-0 bottom-0 h-[4.5rem] rounded-xl border bg-card">
+    <div className="ballot-box absolute inset-x-0 bottom-0 z-10 h-[4.5rem] rounded-xl border bg-card">
       <span className="absolute -top-px left-1/2 h-1.5 w-16 -translate-x-1/2 rounded-full bg-background" />
     </div>
   </div>
@@ -434,3 +431,33 @@ export const Board = ({ room, highlight, className }: BoardProps) => (
     </CardContent>
   </Card>
 );
+
+const STEP: Record<number, string> = { 1: "h-[5em]", 2: "h-[3.5em]", 3: "h-[2.25em]" };
+
+export const Podium = ({ room, highlight, className }: BoardProps) => {
+  const [first, second, third] = room.ranking;
+  return (
+    <div className={cn("grid grid-cols-3 items-end gap-[0.5em] text-center", className)}>
+      {[second, first, third].map((id, i) => {
+        if (!id) return <div key={i} />;
+        const player = room.players.find((p) => p.id === id);
+        return (
+          <div key={id} className="flex min-w-0 animate-in flex-col items-center gap-[0.4em] duration-500 fade-in slide-in-from-bottom-4">
+            <Person name={player?.name} photoUrl={player?.photoUrl} className="size-[3em] [&_[data-slot=avatar-fallback]]:text-[1em]" />
+            <span className="max-w-full truncate font-semibold tracking-tight">{nameOf(room, id)}</span>
+            <span className="text-muted-foreground tabular-nums">{room.points[id] ?? 0} poeng</span>
+            <div
+              className={cn(
+                "flex w-full justify-center rounded-t-[0.5em] bg-card pt-[0.25em] text-[1.5em] font-semibold tabular-nums",
+                STEP[room.places[id]] ?? STEP[3],
+                id === highlight && "bg-secondary",
+              )}
+            >
+              {room.places[id]}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
