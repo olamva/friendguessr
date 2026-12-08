@@ -59,9 +59,9 @@ const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
           <div className="flex items-center gap-5">
             {origin && <Qr url={`${origin}/admin/${room.code}#${adminKey}`} className="size-28" />}
             <div className="flex flex-col items-start gap-3">
-              <span className="text-[1.125em] font-medium">Led spillet fra mobilen</span>
+              <span className="text-[1.125em] font-medium">Host spillet fra mobilen</span>
               <Button variant="outline" size="lg" nativeButton={false} render={<a href={`/admin/${room.code}`} />}>
-                <Smartphone /> Led herfra
+                <Smartphone /> Host herfra
               </Button>
             </div>
           </div>
@@ -244,7 +244,7 @@ const PresentPage = ({ params }: PresentPageProps) => {
           <span className="font-mono font-semibold tracking-widest">{room.code}</span>
           {adminKey && (
             <Button variant="outline" size="xl" nativeButton={false} render={<a href={`/admin/${room.code}`} />}>
-              <Smartphone /> Vert
+              <Smartphone /> Host
             </Button>
           )}
         </header>
