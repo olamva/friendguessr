@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium, type BrowserContext } from "playwright";
+import WebSocket from "ws";
 import { parseProfileLinks, profileId, profilePage, withoutPages, type RawLink } from "../lib/facebook";
 import type { Friend, ImportStatus, RoomView } from "../lib/types";
 
@@ -12,6 +13,7 @@ const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 
 const roomFlag = flag("--room")?.toUpperCase();
 const force = args.includes("--force");
 const appUrl = (flag("--url") ?? process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+const wsUrl = appUrl.replace(/^http/, "ws");
 const keyFlag = flag("--key") ?? process.env.ROOM_ADMIN_KEY ?? "";
 
 const wait = (min: number, max: number) => new Promise((resolve) => setTimeout(resolve, min + Math.random() * (max - min)));
@@ -61,16 +63,6 @@ const upload = async (
   if (!res.ok) throw new Error(`Upload failed with ${res.status}: ${await res.text()}`);
 };
 
-let active: { target: Target; current?: string } | undefined;
-const beat = async () =>
-  active &&
-  fetch(`${appUrl}/api/rooms/${active.target.code}/import`, {
-    method: "PATCH",
-    headers: { "content-type": "application/json", "x-admin-key": active.target.adminKey },
-    body: JSON.stringify({ current: active.current }),
-  }).catch(() => undefined);
-setInterval(beat, 5000).unref();
-
 let context: BrowserContext | undefined;
 const browser = async () => (context ??= await openBrowser());
 
@@ -111,30 +103,106 @@ const me = async (target: Target) => {
   console.log(`Uploaded ${friends.length} people from all saved friend lists.`);
 };
 
-const roomView = async (code: string) => {
-  const res = await fetch(`${appUrl}/api/rooms/${code}`).catch(() => undefined);
-  if (res?.status === 404) throw new Error(`Room ${code} does not exist. Create a room and run the command it shows.`);
-  return res?.ok ? ((await res.json()) as RoomView) : undefined;
-};
+const openRoom = (code: string) =>
+  new Promise<{ ws: WebSocket; view: RoomView }>((resolve, reject) => {
+    const ws = new WebSocket(`${wsUrl}/api/rooms/${code}/ws`);
+    const done = (error: Error) => {
+      ws.removeAllListeners();
+      ws.on("error", () => {});
+      ws.terminate();
+      reject(error);
+    };
+    ws.once("error", done);
+    ws.once("close", () => done(new Error(`Disconnected from room ${code}.`)));
+    ws.once("message", (raw) => {
+      const body = JSON.parse(String(raw)) as RoomView & { error?: string };
+      if (body.error) return done(new Error(`Room ${code} does not exist. Create a room and run the command it shows.`));
+      ws.removeAllListeners("error");
+      ws.removeAllListeners("close");
+      ws.on("error", () => {});
+      resolve({ ws, view: body });
+    });
+  });
 
 const tried = new Set<string>();
+const nextPlayer = (code: string, view?: RoomView) =>
+  view?.players.find((p) => !tried.has(`${code}:${p.id}`) && (force || p.importStatus === "pending" || p.importStatus === "failed"));
+
 const importRoom = async (target: Target) => {
-  const view = await roomView(target.code);
-  if (!view) return false;
-  if (!view.friendsVersion) await me(target);
-  const todo = view.players.filter(
-    (p) => !tried.has(`${target.code}:${p.id}`) && (force || p.importStatus === "pending" || p.importStatus === "failed"),
-  );
-  for (const player of todo) [tried.add(`${target.code}:${player.id}`), await importPlayer(target, player)];
-  return todo.length > 0;
+  const opened = await openRoom(target.code).catch((error: Error) => {
+    if (error.message.includes("does not exist")) throw error;
+    return undefined;
+  });
+  if (!opened) return false;
+  const { ws, view } = opened;
+  let latest = view;
+  ws.on("message", (raw) => {
+    const body = JSON.parse(String(raw)) as RoomView & { error?: string };
+    if (!body.error) latest = body;
+  });
+  const setCurrent = (current?: string) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ key: target.adminKey, current }));
+  try {
+    let imported = false;
+    if (!latest.friendsVersion) {
+      setCurrent();
+      await me(target);
+    }
+    for (let player = nextPlayer(target.code, latest); player; player = nextPlayer(target.code, latest)) {
+      imported = true;
+      tried.add(`${target.code}:${player.id}`);
+      await importPlayer(target, player, setCurrent);
+    }
+    return imported;
+  } finally {
+    ws.close();
+  }
 };
 
 const watch = async (target: Target) => {
-  active = { target };
-  await beat();
-  await me(target);
-  console.log("Watching the room. New players are imported automatically. Press Ctrl+C to stop.");
-  for (; ; await wait(3000, 3000)) await importRoom(target);
+  let ws: WebSocket | undefined;
+  let current: string | undefined;
+  let latest: RoomView | undefined;
+  let running = false;
+  let initialized = false;
+  const notify = () => ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ key: target.adminKey, current }));
+  const drain = async () => {
+    if (running) return;
+    running = true;
+    try {
+      if (!initialized) {
+        await me(target);
+        initialized = true;
+        console.log("Watching the room. New players are imported automatically. Press Ctrl+C to stop.");
+      }
+      for (let player = nextPlayer(target.code, latest); player; player = nextPlayer(target.code, latest)) {
+        tried.add(`${target.code}:${player.id}`);
+        await importPlayer(target, player, (id) => [(current = id), notify()]);
+      }
+    } finally {
+      running = false;
+    }
+  };
+  const connect = () => {
+    const socket = new WebSocket(`${wsUrl}/api/rooms/${target.code}/ws`);
+    ws = socket;
+    socket.on("open", notify);
+    socket.on("message", (raw) => {
+      const body = JSON.parse(String(raw)) as RoomView & { error?: string };
+      if (body.error) {
+        console.error(`Room ${target.code} does not exist. Create a room and run the command it shows.`);
+        process.exit(1);
+      }
+      latest = body;
+      void drain().catch((error: Error) => {
+        console.error(error.message);
+        process.exit(1);
+      });
+    });
+    socket.on("error", () => {});
+    socket.on("close", () => setTimeout(connect, 1000));
+  };
+  connect();
+  await new Promise(() => {});
 };
 
 const importAll = async () => {
@@ -155,9 +223,8 @@ const pending = async () => {
   }
 };
 
-const importPlayer = async (target: Target, player: RoomView["players"][number]) => {
-  active = { target, current: player.id };
-  await beat();
+const importPlayer = async (target: Target, player: RoomView["players"][number], setCurrent: (id?: string) => void) => {
+  setCurrent(player.id);
   try {
     const scraped = await cached(player.id, async () => {
       const friends = parseProfileLinks((await collect(await browser(), profilePage(player.profileUrl, "friends"))).links, player.id);
@@ -174,8 +241,7 @@ const importPlayer = async (target: Target, player: RoomView["players"][number])
     console.error(`${player.name}: failed. ${(error as Error).message}`);
     await upload(target, { playerId: player.id, status: "failed", friends: [], family: [] }).catch(() => undefined);
   }
-  active = { target };
-  await beat();
+  setCurrent(undefined);
   await me(target).catch(() => undefined);
 };
 
