@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { use, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { nameMatches, profileUrlOf } from "@/lib/facebook";
+import { fullPhoto, nameMatches, profileUrlOf } from "@/lib/facebook";
 import {
   castVote,
   isImporting,
@@ -252,7 +252,11 @@ const TurnControls = ({ room, act, busy, playerId }: TurnControlsProps) => {
             <Mic className="size-4" /> Din tur
           </Badge>
         )}
-        <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-36 [&_[data-slot=avatar-fallback]]:text-4xl" />
+        <Person
+          name={turn.mystery.name}
+          photoUrl={fullPhoto(turn.mystery.photoUrl)}
+          className="size-36 [&_[data-slot=avatar-fallback]]:text-4xl"
+        />
         {turn.mystery.name && <h2 className="text-center text-2xl font-extrabold tracking-tight">{turn.mystery.name}</h2>}
       </div>
       {canVote && !hasVoted ? (

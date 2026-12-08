@@ -6,6 +6,7 @@ import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { nameOf, saved, scrapeCommand, useAdminKey, useFriends, useRoom, useScraperStopped, voterIds } from "@/lib/client";
+import { fullPhoto } from "@/lib/facebook";
 import type { RoomView } from "@/lib/types";
 import { Board, Hop, Person, PlayerName, Podium, Presenters, Qr, voteCounts } from "@/components/game";
 import { AvatarGroup } from "@/components/ui/avatar";
@@ -185,7 +186,11 @@ const Turn = ({ room }: ViewProps) => {
     <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-16">
       {speaker(turn.speakers[0])}
       <div key={turn.id} className="flex animate-in flex-col items-center gap-8 duration-500 fade-in">
-        <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-120 [&_[data-slot=avatar-fallback]]:text-[6em]" />
+        <Person
+          name={turn.mystery.name}
+          photoUrl={fullPhoto(turn.mystery.photoUrl)}
+          className="size-120 [&_[data-slot=avatar-fallback]]:text-[6em]"
+        />
         {revealed && <h1 className="max-w-120 text-center text-[3.75em] font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>}
       </div>
       {speaker(turn.speakers[1])}

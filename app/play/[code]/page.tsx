@@ -4,6 +4,7 @@ import { Check, Eye, EyeOff, Monitor } from "lucide-react";
 import { use, useState } from "react";
 import { cn } from "cn";
 import { castVote, saved, usePlayer, useRoom } from "@/lib/client";
+import { fullPhoto } from "@/lib/facebook";
 import type { RoomView } from "@/lib/types";
 import { BallotDrop, Board, CastButton, Person, PlayerName, Podium, Presenters, StackingShapes, voteCounts } from "@/components/game";
 import { JoinPicker, OnStage, OutcomeBadge } from "@/components/player";
@@ -83,7 +84,11 @@ const Vote = ({ room, voterId }: VoteProps) => {
   return (
     <div className="flex flex-1 animate-in flex-col gap-6 fade-in">
       <div className="flex flex-col items-center gap-4 pt-2 text-center">
-        <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-40 [&_[data-slot=avatar-fallback]]:text-5xl" />
+        <Person
+          name={turn.mystery.name}
+          photoUrl={fullPhoto(turn.mystery.photoUrl)}
+          className="size-40 [&_[data-slot=avatar-fallback]]:text-5xl"
+        />
         <h1 className="text-xl font-semibold tracking-tight">Hvem kjenner personen?</h1>
       </div>
       <div className="mt-auto flex flex-col gap-3">
@@ -115,7 +120,11 @@ const Reveal = ({ room, voterId }: VoteProps) => {
   return (
     <div className="flex flex-1 animate-in flex-col items-center justify-center gap-8 text-center fade-in">
       <div className="flex flex-col items-center gap-4">
-        <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-32 [&_[data-slot=avatar-fallback]]:text-4xl" />
+        <Person
+          name={turn.mystery.name}
+          photoUrl={fullPhoto(turn.mystery.photoUrl)}
+          className="size-32 [&_[data-slot=avatar-fallback]]:text-4xl"
+        />
         <h1 className="text-2xl font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>
       </div>
       <Card className="w-full">
