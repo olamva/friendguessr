@@ -6,7 +6,7 @@ import { cn } from "cn";
 import { profileUrlOf } from "@/lib/facebook";
 import { post, saved, useRoom } from "@/lib/client";
 import type { Friend, RoomView } from "@/lib/types";
-import { BallotDrop, Board, StackingShapes, Person, PlayerName, Presenters, roundLabel, voteCounts } from "@/components/game";
+import { BallotDrop, Board, CastButton, StackingShapes, Person, PlayerName, Presenters, roundLabel, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -348,8 +348,9 @@ const PlayPage = ({ params }: PlayPageProps) => {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <header className="flex h-12 items-center justify-between gap-2">
-        <span className="font-mono text-lg font-semibold tracking-widest text-muted-foreground">{room.code}</span>
+      <header className="flex h-12 items-center gap-2">
+        <span className="flex-1 font-mono text-lg font-semibold tracking-widest text-muted-foreground">{room.code}</span>
+        <CastButton code={room.code} />
         {known && (
           <div className="flex min-w-0 items-center gap-1">
             <span className="truncate font-medium">
