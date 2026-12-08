@@ -1,142 +1,14 @@
 "use client";
 
-import { Check, Eye, EyeOff, Mic, X } from "lucide-react";
-import { use, useEffect, useState } from "react";
+import { Check, Eye, EyeOff, Monitor } from "lucide-react";
+import { use, useState } from "react";
 import { cn } from "cn";
-import { profileUrlOf } from "@/lib/facebook";
-import { deviceId, post, saved, useRoom } from "@/lib/client";
-import type { Friend, RoomView } from "@/lib/types";
+import { castVote, saved, usePlayer, useRoom } from "@/lib/client";
+import type { RoomView } from "@/lib/types";
 import { BallotDrop, Board, CastButton, Person, PlayerName, Podium, Presenters, StackingShapes, voteCounts } from "@/components/game";
-import { Badge } from "@/components/ui/badge";
+import { JoinPicker, OnStage, OutcomeBadge } from "@/components/player";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
-import { Input } from "@/components/ui/input";
-
-interface JoinProps {
-  room: RoomView;
-  onJoin: (voterId: string) => void;
-}
-
-const Join = ({ room, onJoin }: JoinProps) => {
-  const open = room.phase !== "finished";
-  const free = room.players.filter((p) => !room.claimed.includes(p.id));
-  const [search, setSearch] = useState("");
-  const [found, setFound] = useState<{ query: string; people: Friend[] }>();
-  const [listOpen, setListOpen] = useState(false);
-  const [profileUrl, setProfileUrl] = useState("");
-  const [error, setError] = useState<string>();
-  const [pending, setPending] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    fetch(`/api/rooms/${room.code}/people?q=${encodeURIComponent(search)}`)
-      .then((r) => r.json())
-      .then(
-        (people: Friend[]) => live && setFound({ query: search, people }),
-        () => {},
-      );
-    return () => void (live = false);
-  }, [room.code, search]);
-
-  const matches = found?.people ?? [];
-  const notFound = search.trim().length > 1 && found?.query === search && !matches.length;
-
-  const join = async (name: string, url: string) => {
-    setPending(true);
-    try {
-      const { voterId } = await post<{ voterId: string }>(`/api/rooms/${room.code}/join`, { name, profileUrl: url, device: deviceId() });
-      onJoin(voterId);
-    } catch (err) {
-      setError((err as Error).message);
-      setPending(false);
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-8 pt-2">
-      {open && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xl">Bli med</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <Combobox
-              items={matches}
-              filter={null}
-              itemToStringLabel={(f: Friend) => f.name}
-              value={null}
-              onValueChange={(f: Friend | null) => f && join(f.name, profileUrlOf(f.id))}
-              inputValue={search}
-              onInputValueChange={(value, { reason }) => reason !== "input-clear" && [setSearch(value), setError(undefined)]}
-              open={listOpen && matches.length > 0}
-              onOpenChange={setListOpen}
-              autoHighlight
-            >
-              <ComboboxInput
-                className="h-12 [&_input]:text-base"
-                placeholder="Fornavn og etternavn"
-                autoComplete="name"
-                disabled={pending}
-                showTrigger={false}
-              />
-              <ComboboxContent>
-                <ComboboxList>
-                  {(f: Friend) => (
-                    <ComboboxItem key={f.id} value={f} className="min-h-12 text-base">
-                      <Person name={f.name} photoUrl={f.photoUrl} className="size-8" />
-                      {f.name}
-                    </ComboboxItem>
-                  )}
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
-            {notFound && (
-              <form className="flex flex-col gap-2" onSubmit={(e) => [e.preventDefault(), join(search.trim(), profileUrl)]}>
-                <label htmlFor="join-url" className="text-sm text-muted-foreground">
-                  Fant vi deg ikke? Lim inn lenken til Facebook-profilen din.
-                </label>
-                <div className="flex gap-2">
-                  <Input
-                    id="join-url"
-                    className="h-12 text-base"
-                    placeholder="facebook.com/navn"
-                    inputMode="url"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    value={profileUrl}
-                    onChange={(e) => setProfileUrl(e.target.value)}
-                  />
-                  <Button type="submit" size="xl" disabled={pending || !profileUrl.trim()}>
-                    Bli med
-                  </Button>
-                </div>
-              </form>
-            )}
-          </CardContent>
-        </Card>
-      )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      {free.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm text-muted-foreground">{open ? "Allerede lagt til? Velg navnet ditt." : "Hvem er du?"}</h2>
-          {free.map((p) => (
-            <Button
-              key={p.id}
-              variant="outline"
-              size="xl"
-              className="h-14 justify-start text-base"
-              disabled={pending}
-              onClick={() => join(p.name, p.profileUrl)}
-            >
-              <PlayerName room={room} id={p.id} />
-            </Button>
-          ))}
-        </section>
-      )}
-    </div>
-  );
-};
+import { Card, CardContent } from "@/components/ui/card";
 
 interface WaitingProps {
   visual: React.ReactNode;
@@ -156,24 +28,6 @@ const Waiting = ({ visual, title, text, children }: WaitingProps) => (
   </div>
 );
 
-interface OnStageProps {
-  room: RoomView;
-  voterId: string;
-}
-
-const OnStage = ({ room, voterId }: OnStageProps) => {
-  const rival = room.turn!.speakers.find((id) => id !== voterId)!;
-  return (
-    <div className="flex flex-1 animate-in flex-col items-center justify-center gap-8 text-center fade-in">
-      <Mic className="size-12" />
-      <h1 className="text-5xl font-semibold tracking-tight">Din tur!</h1>
-      <Badge variant="secondary" className="h-9 px-3 text-sm">
-        Mot <PlayerName room={room} id={rival} />
-      </Badge>
-    </div>
-  );
-};
-
 interface VoteProps {
   room: RoomView;
   voterId: string;
@@ -190,20 +44,10 @@ const Vote = ({ room, voterId }: VoteProps) => {
 
   const confirm = async () => {
     setPending(true);
-    try {
-      const res = await fetch(`/api/rooms/${room.code}/vote`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ voterId, choice: selected, device: deviceId() }),
-      });
-      if (res.ok) [saved.set(`vote:${turn.id}`, selected!), setChoice(selected!)];
-      if (res.ok || res.status === 409) setLocked(true);
-      else setError((await res.json()).error);
-    } catch {
-      setError("Mistet forbindelsen. Prøv igjen.");
-    } finally {
-      setPending(false);
-    }
+    const result = await castVote(room.code, turn.id, voterId, selected!);
+    if (result.ok) [result.choice && setChoice(result.choice), setLocked(true)];
+    else setError(result.error);
+    setPending(false);
   };
 
   if (locked || choice || room.voted.includes(voterId))
@@ -254,10 +98,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
 
 const Reveal = ({ room, voterId }: VoteProps) => {
   const turn = room.turn!;
-  const onStage = turn.speakers.includes(voterId);
-  const pick = turn.votes[voterId];
   const counts = voteCounts(turn.votes);
-  const received = counts[voterId] ?? 0;
   return (
     <div className="flex flex-1 animate-in flex-col items-center justify-center gap-8 text-center fade-in">
       <div className="flex flex-col items-center gap-4">
@@ -270,23 +111,7 @@ const Reveal = ({ room, voterId }: VoteProps) => {
           <span className="text-3xl font-semibold">
             <PlayerName room={room} id={turn.ownerId!} />
           </span>
-          {onStage ? (
-            <Badge variant="secondary" className="h-8 px-3 text-base">
-              Du fikk {received} {received === 1 ? "stemme" : "stemmer"}
-            </Badge>
-          ) : pick ? (
-            <Badge
-              variant={pick === turn.ownerId ? "default" : "destructive"}
-              className={cn("h-8 gap-1.5 px-3 text-base", pick === turn.ownerId && "bg-good text-black")}
-            >
-              {pick === turn.ownerId ? <Check /> : <X />}
-              {pick === turn.ownerId ? "Riktig, +1" : "Feil"}
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="h-8 px-3 text-base">
-              Ingen stemme
-            </Badge>
-          )}
+          <OutcomeBadge room={room} voterId={voterId} />
           <div className="flex w-full flex-col border-t pt-3 text-sm">
             {turn.speakers.map((id) => (
               <div key={id} className="flex items-center justify-between py-1">
@@ -322,27 +147,28 @@ interface PlayPageProps {
 const PlayPage = ({ params }: PlayPageProps) => {
   const { code } = use(params);
   const { room, error } = useRoom(code);
-  const [voterId, setVoterId] = useState<string | null>();
-  useEffect(() => setVoterId(saved.get(`voter:${code}`)), [code]);
+  const { ready, playerId, join, leave } = usePlayer(code, room);
 
-  if (voterId === undefined) return null;
+  if (!ready) return null;
   if (!room) return <main className="grid min-h-dvh place-items-center text-muted-foreground">{error ?? "…"}</main>;
-
-  const join = (id: string | null) => [saved.set(`voter:${code}`, id), setVoterId(id)];
-  const leave = () => [
-    fetch(`/api/rooms/${code}/join`, { method: "DELETE", body: JSON.stringify({ id: voterId, device: deviceId() }) }),
-    join(null),
-  ];
-  const known = voterId && room.players.some((p) => p.id === voterId);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <header className="flex h-12 items-center gap-2">
         <span className="flex-1 font-mono text-lg font-semibold tracking-widest text-muted-foreground">{room.code}</span>
+        <Button
+          variant="ghost"
+          size="lg"
+          className="hidden h-11 md:inline-flex"
+          nativeButton={false}
+          render={<a href={`/present/${room.code}`} />}
+        >
+          <Monitor /> TV-visning
+        </Button>
         <CastButton code={room.code} />
-        {known && (
+        {playerId && (
           <div className="flex min-w-0 items-center gap-1">
-            <PlayerName room={room} id={voterId} className="font-medium" />
+            <PlayerName room={room} id={playerId} className="font-medium" />
             {room.phase !== "playing" && (
               <Button variant="ghost" size="lg" className="h-11 text-base text-muted-foreground" onClick={leave}>
                 Bytt
@@ -352,16 +178,16 @@ const PlayPage = ({ params }: PlayPageProps) => {
         )}
       </header>
       {error && <p className="text-center text-sm text-destructive">{error}</p>}
-      {!known ? (
-        <Join room={room} onJoin={join} />
+      {!playerId ? (
+        <JoinPicker room={room} onJoin={join} card />
       ) : room.phase === "lobby" ? (
         <Waiting title="Du er med" visual={<StackingShapes />} />
       ) : room.phase === "playing" && room.turn ? (
-        <Turn key={room.turn.id} room={room} voterId={voterId} />
+        <Turn key={room.turn.id} room={room} voterId={playerId} />
       ) : (
         <div className="flex flex-col gap-6 pt-6">
-          <Podium room={room} highlight={voterId} className="text-lg" />
-          {room.phase === "finished" && <Board room={room} highlight={voterId} className="text-lg" />}
+          <Podium room={room} highlight={playerId} className="text-lg" />
+          {room.phase === "finished" && <Board room={room} highlight={playerId} className="text-lg" />}
         </div>
       )}
     </main>

@@ -135,4 +135,36 @@ export const nameOf = (room: Pick<RoomView, "players">, id: string) => {
   return shared ? `${firstName(name)} ${name.split(/\s+/).at(-1)![0]}.` : firstName(name);
 };
 
+export const scrapeCommand = (code: string, adminKey: string) => {
+  const url = ["localhost", "127.0.0.1"].includes(location.hostname) ? "" : ` --url ${location.origin}`;
+  return `pnpm scrape --room ${code} --key ${adminKey}${url}`;
+};
+
+export const usePlayer = (code: string, room?: RoomView) => {
+  const [voterId, setVoterId] = useState<string | null>();
+  useEffect(() => setVoterId(saved.get(`voter:${code}`)), [code]);
+  const join = (id: string | null) => [saved.set(`voter:${code}`, id), setVoterId(id)];
+  const leave = () => [
+    fetch(`/api/rooms/${code}/join`, { method: "DELETE", body: JSON.stringify({ id: voterId, device: deviceId() }) }),
+    join(null),
+  ];
+  const playerId = voterId && room?.players.some((p) => p.id === voterId) ? voterId : null;
+  return { ready: voterId !== undefined, playerId, join, leave };
+};
+
+export const castVote = async (code: string, turnId: string, voterId: string, choice: string) => {
+  try {
+    const res = await fetch(`/api/rooms/${code}/vote`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ voterId, choice, device: deviceId() }),
+    });
+    if (res.ok) saved.set(`vote:${turnId}`, choice);
+    if (res.ok || res.status === 409) return { ok: true as const, choice: res.ok ? choice : undefined };
+    return { ok: false as const, error: ((await res.json()) as { error?: string }).error ?? "Kunne ikke stemme." };
+  } catch {
+    return { ok: false as const, error: "Mistet forbindelsen. Prøv igjen." };
+  }
+};
+
 export const voterIds = (room: RoomView) => room.players.map((p) => p.id).filter((id) => !room.turn?.speakers.includes(id));
