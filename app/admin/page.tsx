@@ -251,13 +251,12 @@ const layout = (links: number[][], sizes: number[], width: number, height: numbe
 
 interface FriendGraphProps {
   players: MasterImportedPlayer[];
-  friendships: [string, string][];
+  friendships: [string, string, number][];
 }
 
 const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
   const [selected, setSelected] = useState<string>();
   const [hovered, setHovered] = useState<string>();
-  const [scaleBy, setScaleBy] = useState<"links" | "friends">("links");
   const [box, setBox] = useState<{ width: number; height: number }>();
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -269,16 +268,12 @@ const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
   }, []);
   const touches = (id: string) => friendships.some((pair) => pair.includes(selected!) && pair.includes(id));
   const count = (id: string) => friendships.filter((pair) => pair.includes(id)).length;
-  const maxLinks = Math.max(1, ...players.map((p) => count(p.id)));
   const maxFriends = Math.max(1, ...players.map((p) => p.friendCount));
-  const sizes = {
-    links: (p: MasterImportedPlayer) => 24 + 32 * Math.sqrt(count(p.id) / maxLinks),
-    friends: (p: MasterImportedPlayer) => 24 + 32 * Math.sqrt(p.friendCount / maxFriends),
-  };
-  const sizeOf = sizes[scaleBy];
+  const maxMutual = Math.max(1, ...friendships.map(([, , mutual]) => mutual));
+  const sizeOf = (p: MasterImportedPlayer) => 24 + 32 * Math.sqrt(p.friendCount / maxFriends);
   const sorted = players.toSorted((a, b) => a.id.localeCompare(b.id));
   const ids = sorted.map((p) => p.id);
-  const bounds = sorted.map((p) => Math.max(sizes.links(p), sizes.friends(p)));
+  const bounds = sorted.map(sizeOf);
   const pos = useMemo(() => {
     const index = new Map(ids.map((id, i) => [id, i]));
     const links = friendships.map(([a, b]) => [index.get(a)!, index.get(b)!]);
@@ -288,93 +283,81 @@ const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
   const card = players.find((p) => p.id === hovered);
   const cardPos = card && pos.get(card.id);
   return (
-    <div className="flex flex-col gap-2">
-      <ToggleGroup
-        variant="outline"
-        size="sm"
-        spacing={0}
-        value={[scaleBy]}
-        onValueChange={(v) => v[0] && setScaleBy(v[0] as typeof scaleBy)}
-        aria-label="Størrelse etter"
-      >
-        <ToggleGroupItem value="links">Koblinger</ToggleGroupItem>
-        <ToggleGroupItem value="friends">Venner</ToggleGroupItem>
-      </ToggleGroup>
-      <div
-        ref={panel}
-        className="relative aspect-square w-full rounded-lg border bg-card sm:aspect-[4/3]"
-        onClick={() => setSelected(undefined)}
-      >
-        <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-          {friendships.map(([a, b]) => (
-            <line
-              key={`${a}-${b}`}
-              x1={pos.get(a)?.x}
-              y1={pos.get(a)?.y}
-              x2={pos.get(b)?.x}
-              y2={pos.get(b)?.y}
-              vectorEffect="non-scaling-stroke"
-              className={cn(
-                "stroke-muted-foreground/40 transition-opacity",
-                selected && (a === selected || b === selected ? "stroke-primary stroke-2" : "opacity-10"),
-              )}
-            />
-          ))}
-        </svg>
-        {players
-          .filter((player) => pos.has(player.id))
-          .map((player) => {
-            const size = sizeOf(player);
-            return (
-              <button
-                key={player.id}
-                type="button"
-                className={cn(
-                  "absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 transition-opacity",
-                  selected && player.id !== selected && !touches(player.id) && "opacity-20",
-                )}
-                style={{ left: `${pos.get(player.id)?.x}%`, top: `${pos.get(player.id)?.y}%` }}
-                aria-pressed={selected === player.id}
-                onMouseEnter={() => setHovered(player.id)}
-                onMouseLeave={() => setHovered(undefined)}
-                onClick={(e) => [e.stopPropagation(), setSelected(selected === player.id ? undefined : player.id)]}
-              >
-                <div className="transition-[width,height]" style={{ width: size, height: size }}>
-                  <Person
-                    name={player.name}
-                    photoUrl={player.photoUrl}
-                    className={cn("size-full", selected === player.id && "ring-2 ring-primary")}
-                  />
-                </div>
-                <span className="w-full truncate text-center text-[10px] leading-tight sm:text-xs">{player.name}</span>
-              </button>
-            );
-          })}
-        {card && cardPos && (
-          <div
+    <div
+      ref={panel}
+      className="relative aspect-square w-full rounded-lg border bg-card sm:aspect-[4/3]"
+      onClick={() => setSelected(undefined)}
+    >
+      <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+        {friendships.map(([a, b, mutual]) => (
+          <line
+            key={`${a}-${b}`}
+            x1={pos.get(a)?.x}
+            y1={pos.get(a)?.y}
+            x2={pos.get(b)?.x}
+            y2={pos.get(b)?.y}
+            vectorEffect="non-scaling-stroke"
+            strokeWidth={0.5 + 3.5 * Math.sqrt(mutual / maxMutual)}
             className={cn(
-              "pointer-events-none absolute z-10 w-48 rounded-lg border bg-popover p-3 text-xs text-popover-foreground shadow-md",
-              cardPos.x > 50 && "-translate-x-full",
+              "stroke-muted-foreground/40 transition-opacity",
+              selected && (a === selected || b === selected ? "stroke-primary" : "opacity-10"),
             )}
-            style={{
-              left: `${cardPos.x}%`,
-              ...(cardPos.y > 50
-                ? { bottom: `calc(${100 - cardPos.y}% + ${sizeOf(card) / 2 + 6}px)` }
-                : { top: `calc(${cardPos.y}% + ${sizeOf(card) / 2 + 20}px)` }),
-            }}
-          >
-            <p className="mb-1.5 truncate text-sm font-medium">{card.name}</p>
-            <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 tabular-nums">
-              <dt className="text-muted-foreground">Venner</dt>
-              <dd className="text-right">{card.friendCount}</dd>
-              <dt className="text-muted-foreground">Familie</dt>
-              <dd className="text-right">{card.familyCount}</dd>
-              <dt className="text-muted-foreground">Koblinger</dt>
-              <dd className="text-right">{count(card.id)}</dd>
-            </dl>
-          </div>
-        )}
-      </div>
+          />
+        ))}
+      </svg>
+      {players
+        .filter((player) => pos.has(player.id))
+        .map((player) => {
+          const size = sizeOf(player);
+          return (
+            <button
+              key={player.id}
+              type="button"
+              className={cn(
+                "absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 transition-opacity",
+                selected && player.id !== selected && !touches(player.id) && "opacity-20",
+              )}
+              style={{ left: `${pos.get(player.id)?.x}%`, top: `${pos.get(player.id)?.y}%` }}
+              aria-pressed={selected === player.id}
+              onMouseEnter={() => setHovered(player.id)}
+              onMouseLeave={() => setHovered(undefined)}
+              onClick={(e) => [e.stopPropagation(), setSelected(selected === player.id ? undefined : player.id)]}
+            >
+              <div className="transition-[width,height]" style={{ width: size, height: size }}>
+                <Person
+                  name={player.name}
+                  photoUrl={player.photoUrl}
+                  className={cn("size-full", selected === player.id && "ring-2 ring-primary")}
+                />
+              </div>
+              <span className="w-full truncate text-center text-[10px] leading-tight sm:text-xs">{player.name}</span>
+            </button>
+          );
+        })}
+      {card && cardPos && (
+        <div
+          className={cn(
+            "pointer-events-none absolute z-10 w-48 rounded-lg border bg-popover p-3 text-xs text-popover-foreground shadow-md",
+            cardPos.x > 50 && "-translate-x-full",
+          )}
+          style={{
+            left: `${cardPos.x}%`,
+            ...(cardPos.y > 50
+              ? { bottom: `calc(${100 - cardPos.y}% + ${sizeOf(card) / 2 + 6}px)` }
+              : { top: `calc(${cardPos.y}% + ${sizeOf(card) / 2 + 20}px)` }),
+          }}
+        >
+          <p className="mb-1.5 truncate text-sm font-medium">{card.name}</p>
+          <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 tabular-nums">
+            <dt className="text-muted-foreground">Venner</dt>
+            <dd className="text-right">{card.friendCount}</dd>
+            <dt className="text-muted-foreground">Familie</dt>
+            <dd className="text-right">{card.familyCount}</dd>
+            <dt className="text-muted-foreground">Koblinger</dt>
+            <dd className="text-right">{count(card.id)}</dd>
+          </dl>
+        </div>
+      )}
     </div>
   );
 };

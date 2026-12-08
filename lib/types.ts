@@ -95,5 +95,5 @@ export interface MasterOverview {
   authRequired: boolean;
   games: MasterGame[];
   importedPlayers: MasterImportedPlayer[];
-  friendships: [string, string][];
+  friendships: [string, string, number][];
 }
