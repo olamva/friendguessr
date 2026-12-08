@@ -165,6 +165,7 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
   const bodies = useRef(new Map<string, Body>());
   const links = useRef<Link[]>([]);
   const delays = useRef(new Map<string, number>());
+  const intro = useRef(-Infinity);
   const view = useRef<View & { auto: boolean; goal?: View }>({ x: 0, y: 0, k: 1, auto: true });
   const heat = useRef({ alpha: 1, target: 0, frame: 0 });
   const gesture = useRef({ pointers: new Map<number, { x: number; y: number }>(), node: "", travel: 0, fling: { x: 0, y: 0, t: 0 } });
@@ -173,6 +174,8 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
   const maxMutual = Math.max(1, ...friendships.map(([, , mutual]) => mutual));
   const radius = new Map(players.map((p) => [p.id, 16 + 18 * Math.sqrt(p.friendCount / maxFriends)]));
   const shape = JSON.stringify([[...radius], friendships, mutuals]);
+
+  const elapsed = () => performance.now() - intro.current;
 
   const draw = () => {
     const { x, y, k } = view.current;
@@ -184,14 +187,18 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
       if (p) el.style.transform = `translate(${p.x}px, ${p.y}px)`;
     }
     for (const line of world.current!.querySelectorAll("line")) {
-      const [p, q] = [bodies.current.get(line.dataset.a!), bodies.current.get(line.dataset.b!)];
+      const ends = [line.dataset.a!, line.dataset.b!].sort((a, b) => delays.current.get(a)! - delays.current.get(b)!);
+      const [p, q] = ends.map((id) => bodies.current.get(id));
       if (!p || !q) continue;
+      const grow = 1 - (1 - Math.min(Math.max((elapsed() - delays.current.get(ends[1])! - 350) / 500, 0), 1)) ** 3;
       const [dx, dy] = [q.x - p.x, q.y - p.y];
       const d = Math.hypot(dx, dy) || 1;
-      line.setAttribute("x1", String(p.x + (dx * p.r) / d));
-      line.setAttribute("y1", String(p.y + (dy * p.r) / d));
-      line.setAttribute("x2", String(q.x - (dx * q.r) / d));
-      line.setAttribute("y2", String(q.y - (dy * q.r) / d));
+      const [x1, y1] = [p.x + (dx * p.r) / d, p.y + (dy * p.r) / d];
+      line.setAttribute("x1", String(x1));
+      line.setAttribute("y1", String(y1));
+      line.setAttribute("x2", String(x1 + (q.x - (dx * q.r) / d - x1) * grow));
+      line.setAttribute("y2", String(y1 + (q.y - (dy * q.r) / d - y1) * grow));
+      line.style.visibility = grow ? "" : "hidden";
     }
   };
 
@@ -199,7 +206,11 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
     const [h, v, el] = [heat.current, view.current, viewport.current];
     if (!el) return;
     h.alpha += (h.target - h.alpha) * 0.02;
-    let busy = step(bodies.current, links.current, h.alpha) > 0.05 || h.alpha > 0.003 || h.target > 0;
+    let busy =
+      step(bodies.current, links.current, h.alpha) > 0.05 ||
+      h.alpha > 0.003 ||
+      h.target > 0 ||
+      elapsed() < Math.max(...delays.current.values()) + 850;
     const goal = v.auto && bodies.current.size ? fit(bodies.current, el.clientWidth, el.clientHeight) : v.goal;
     if (goal) {
       [(v.x += (goal.x - v.x) * 0.12), (v.y += (goal.y - v.y) * 0.12), (v.k += (goal.k - v.k) * 0.12)];
@@ -269,6 +280,7 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
     ];
     const el = viewport.current!;
     if (first) Object.assign(view.current, fit(map, el.clientWidth, el.clientHeight));
+    if (first && !matchMedia("(prefers-reduced-motion: reduce)").matches) intro.current = performance.now();
     heat.current.alpha = Math.max(heat.current.alpha, first ? 1 : 0.6);
     draw();
     wake();
