@@ -83,6 +83,19 @@ export const PlayerName = ({ room, id, className }: PlayerNameProps) => {
   );
 };
 
+interface OrProps {
+  children?: ReactNode;
+  className?: string;
+}
+
+export const Or = ({ children = "Eller", className }: OrProps) => (
+  <div className={cn("flex w-full items-center gap-3 text-sm text-muted-foreground", className)}>
+    <span className="h-px flex-1 bg-border" />
+    {children}
+    <span className="h-px flex-1 bg-border" />
+  </div>
+);
+
 interface HopProps {
   index: number;
   children: ReactNode;

@@ -179,7 +179,7 @@ const PlayPage = ({ params }: PlayPageProps) => {
       </header>
       {error && <p className="text-center text-sm text-destructive">{error}</p>}
       {!playerId ? (
-        <JoinPicker room={room} onJoin={join} card />
+        <JoinPicker room={room} onJoin={join} heading />
       ) : room.phase === "lobby" ? (
         <Waiting title="Du er med" visual={<StackingShapes />} />
       ) : room.phase === "playing" && room.turn ? (

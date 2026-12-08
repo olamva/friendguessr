@@ -159,12 +159,32 @@
   animation: hourglass 2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+.shake {
+  animation: shake 0.35s ease-in-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hop,
   .hop-shadow,
   .ballot,
   .ballot-box,
-  .hourglass {
+  .hourglass,
+  .shake {
     animation: none;
   }
   .ballot {
