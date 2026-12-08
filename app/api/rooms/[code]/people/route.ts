@@ -10,7 +10,7 @@ export const GET = async (req: Request, { params }: RouteContext<"/api/rooms/[co
   if (!room) return fail(dictOf(req).roomNotFound, 404);
   const { searchParams } = new URL(req.url);
   const query = searchParams.get("q")?.trim() ?? "";
-  const limit = Number(searchParams.get("limit")) || SUGGESTION_PAGE;
+  const offset = Number(searchParams.get("offset")) || 0;
   const [peopleRaw, imported] = await Promise.all([store.get(keys.me()), store.scan("friends:player:")]);
   const people = JSON.parse(peopleRaw ?? "[]") as Friend[];
   const importedIds = new Set(imported.map(({ key }) => key.slice("friends:player:".length)));
@@ -20,6 +20,6 @@ export const GET = async (req: Request, { params }: RouteContext<"/api/rooms/[co
       : sortFriendSuggestions(
           people.filter((f) => nameMatches(f.name, query)),
           importedIds,
-        ).slice(0, limit),
+        ).slice(offset, offset + SUGGESTION_PAGE),
   );
 };
