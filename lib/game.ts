@@ -167,6 +167,29 @@ export const buildTiebreak = (
   throw new Error("Fant ingen gyldig mysterieperson for å avgjøre uavgjort.");
 };
 
+export const rerollMystery = (
+  turn: Turn,
+  players: Player[],
+  data: DataMap,
+  history: Turn[],
+  exclude: string[] = [],
+  rand: Rand = Math.random,
+): Turn => {
+  const used = new Set([...exclude, ...history.map((t) => t.mystery.id)]);
+  for (const ownerId of [turn.ownerId, ...turn.speakers.filter((id) => id !== turn.ownerId)]) {
+    const mystery = pickMystery(
+      ownerId,
+      turn.speakers.filter((id) => id !== ownerId),
+      players,
+      data,
+      used,
+      rand,
+    );
+    if (mystery) return { ...turn, id: crypto.randomUUID(), ownerId, mystery };
+  }
+  throw new Error("Fant ingen annen mysterieperson.");
+};
+
 export const scoreboard = (turns: Turn[]) => {
   const points: Record<string, number> = {};
   const add = (id: string) => (points[id] = (points[id] ?? 0) + 1);

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Eye, EyeOff, Loader2, Mic, Monitor, Pencil, RotateCw, Trash2 } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, Loader2, Mic, Monitor, Pencil, RotateCw, Shuffle, Trash2, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -128,7 +128,7 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
         inputValue={search}
         onInputValueChange={(value, { reason }) => reason !== "input-clear" && setSearch(value)}
         open={open && matches.length > 0}
-        onOpenChange={setOpen}
+        onOpenChange={(next, { reason }) => reason !== "item-press" && setOpen(next)}
         limit={8}
         autoHighlight
       >
@@ -209,9 +209,10 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
 
 interface TurnControlsProps extends ViewProps {
   playerId: string | null;
+  adminKey: string;
 }
 
-const TurnControls = ({ room, act, busy, playerId }: TurnControlsProps) => {
+const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps) => {
   const turn = room.turn!;
   const voters = voterIds(room);
   const counts = voteCounts(turn.votes);
@@ -226,6 +227,18 @@ const TurnControls = ({ room, act, busy, playerId }: TurnControlsProps) => {
   const [voting, setVoting] = useState(false);
   const [voteError, setVoteError] = useState<string>();
   const hasVoted = !!playerId && (locked || !!choice || room.voted.includes(playerId));
+  const [preview, setPreview] = useState<string>();
+  const intro = turn.status === "intro";
+
+  useEffect(() => {
+    if (!intro) return;
+    fetch(`/api/rooms/${room.code}/admin`, { headers: { "x-admin-key": adminKey } })
+      .then((r) => r.json())
+      .then(
+        (body: { photoUrl?: string }) => setPreview(body.photoUrl),
+        () => {},
+      );
+  }, [room.code, adminKey, intro]);
 
   const setVote = (voterId: string, pick: string | null) =>
     act("setVote", { voterId, choice: pick }).then((ok) => ok && setManual((m) => ({ ...m, [voterId]: pick ?? "" })));
@@ -246,7 +259,7 @@ const TurnControls = ({ room, act, busy, playerId }: TurnControlsProps) => {
     <>
       {turn.status === "intro" &&
         (onStage ? <OnStage room={room} voterId={playerId!} /> : <Presenters room={room} className="pt-4 text-3xl" />)}
-      <div className={cn("flex flex-col items-center gap-3", turn.status === "intro" && "hidden")}>
+      <div className={cn("flex flex-col items-center gap-3", intro && !preview && "hidden")}>
         {onStage && turn.status === "voting" && (
           <Badge variant="secondary" className="h-8 gap-1.5 px-3 text-sm">
             <Mic className="size-4" /> Din tur
@@ -254,10 +267,16 @@ const TurnControls = ({ room, act, busy, playerId }: TurnControlsProps) => {
         )}
         <Person
           name={turn.mystery.name}
-          photoUrl={fullPhoto(turn.mystery.photoUrl)}
+          photoUrl={fullPhoto(turn.mystery.photoUrl ?? preview)}
           className="size-36 [&_[data-slot=avatar-fallback]]:text-4xl"
         />
-        {turn.mystery.name && <h2 className="text-center text-2xl font-extrabold tracking-tight">{turn.mystery.name}</h2>}
+        {intro ? (
+          <Button variant="outline" size="lg" className="h-11" onClick={() => act("reroll")} disabled={busy}>
+            <Shuffle /> Bytt person
+          </Button>
+        ) : (
+          <h2 className="min-h-8 text-center text-2xl font-extrabold tracking-tight">{turn.mystery.name}</h2>
+        )}
       </div>
       {canVote && !hasVoted ? (
         <div className="flex flex-col gap-3">
@@ -286,22 +305,24 @@ const TurnControls = ({ room, act, busy, playerId }: TurnControlsProps) => {
           {turn.speakers.map((id) => {
             const owner = turn.status === "revealed" && id === turn.ownerId;
             return (
-              <div
-                key={id}
-                className={cn(
-                  "flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border bg-card p-3 text-center",
-                  owner && "text-good",
-                )}
-              >
-                <span className="text-lg font-bold text-foreground">
+              <div key={id} className="flex flex-col gap-2">
+                <div
+                  className={cn(
+                    "flex min-h-16 items-center justify-center rounded-xl border bg-card p-3 text-center text-lg font-bold transition-colors duration-200",
+                    owner && "border-good bg-good text-black",
+                  )}
+                >
                   <PlayerName room={room} id={id} />
+                </div>
+                <span
+                  className={cn(
+                    "flex items-center justify-center gap-1.5 text-xl font-black tabular-nums",
+                    turn.status !== "revealed" && "invisible",
+                  )}
+                  aria-label={`${counts[id] ?? 0} stemmer`}
+                >
+                  <Users className="size-5" /> {counts[id] ?? 0}
                 </span>
-                {turn.status === "revealed" && (
-                  <span className="flex items-center gap-1 text-2xl font-black tabular-nums">
-                    {counts[id] ?? 0}
-                    {owner && <Check className="size-5" strokeWidth={3} />}
-                  </span>
-                )}
               </div>
             );
           })}
@@ -503,7 +524,7 @@ const AdminPage = ({ params }: AdminPageProps) => {
           </AlertDialog>
         )}
       </header>
-      <Dialog open={joining} onOpenChange={setJoining}>
+      <Dialog open={joining} onOpenChange={setJoining} modal="trap-focus">
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Spill med</DialogTitle>
@@ -521,7 +542,9 @@ const AdminPage = ({ params }: AdminPageProps) => {
       {room.phase === "lobby" && (
         <Lobby room={room} act={act} busy={busy} adminKey={adminKey} playerId={playerId} onSelfRemoved={() => join(null)} />
       )}
-      {room.phase === "playing" && room.turn && <TurnControls key={room.turn.id} room={room} act={act} busy={busy} playerId={playerId} />}
+      {room.phase === "playing" && room.turn && (
+        <TurnControls key={room.turn.id} room={room} act={act} busy={busy} playerId={playerId} adminKey={adminKey} />
+      )}
       {room.phase === "leaderboard" && (
         <>
           <Podium room={room} highlight={playerId ?? undefined} className="pt-4 text-lg" />

@@ -14,17 +14,13 @@ import { Card, CardContent } from "@/components/ui/card";
 interface WaitingProps {
   visual: React.ReactNode;
   title: string;
-  text?: string;
   children?: React.ReactNode;
 }
 
-const Waiting = ({ visual, title, text, children }: WaitingProps) => (
+const Waiting = ({ visual, title, children }: WaitingProps) => (
   <div className="flex flex-1 animate-in flex-col items-center justify-center gap-10 text-center fade-in">
     {visual}
-    <div className="flex flex-col gap-2">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      {text && <p className="text-muted-foreground">{text}</p>}
-    </div>
+    <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
     {children}
   </div>
 );
@@ -56,7 +52,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
       <Waiting visual={<BallotDrop />} title="Stemmen din er levert!">
         {choice && (
           <div className="flex w-full flex-col items-center">
-            <div className="w-full overflow-hidden pb-3" aria-hidden={!shown}>
+            <div className="w-full pb-3 [clip-path:inset(0)]" aria-hidden={!shown}>
               <div
                 className={cn(
                   "flex h-12 items-center justify-center text-lg font-medium transition-transform duration-300 ease-out motion-reduce:transition-none",
@@ -87,7 +83,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
         <Person
           name={turn.mystery.name}
           photoUrl={fullPhoto(turn.mystery.photoUrl)}
-          className="size-40 [&_[data-slot=avatar-fallback]]:text-5xl"
+          className="photo-reveal size-40 [&_[data-slot=avatar-fallback]]:text-5xl"
         />
         <h1 className="text-xl font-semibold tracking-tight">Hvem kjenner personen?</h1>
       </div>
