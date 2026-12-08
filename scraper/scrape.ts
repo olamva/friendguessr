@@ -82,7 +82,9 @@ const upload = async (
 let context: BrowserContext | undefined;
 const browser = async () => {
   if (context) return context;
-  context = await openBrowser(true);
+  context = await openBrowser(true).catch((error: Error) => {
+    throw Object.assign(error, { launch: true });
+  });
   const page = context.pages()[0] ?? (await context.newPage());
   const userAgent = (await page.evaluate(() => navigator.userAgent)).replace("HeadlessChrome", "Chrome");
   await (await context.newCDPSession(page)).send("Emulation.setUserAgentOverride", { userAgent });
@@ -298,6 +300,7 @@ const importPlayer = async (target: Target, player: RoomView["players"][number],
     await upload(target, { playerId: player.id, status, friends, family });
     console.log(`${player.name}: ${status}, ${friends.length} friends, ${family.length} family members.`);
   } catch (error) {
+    if ((error as { launch?: boolean }).launch) throw error;
     console.error(`${player.name}: failed. ${(error as Error).message}`);
     await upload(target, { playerId: player.id, status: "failed", friends: [], family: [] }).catch(() => undefined);
   }
