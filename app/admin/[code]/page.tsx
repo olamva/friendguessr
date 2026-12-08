@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Eye, EyeOff, Loader2, Mic, Monitor, Pencil, RotateCw, Shuffle, Trash2, Vote } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, Loader2, Mic, Monitor, Pencil, RotateCw, Shuffle, Trash2, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -321,7 +321,7 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
                   )}
                   aria-label={`${counts[id] ?? 0} stemmer`}
                 >
-                  <Vote className="size-5" /> {counts[id] ?? 0}
+                  <Users className="size-5" /> {counts[id] ?? 0}
                 </span>
               </div>
             );

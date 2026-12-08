@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Hourglass, Smartphone, Vote } from "lucide-react";
+import { Copy, Hourglass, Smartphone, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -171,7 +171,7 @@ const Turn = ({ room }: ViewProps) => {
           className={cn("flex items-center justify-center gap-[0.4em] text-[2.25em] font-semibold tabular-nums", !revealed && "invisible")}
           aria-label={`${counts[id] ?? 0} stemmer`}
         >
-          <Vote className="size-[1em]" /> {counts[id] ?? 0}
+          <Users className="size-[1em]" /> {counts[id] ?? 0}
         </span>
       </div>
     );
