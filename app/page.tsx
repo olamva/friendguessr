@@ -1,8 +1,8 @@
 "use client";
 
-import { Loader2, Monitor, Plus } from "lucide-react";
+import { Loader2, Monitor, Plus, SlidersHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import { post, saved } from "@/lib/client";
 import { Or } from "@/components/game";
@@ -38,6 +38,24 @@ const Home = () => {
     setError(undefined);
     if (next.length === 4 && next !== code) join(next);
   };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || checking) return;
+      if (/^[a-z]$/i.test(e.key)) type(error ? e.key : code + e.key);
+      else if (e.key === "Backspace") type(error ? "" : code.slice(0, -1));
+      else return;
+      e.preventDefault();
+      input.current?.focus();
+    };
+    const onPaste = (e: ClipboardEvent) => e.target !== input.current && !checking && type(e.clipboardData?.getData("text") ?? "");
+    addEventListener("keydown", onKey);
+    addEventListener("paste", onPaste);
+    return () => {
+      removeEventListener("keydown", onKey);
+      removeEventListener("paste", onPaste);
+    };
+  });
 
   const create = async () => {
     setCreating(true);
@@ -114,6 +132,9 @@ const Home = () => {
         <Button variant="outline" size="lg" onClick={create} disabled={creating}>
           {creating ? <Loader2 className="animate-spin" /> : <Plus />}
           Lag rom
+        </Button>
+        <Button variant="ghost" className="text-muted-foreground" nativeButton={false} render={<a href="/admin" />}>
+          <SlidersHorizontal /> Admin
         </Button>
       </div>
     </main>

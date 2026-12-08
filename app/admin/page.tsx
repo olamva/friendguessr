@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Monitor, SlidersHorizontal, Trash2 } from "lucide-react";
+import { House, LogOut, Monitor, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { saved, useMasterAdmin } from "@/lib/client";
@@ -499,11 +499,16 @@ const MasterAdminPage = () => {
     <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-8 px-4 py-6">
       <header className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-bold">Admin</h1>
-        {overview.authRequired && (
-          <Button variant="ghost" size="sm" onClick={logout}>
-            <LogOut /> Logg ut
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" nativeButton={false} render={<a href="/" />}>
+            <House /> Forside
           </Button>
-        )}
+          {overview.authRequired && (
+            <Button variant="ghost" size="sm" onClick={logout}>
+              <LogOut /> Logg ut
+            </Button>
+          )}
+        </div>
       </header>
 
       {error && <p className="text-sm text-destructive">{error.message}</p>}
