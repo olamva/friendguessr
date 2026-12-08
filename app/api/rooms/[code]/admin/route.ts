@@ -39,11 +39,11 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
   },
   startRound: async (room) => {
     if (room.phase !== "lobby" && room.phase !== "leaderboard") throw new Error("Fullfør runden først.");
-    const imports = await store.hgetall(keys.imports(room.code));
-    const pending = room.players.filter((p) => !imports[p.id]).map((p) => p.name);
+    const [imports, data] = await Promise.all([store.hgetall(keys.imports(room.code)), loadData(room)]);
+    const pending = room.players.filter((p) => !imports[p.id] && !data[p.id]).map((p) => p.name);
     if (pending.length)
       throw new Error(`Importer vennelistene først. Kjør skraperkommandoen fra storskjermen. Ikke importert: ${pending.join(", ")}.`);
-    const turns = buildRound(room.players, await loadData(room), room.turns, room.round + 1, undefined, room.usedMysteries);
+    const turns = buildRound(room.players, data, room.turns, room.round + 1, undefined, room.usedMysteries);
     room.round += 1;
     room.current = room.turns.length;
     room.turns.push(...turns);

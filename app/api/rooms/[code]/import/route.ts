@@ -13,7 +13,7 @@ interface Body {
 export const GET = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/import">) => {
   const room = await adminRoom(req, (await params).code);
   if (!room) return fail("Feil romkode eller adminnøkkel", 403);
-  return NextResponse.json(JSON.parse((await store.get(keys.me(room.code))) ?? "[]"));
+  return NextResponse.json(JSON.parse((await store.get(keys.me())) ?? "[]"));
 };
 
 export const PATCH = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/import">) => {
@@ -28,10 +28,18 @@ export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[c
   const room = await adminRoom(req, (await params).code);
   if (!room) return fail("Feil romkode eller adminnøkkel", 403);
   const { playerId, status, friends, family } = (await req.json()) as Body;
-  if (!playerId) await store.set(keys.me(room.code), JSON.stringify(friends));
+  if (!playerId) await store.set(keys.me(), JSON.stringify(friends));
   else {
-    if (!room.players.some((p) => p.id === playerId)) return fail("Ukjent spiller", 404);
-    if (status === "imported") await store.set(keys.friends(room.code, playerId), JSON.stringify({ friends, family }));
+    const player = room.players.find((p) => p.id === playerId);
+    if (!player) return fail("Ukjent spiller", 404);
+    if (status === "imported") {
+      const me = JSON.parse((await store.get(keys.me())) ?? "[]") as Friend[];
+      const known = me.find((f) => f.id === playerId);
+      await store.set(
+        keys.friends(playerId),
+        JSON.stringify({ name: known?.name ?? player.name, photoUrl: known?.photoUrl ?? player.photoUrl, friends, family }),
+      );
+    }
     await store.hset(keys.imports(room.code), playerId, status);
   }
   await sharePhotos(room);

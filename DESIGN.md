@@ -81,13 +81,14 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 ## Store keys
 
-| Key                              | Type | Content                                   |
-| -------------------------------- | ---- | ----------------------------------------- |
-| `room:{code}`                    | JSON | Settings, players, rounds, turns, phase   |
-| `room:{code}:friends:{playerId}` | JSON | Friend list and family list of one player |
-| `room:{code}:votes:{turnId}`     | Hash | `voterId → playerId`                      |
-| `room:{code}:joins`              | Hash | `playerId → { name, profileUrl, at }`     |
-| `room:{code}:photos`             | Hash | `playerId → photoUrl`                     |
+| Key                          | Type | Content                                   |
+| ---------------------------- | ---- | ----------------------------------------- |
+| `room:{code}`                | JSON | Settings, players, rounds, turns, phase   |
+| `friends:me`                 | JSON | Host friend list for player search        |
+| `friends:player:{playerId}`  | JSON | Friend list and family list of one player |
+| `room:{code}:votes:{turnId}` | Hash | `voterId → playerId`                      |
+| `room:{code}:joins`          | Hash | `playerId → { name, profileUrl, at }`     |
+| `room:{code}:photos`         | Hash | `playerId → photoUrl`                     |
 
 Only the admin writes `room:{code}`. Phones write only the votes hash and the joins hash. A phone that joins adds a field to the joins hash. The server merges the joins hash into the player list each time it loads the room, so a join and an admin action do not overwrite each other. When the admin removes a player, the server deletes the player from both. The scraper writes the photos hash when a friend list arrives, because players get their photos from the friend lists of others. So there are no write conflicts.
 

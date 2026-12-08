@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deleteRoom, keys, loadRoom, masterAuthError, masterOverview, saveRoom } from "./server";
+import { deleteRoom, keys, loadRoom, masterAuthError, masterOverview, saveRoom, view } from "./server";
 import { store } from "./store";
 import type { Room } from "./types";
 
@@ -28,6 +28,7 @@ const origNodeEnv = env.NODE_ENV;
 afterEach(async () => {
   vi.useRealTimers();
   for (const code of created.splice(0)) await store.delPrefix(keys.room(code));
+  await store.delPrefix("friends");
   (globalThis as { roomHosts?: Map<string, number> }).roomHosts?.clear();
   if (origMasterKey === undefined) delete env.MASTER_ADMIN_KEY;
   else env.MASTER_ADMIN_KEY = origMasterKey;
@@ -104,31 +105,22 @@ describe("masterOverview and deleteRoom", () => {
     expect(overview.games[2]).toMatchObject({ code: "HOST", hostOnline: true });
   });
 
-  it("aggregates imported friend lists across rooms and skips hidden or failed imports", async () => {
+  it("lists imported friend lists with scraped names and reuses them across rooms", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
     await track(
       makeRoom("R1", {
         players: [
-          { id: "ola", name: "Ola Nordmann", profileUrl: "https://fb/ola" },
+          { id: "ola", name: "Test ola", profileUrl: "https://fb/ola" },
           { id: "kari", name: "Kari Hansen", profileUrl: "https://fb/kari" },
         ],
       }),
     );
-    await store.set(keys.friends("R1", "ola"), JSON.stringify({ friends: [{ id: "f1", name: "A" }], family: [] }));
-    await store.hset(keys.imports("R1"), "ola", "imported");
-    await store.hset(keys.imports("R1"), "kari", "hidden");
-    await store.hset(keys.photos("R1"), "ola", "https://cdn/ola.jpg");
-
-    vi.advanceTimersByTime(1000);
-    await track(
-      makeRoom("R2", {
-        players: [{ id: "ola", name: "Ola Nordmann", profileUrl: "https://fb/ola" }],
-      }),
-    );
+    await store.set(keys.me(), JSON.stringify([{ id: "ola", name: "Ola Nordmann", photoUrl: "https://cdn/ola.jpg" }]));
     await store.set(
-      keys.friends("R2", "ola"),
+      keys.friends("ola"),
       JSON.stringify({
+        name: "Test ola",
         friends: [
           { id: "f1", name: "A" },
           { id: "f2", name: "B" },
@@ -136,7 +128,13 @@ describe("masterOverview and deleteRoom", () => {
         family: [{ id: "fam1", name: "Mor" }],
       }),
     );
-    await store.hset(keys.imports("R2"), "ola", "imported");
+    await store.hset(keys.imports("R1"), "ola", "imported");
+    await store.hset(keys.imports("R1"), "kari", "hidden");
+
+    const room2 = makeRoom("R2", {
+      players: [{ id: "ola", name: "Ola Nordmann", profileUrl: "https://fb/ola" }],
+    });
+    await track(room2);
 
     const overview = await masterOverview();
     expect(overview.importedPlayers).toHaveLength(1);
@@ -146,24 +144,24 @@ describe("masterOverview and deleteRoom", () => {
       photoUrl: "https://cdn/ola.jpg",
       friendCount: 2,
       familyCount: 1,
-      rooms: ["R1", "R2"],
     });
+    expect((await view(room2)).players[0].importStatus).toBe("imported");
   });
 
-  it("deletes a room and all its subkeys without touching other rooms", async () => {
+  it("deletes a room without deleting imported friend lists or other rooms", async () => {
     await track(makeRoom("DEL1", { players: [{ id: "ola", name: "Ola", profileUrl: "https://fb/ola" }] }));
-    await store.set(keys.friends("DEL1", "ola"), JSON.stringify({ friends: [{ id: "f1", name: "A" }], family: [] }));
+    await store.set(keys.friends("ola"), JSON.stringify({ name: "Ola", friends: [{ id: "f1", name: "A" }], family: [] }));
     await store.hset(keys.imports("DEL1"), "ola", "imported");
 
     await track(makeRoom("KEEP", { players: [{ id: "per", name: "Per", profileUrl: "https://fb/per" }] }));
-    await store.set(keys.friends("KEEP", "per"), JSON.stringify({ friends: [{ id: "f2", name: "B" }], family: [] }));
+    await store.set(keys.friends("per"), JSON.stringify({ name: "Per", friends: [{ id: "f2", name: "B" }], family: [] }));
 
     expect(await deleteRoom("NOPE")).toBe(false);
     expect(await deleteRoom("del1")).toBe(true);
 
     const overview = await masterOverview();
     expect(overview.games.map((g) => g.code)).toEqual(["KEEP"]);
-    expect(overview.importedPlayers.map((p) => p.id)).toEqual(["per"]);
+    expect(overview.importedPlayers.map((p) => p.id).sort()).toEqual(["ola", "per"]);
   });
 });
 
