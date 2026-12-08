@@ -260,7 +260,7 @@ const AdminPage = ({ params }: AdminPageProps) => {
       <Dialog open={joining} onOpenChange={setJoining}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t.playToo}</DialogTitle>
+            <DialogTitle>{t.joinGame}</DialogTitle>
           </DialogHeader>
           <JoinPicker
             room={room}
@@ -315,7 +315,7 @@ const AdminHeader = ({ room, act, code, playerId, onLeave, onJoin }: AdminHeader
       ) : (
         canJoin && (
           <Button variant="secondary" size="lg" className="h-11" onClick={onJoin}>
-            {t.playToo}
+            {t.joinGame}
           </Button>
         )
       )}
