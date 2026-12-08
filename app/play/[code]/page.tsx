@@ -66,8 +66,14 @@ const Vote = ({ room, voterId }: VoteProps) => {
               </div>
             </div>
             <Button variant="outline" size="lg" className="h-11 px-4" onClick={() => setShown((v) => !v)}>
-              {shown ? <EyeOff /> : <Eye />}
-              {shown ? "Skjul valget" : "Vis valget mitt"}
+              <span className="grid *:col-start-1 *:row-start-1 *:inline-flex *:items-center *:justify-center *:gap-1.5">
+                <span className={cn(shown && "invisible")}>
+                  <Eye /> Vis valget mitt
+                </span>
+                <span className={cn(!shown && "invisible")}>
+                  <EyeOff /> Skjul valget
+                </span>
+              </span>
             </Button>
           </div>
         )}
