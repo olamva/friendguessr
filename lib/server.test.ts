@@ -29,6 +29,7 @@ afterEach(async () => {
   for (const code of created.splice(0)) await store.delPrefix(keys.room(code));
   await store.delPrefix("friends");
   (globalThis as { roomHosts?: Map<string, number> }).roomHosts?.clear();
+  (globalThis as { roomScrapers?: Map<string, Set<{ current?: string; at: number }>> }).roomScrapers?.clear();
   if (origMasterKey === undefined) delete env.MASTER_ADMIN_KEY;
   else env.MASTER_ADMIN_KEY = origMasterKey;
   if (origNodeEnv === undefined) delete env.NODE_ENV;
@@ -58,6 +59,7 @@ describe("masterOverview and deleteRoom", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
     const hosts = ((globalThis as { roomHosts?: Map<string, number> }).roomHosts ??= new Map());
+    const scrapers = ((globalThis as { roomScrapers?: Map<string, Set<{ current?: string; at: number }>> }).roomScrapers ??= new Map());
 
     await track(makeRoom("IDLE"));
     await track(makeRoom("HOST"));
@@ -65,7 +67,7 @@ describe("masterOverview and deleteRoom", () => {
 
     vi.advanceTimersByTime(1000);
     await track(makeRoom("SCRP"));
-    await store.set(keys.scraper("SCRP"), JSON.stringify({ at: Date.now() }));
+    scrapers.set("SCRP", new Set([{ at: Date.now() }]));
 
     await track(
       makeRoom("PLAY", {
@@ -183,6 +185,36 @@ describe("loadRoom", () => {
     await join("TWIN", "kari", 1);
     await saveRoom((await loadRoom("TWIN"))!);
     expect((await loadRoom("TWIN"))?.players.map((p) => p.id)).toEqual(["ola", "kari"]);
+  });
+});
+
+describe("view", () => {
+  it("reports scraper presence and importing status from active WebSocket scraper sessions", async () => {
+    const scrapers = ((globalThis as { roomScrapers?: Map<string, Set<{ current?: string; at: number }>> }).roomScrapers ??= new Map());
+    const room = makeRoom("WS", {
+      players: [
+        { id: "ola", name: "Ola", profileUrl: "https://fb/ola" },
+        { id: "kari", name: "Kari", profileUrl: "https://fb/kari" },
+      ],
+    });
+    await track(room);
+
+    expect(await view(room)).toMatchObject({
+      scraperRunning: false,
+      players: [
+        { id: "ola", importStatus: "pending" },
+        { id: "kari", importStatus: "pending" },
+      ],
+    });
+
+    scrapers.set("WS", new Set([{ current: "ola", at: Date.now() }]));
+    expect(await view(room)).toMatchObject({
+      scraperRunning: true,
+      players: [
+        { id: "ola", importStatus: "importing" },
+        { id: "kari", importStatus: "pending" },
+      ],
+    });
   });
 });
 

@@ -16,10 +16,9 @@ import { Input } from "@/components/ui/input";
 interface JoinProps {
   room: RoomView;
   onJoin: (voterId: string) => void;
-  onRefresh: () => Promise<void>;
 }
 
-const Join = ({ room, onJoin, onRefresh }: JoinProps) => {
+const Join = ({ room, onJoin }: JoinProps) => {
   const open = room.phase !== "finished";
   const free = room.players.filter((p) => !room.claimed.includes(p.id));
   const [search, setSearch] = useState("");
@@ -48,10 +47,8 @@ const Join = ({ room, onJoin, onRefresh }: JoinProps) => {
     try {
       const { voterId } = await post<{ voterId: string }>(`/api/rooms/${room.code}/join`, { name, profileUrl: url, device: deviceId() });
       onJoin(voterId);
-      await onRefresh();
     } catch (err) {
       setError((err as Error).message);
-    } finally {
       setPending(false);
     }
   };
@@ -324,7 +321,7 @@ interface PlayPageProps {
 
 const PlayPage = ({ params }: PlayPageProps) => {
   const { code } = use(params);
-  const { room, setRoom, error } = useRoom(code);
+  const { room, error } = useRoom(code);
   const [voterId, setVoterId] = useState<string | null>();
   useEffect(() => setVoterId(saved.get(`voter:${code}`)), [code]);
 
@@ -336,10 +333,6 @@ const PlayPage = ({ params }: PlayPageProps) => {
     fetch(`/api/rooms/${code}/join`, { method: "DELETE", body: JSON.stringify({ id: voterId, device: deviceId() }) }),
     join(null),
   ];
-  const refresh = async () => {
-    const res = await fetch(`/api/rooms/${code}`, { cache: "no-store" });
-    if (res.ok) setRoom(await res.json());
-  };
   const known = voterId && room.players.some((p) => p.id === voterId);
 
   return (
@@ -360,7 +353,7 @@ const PlayPage = ({ params }: PlayPageProps) => {
       </header>
       {error && <p className="text-center text-sm text-destructive">{error}</p>}
       {!known ? (
-        <Join room={room} onJoin={join} onRefresh={refresh} />
+        <Join room={room} onJoin={join} />
       ) : room.phase === "lobby" ? (
         <Waiting title="Du er med" visual={<StackingShapes />} />
       ) : room.phase === "playing" && room.turn ? (

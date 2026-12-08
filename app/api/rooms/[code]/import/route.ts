@@ -16,14 +16,6 @@ export const GET = async (req: Request, { params }: RouteContext<"/api/rooms/[co
   return NextResponse.json(JSON.parse((await store.get(keys.me())) ?? "[]"));
 };
 
-export const PATCH = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/import">) => {
-  const room = await adminRoom(req, (await params).code);
-  if (!room) return fail("Feil romkode eller adminnøkkel", 403);
-  const { current } = (await req.json()) as { current?: string };
-  await store.set(keys.scraper(room.code), JSON.stringify({ at: Date.now(), current }));
-  return NextResponse.json({ ok: true });
-};
-
 export const POST = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/import">) => {
   const room = await adminRoom(req, (await params).code);
   if (!room) return fail("Feil romkode eller adminnøkkel", 403);
