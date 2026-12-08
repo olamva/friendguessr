@@ -124,14 +124,14 @@
 
 @keyframes ballot-box {
   0%,
-  78%,
+  62%,
   100% {
     transform: scale(1, 1);
   }
-  85% {
+  76% {
     transform: scale(1.05, 0.94);
   }
-  92% {
+  88% {
     transform: scale(0.98, 1.02);
   }
 }
@@ -142,7 +142,7 @@
 
 .ballot-box {
   transform-origin: 50% 100%;
-  animation: ballot-box 2s ease-out 0.2s both;
+  animation: ballot-box 1.6s ease-out 0.2s both;
 }
 
 @keyframes hourglass {

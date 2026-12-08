@@ -1,15 +1,14 @@
 "use client";
 
-import { Check, Eye, EyeOff, Monitor } from "lucide-react";
+import { Check, Eye, EyeOff, Mic, Minus, Monitor, X } from "lucide-react";
 import { use, useState } from "react";
 import { cn } from "cn";
 import { castVote, saved, usePlayer, useRoom } from "@/lib/client";
 import { fullPhoto } from "@/lib/facebook";
 import type { RoomView } from "@/lib/types";
-import { BallotDrop, Board, CastButton, Person, PlayerName, Podium, Presenters, StackingShapes, voteCounts } from "@/components/game";
-import { JoinPicker, OnStage, OutcomeBadge } from "@/components/player";
+import { BallotDrop, Board, CastButton, Mystery, PlayerName, Podium, Presenters, StackingShapes, voteCounts } from "@/components/game";
+import { JoinPicker, OnStage } from "@/components/player";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 
 interface WaitingProps {
   visual: React.ReactNode;
@@ -80,7 +79,7 @@ const Vote = ({ room, voterId }: VoteProps) => {
   return (
     <div className="flex flex-1 animate-in flex-col gap-6 fade-in">
       <div className="flex flex-col items-center gap-4 pt-2 text-center">
-        <Person
+        <Mystery
           name={turn.mystery.name}
           photoUrl={fullPhoto(turn.mystery.photoUrl)}
           className="photo-reveal size-40 [&_[data-slot=avatar-fallback]]:text-5xl"
@@ -110,38 +109,64 @@ const Vote = ({ room, voterId }: VoteProps) => {
   );
 };
 
+const votesLabel = (n: number) => `${n} ${n === 1 ? "stemme" : "stemmer"}`;
+
 const Reveal = ({ room, voterId }: VoteProps) => {
   const turn = room.turn!;
   const counts = voteCounts(turn.votes);
+  const pick = turn.votes[voterId];
+  const received = counts[voterId] ?? 0;
+  const right = turn.speakers.includes(voterId) || !pick ? undefined : pick === turn.ownerId;
+  const [Icon, title, points] = turn.speakers.includes(voterId)
+    ? [Mic, votesLabel(received), received]
+    : right
+      ? [Check, "Riktig!", 1]
+      : [pick ? X : Minus, pick ? "Feil" : "Ingen stemme", 0];
   return (
-    <div className="flex flex-1 animate-in flex-col items-center justify-center gap-8 text-center fade-in">
-      <div className="flex flex-col items-center gap-4">
-        <Person
-          name={turn.mystery.name}
-          photoUrl={fullPhoto(turn.mystery.photoUrl)}
-          className="size-32 [&_[data-slot=avatar-fallback]]:text-4xl"
-        />
-        <h1 className="text-2xl font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>
+    <div className={cn("flex flex-1 flex-col items-center justify-center gap-10 text-center", right !== undefined && "text-white")}>
+      <div
+        className={cn(
+          "fixed inset-0 -z-10 animate-in duration-300 fade-in",
+          right === true && "bg-green-600",
+          right === false && "bg-red-600",
+        )}
+      />
+      <div className="flex animate-in flex-col items-center gap-5 duration-500 fade-in zoom-in-75">
+        <span className="grid size-28 place-items-center rounded-full bg-white/20">
+          <Icon className="size-16" strokeWidth={3} />
+        </span>
+        <h1 className="text-5xl font-black tracking-tight">{title}</h1>
+        <span className="rounded-full bg-black/20 px-4 py-1.5 text-xl font-bold tabular-nums">+{points} poeng</span>
       </div>
-      <Card className="w-full">
-        <CardContent className="flex flex-col items-center gap-4">
-          <span className="text-sm text-muted-foreground">Ekte venn</span>
-          <span className="text-3xl font-semibold">
-            <PlayerName room={room} id={turn.ownerId!} />
-          </span>
-          <OutcomeBadge room={room} voterId={voterId} />
-          <div className="flex w-full flex-col border-t pt-3 text-sm">
-            {turn.speakers.map((id) => (
-              <div key={id} className="flex items-center justify-between py-1">
-                <PlayerName room={room} id={id} />
-                <span className="text-muted-foreground tabular-nums">
-                  {counts[id] ?? 0} {counts[id] === 1 ? "stemme" : "stemmer"}
-                </span>
-              </div>
-            ))}
+      <div
+        className={cn(
+          "flex w-full animate-in flex-col gap-4 rounded-xl p-4 text-left delay-150 duration-500 fade-in fill-mode-both slide-in-from-bottom-4",
+          right === undefined ? "bg-card" : "bg-black/20",
+        )}
+      >
+        <div className="flex items-center gap-3">
+          <Mystery
+            name={turn.mystery.name}
+            photoUrl={fullPhoto(turn.mystery.photoUrl)}
+            className="size-16 [&_[data-slot=avatar-fallback]]:text-xl"
+          />
+          <div className="flex min-w-0 flex-col">
+            <span className="text-sm opacity-70">Ekte venn</span>
+            <span className="text-xl font-semibold">
+              <PlayerName room={room} id={turn.ownerId!} />
+            </span>
+            <span className="text-sm opacity-70">{turn.mystery.name}</span>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+        <div className="flex flex-col border-t border-current/15 pt-3">
+          {turn.speakers.map((id) => (
+            <div key={id} className="flex items-center justify-between py-1">
+              <PlayerName room={room} id={id} />
+              <span className="opacity-70 tabular-nums">{votesLabel(counts[id] ?? 0)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 };

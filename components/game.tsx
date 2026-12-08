@@ -3,6 +3,7 @@
 import { Cast } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "cn";
 import { nameOf } from "@/lib/client";
 import { hasPhoto } from "@/lib/facebook";
@@ -36,6 +37,35 @@ export const Person = ({ name, photoUrl, className }: PersonProps) => (
     </AvatarFallback>
   </Avatar>
 );
+
+export const Mystery = ({ name, photoUrl, className }: PersonProps) => {
+  const [open, setOpen] = useState(false);
+  if (!hasPhoto(photoUrl)) return <Person name={name} photoUrl={photoUrl} className={className} />;
+  return (
+    <>
+      <button type="button" aria-label="Vis bildet i fullskjerm" className="rounded-full" onClick={() => setOpen(true)}>
+        <Person name={name} photoUrl={photoUrl} className={className} />
+      </button>
+      {open &&
+        createPortal(
+          <button
+            type="button"
+            aria-label="Lukk bildet"
+            className="fixed inset-0 z-50 grid animate-in place-items-center bg-black/95 p-4 duration-200 fade-in"
+            onClick={() => setOpen(false)}
+          >
+            <img
+              src={photoUrl}
+              alt={name ?? "Mysterieperson"}
+              referrerPolicy="no-referrer"
+              className="max-h-full max-w-full animate-in rounded-xl object-contain duration-300 zoom-in-90"
+            />
+          </button>,
+          document.body,
+        )}
+    </>
+  );
+};
 
 interface QrProps {
   url: string;
@@ -405,7 +435,12 @@ interface PresentersProps {
 }
 
 export const Presenters = ({ room, className }: PresentersProps) => (
-  <div className={cn("grid animate-in grid-cols-2 content-center gap-[0.5em] text-center duration-500 fade-in", className)}>
+  <div
+    className={cn(
+      "grid animate-in grid-cols-2 content-center gap-[0.5em] text-center duration-500 fade-in slide-in-from-bottom-4",
+      className,
+    )}
+  >
     {room.turn?.speakers.map((id) => {
       const player = room.players.find((p) => p.id === id);
       return (
