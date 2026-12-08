@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DELETE as deleteImportedFriendListRoute } from "../app/api/admin/friends/[id]/route";
 import { POST as adminPost } from "../app/api/rooms/[code]/admin/route";
-import { authenticateScraper, claim, deleteRoom, keys, loadRoom, masterAuthError, masterOverview, saveRoom, view } from "./server";
+import { HEAD as importHead } from "../app/api/rooms/[code]/import/route";
+import { claim, deleteRoom, keys, loadRoom, masterAuthError, masterOverview, saveRoom, view } from "./server";
 import { store } from "./store";
 import type { Room, RoomView } from "./types";
 
@@ -57,13 +58,19 @@ describe("masterAuthError", () => {
   });
 });
 
-describe("authenticateScraper", () => {
+describe("scraper authentication", () => {
   it("checks the room key without scanning imported friend lists", async () => {
     await track(makeRoom("AUTH"));
     const scan = vi.spyOn(store, "scan");
+    const head = async (key: string) =>
+      (
+        await importHead(new Request("http://localhost/api/rooms/AUTH/import", { method: "HEAD", headers: { "x-admin-key": key } }), {
+          params: Promise.resolve({ code: "AUTH" }),
+        })
+      ).status;
 
-    expect(await authenticateScraper("AUTH", "key-AUTH")).toBe(true);
-    expect(await authenticateScraper("AUTH", "wrong")).toBe(false);
+    expect(await head("key-AUTH")).toBe(204);
+    expect(await head("wrong")).toBe(403);
     expect(scan).not.toHaveBeenCalled();
   });
 });

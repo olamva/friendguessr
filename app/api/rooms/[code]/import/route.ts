@@ -11,6 +11,9 @@ interface Body {
   family: Friend[];
 }
 
+export const HEAD = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/import">) =>
+  new Response(null, { status: (await adminRoom(req, (await params).code)) ? 204 : 403 });
+
 export const GET = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/import">) => {
   const room = await adminRoom(req, (await params).code);
   if (!room) return fail("Feil romkode eller adminnøkkel", 403);
