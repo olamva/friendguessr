@@ -62,15 +62,15 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
         <div className="flex flex-1 flex-col items-center justify-center gap-8 py-8 text-center">
           <div className="flex flex-col gap-3">
             <h1 className="text-5xl font-black tracking-tight">Hvem er du?</h1>
-            <p className="text-balance text-muted-foreground">
-              {!open
-                ? free.length > 0
-                  ? "Velg navnet ditt for å se resultatet."
-                  : "Spillet er ferdig."
-                : free.length > 0
-                  ? "Trykk på navnet ditt, eller søk etter det."
-                  : "Søk etter navnet ditt for å bli med."}
-            </p>
+            {!(open && free.length > 0) && (
+              <p className="text-balance text-muted-foreground">
+                {open
+                  ? "Søk etter navnet ditt for å bli med."
+                  : free.length > 0
+                    ? "Velg navnet ditt for å se resultatet."
+                    : "Spillet er ferdig."}
+              </p>
+            )}
           </div>
           <div className="flex flex-col items-center gap-3">
             <div className="flex -space-x-3">
