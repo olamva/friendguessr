@@ -52,15 +52,28 @@ const Vote = ({ room, voterId }: VoteProps) => {
 
   if (locked || choice || room.voted.includes(voterId))
     return (
-      <Waiting visual={<BallotDrop />} title="Stemmen er levert">
+      <Waiting visual={<BallotDrop />} title="Stemmen din er levert!">
         {choice && (
-          <div className="flex w-full flex-col items-center gap-3">
-            <div className={cn("flex h-12 items-center text-lg font-medium", !shown && "invisible")}>
-              <PlayerName room={room} id={choice} />
+          <div className="flex w-full flex-col items-center">
+            <div className="w-full overflow-hidden pb-3" aria-hidden={!shown}>
+              <div
+                className={cn(
+                  "flex h-12 items-center justify-center text-lg font-medium transition-transform duration-300 ease-out motion-reduce:transition-none",
+                  !shown && "translate-y-15",
+                )}
+              >
+                <PlayerName room={room} id={choice} />
+              </div>
             </div>
             <Button variant="outline" size="lg" className="h-11 px-4" onClick={() => setShown((v) => !v)}>
-              {shown ? <EyeOff /> : <Eye />}
-              {shown ? "Skjul valget" : "Vis valget mitt"}
+              <span className="grid *:col-start-1 *:row-start-1 *:inline-flex *:items-center *:justify-center *:gap-1.5">
+                <span className={cn(shown && "invisible")}>
+                  <Eye /> Vis valget mitt
+                </span>
+                <span className={cn(!shown && "invisible")}>
+                  <EyeOff /> Skjul valget
+                </span>
+              </span>
             </Button>
           </div>
         )}
