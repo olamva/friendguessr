@@ -40,7 +40,7 @@ Ask for approval again if later changes alter the reviewed appearance.
 
 ## Deployment and cleanup
 
-Production runs at `https://venneguessr.ola-vassbotn.no` on the Oracle VM `minecraft` (`ssh ubuntu@82.70.43.201`). A timer on the VM deploys each new commit on `main` within about 3 minutes. Do not wait for the deployment. Start cleanup as soon as the PR state is `MERGED`.
+Production runs at `https://venneguessr.ola-vassbotn.no` on the Oracle VM `minecraft` (`ssh ubuntu@venneguessr.ola-vassbotn.no`). A timer on the VM deploys each new commit on `main` within about 3 minutes. Do not wait for the deployment. Start cleanup as soon as the PR state is `MERGED`.
 The VM setup is in `deploy/`. Caddy serves the domain. Its site block is in `cloud-init.yaml` of the `minecraft-server` repository. A deploy restarts the app and keeps the game state in the SQLite file `/var/lib/who-do-you-know/store.db`.
 Let GitHub delete the merged remote branch. Preserve thread history.
 Stop each dev server and preview process that you started before the final response.

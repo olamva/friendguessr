@@ -155,12 +155,8 @@ export const usePlayer = (code: string, room?: RoomView) => {
   const [voterId, setVoterId] = useState<string | null>();
   useEffect(() => setVoterId(saved.get(`voter:${code}`)), [code]);
   const join = (id: string | null) => [saved.set(`voter:${code}`, id), setVoterId(id)];
-  const leave = () => [
-    fetch(`/api/rooms/${code}/join`, { method: "DELETE", body: JSON.stringify({ id: voterId, device: deviceId() }) }),
-    join(null),
-  ];
   const playerId = voterId && room?.players.some((p) => p.id === voterId) ? voterId : null;
-  return { ready: voterId !== undefined, playerId, join, leave };
+  return { ready: voterId !== undefined, playerId, join };
 };
 
 export const castVote = async (code: string, turnId: string, voterId: string, choice: string, t: Dict) => {

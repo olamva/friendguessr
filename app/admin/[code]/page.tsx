@@ -214,7 +214,7 @@ const AdminPage = ({ params }: AdminPageProps) => {
   const router = useRouter();
   const [adminKey, saveKey] = useAdminKey(code);
   const { room, setRoom, error, missing } = useRoom(code, adminKey);
-  const { ready, playerId, join, leave } = usePlayer(code, room);
+  const { ready, playerId, join } = usePlayer(code, room);
   const [busy, setBusy] = useState(false);
   const [joining, setJoining] = useState(false);
 
@@ -244,7 +244,7 @@ const AdminPage = ({ params }: AdminPageProps) => {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 px-4 pt-2 pb-28">
-      <AdminHeader room={room} act={act} code={code} playerId={playerId} onLeave={leave} onJoin={() => setJoining(true)} />
+      <AdminHeader room={room} act={act} code={code} playerId={playerId} onJoin={() => setJoining(true)} />
       <Dialog open={joining} onOpenChange={setJoining}>
         <DialogContent>
           <DialogHeader>
@@ -276,11 +276,10 @@ interface AdminHeaderProps {
   act: Act;
   code: string;
   playerId: string | null;
-  onLeave: () => void;
   onJoin: () => void;
 }
 
-const AdminHeader = ({ room, act, code, playerId, onLeave, onJoin }: AdminHeaderProps) => {
+const AdminHeader = ({ room, act, code, playerId, onJoin }: AdminHeaderProps) => {
   const t = useT();
   const live = room.phase === "playing" || room.phase === "leaderboard";
   const canJoin = room.phase !== "finished" || room.players.some((p) => !room.claimed.includes(p.id));
@@ -291,21 +290,10 @@ const AdminHeader = ({ room, act, code, playerId, onLeave, onJoin }: AdminHeader
         <Monitor /> {t.tvView}
       </Button>
       <CastButton code={code} />
-      {playerId ? (
-        <div className="flex min-w-0 items-center gap-1">
-          <PlayerName room={room} id={playerId} className="font-medium" />
-          {!live && (
-            <Button variant="ghost" size="lg" className="h-11 text-base text-muted-foreground" onClick={onLeave}>
-              {t.change}
-            </Button>
-          )}
-        </div>
-      ) : (
-        canJoin && (
-          <Button variant="secondary" size="lg" className="h-11" onClick={onJoin}>
-            {t.joinGame}
-          </Button>
-        )
+      {!playerId && canJoin && (
+        <Button variant="secondary" size="lg" className="h-11" onClick={onJoin}>
+          {t.joinGame}
+        </Button>
       )}
       {room.phase === "finished" && (
         <Button variant="ghost" size="icon-xl" aria-label={t.toHome} nativeButton={false} render={<a href="/" />}>
