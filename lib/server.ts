@@ -65,6 +65,8 @@ export const adminRoom = async (req: Request, code: string) => {
   return room && req.headers.get("x-admin-key") === room.adminKey ? room : undefined;
 };
 
+export const authenticateScraper = async (code: string, key: string) => (await loadRoom(code).catch(() => undefined))?.adminKey === key;
+
 export const loadData = async (room: Room): Promise<Record<string, FriendData | undefined>> =>
   Object.fromEntries(
     await Promise.all(

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DELETE as deleteImportedFriendListRoute } from "../app/api/admin/friends/[id]/route";
 import { POST as adminPost } from "../app/api/rooms/[code]/admin/route";
-import { claim, deleteRoom, keys, loadRoom, masterAuthError, masterOverview, saveRoom, view } from "./server";
+import { authenticateScraper, claim, deleteRoom, keys, loadRoom, masterAuthError, masterOverview, saveRoom, view } from "./server";
 import { store } from "./store";
 import type { Room, RoomView } from "./types";
 
@@ -27,6 +27,7 @@ const origMasterKey = env.MASTER_ADMIN_KEY;
 const origNodeEnv = env.NODE_ENV;
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   for (const code of created.splice(0)) await store.delPrefix(keys.room(code));
   await store.delPrefix("friends");
@@ -53,6 +54,17 @@ describe("masterAuthError", () => {
     expect(masterAuthError(new Request("http://localhost/api/admin"))?.status).toBe(403);
     expect(masterAuthError(new Request("http://localhost/api/admin", { headers: { "x-admin-key": "wrong" } }))?.status).toBe(403);
     expect(masterAuthError(new Request("http://localhost/api/admin", { headers: { "x-admin-key": "super-secret" } }))).toBeUndefined();
+  });
+});
+
+describe("authenticateScraper", () => {
+  it("checks the room key without scanning imported friend lists", async () => {
+    await track(makeRoom("AUTH"));
+    const scan = vi.spyOn(store, "scan");
+
+    expect(await authenticateScraper("AUTH", "key-AUTH")).toBe(true);
+    expect(await authenticateScraper("AUTH", "wrong")).toBe(false);
+    expect(scan).not.toHaveBeenCalled();
   });
 });
 
@@ -239,6 +251,15 @@ describe("view", () => {
       players: [
         { id: "ola", importStatus: "importing" },
         { id: "kari", importStatus: "pending" },
+      ],
+    });
+
+    scrapers.get("WS")!.values().next().value!.current = "kari";
+    expect(await view(room)).toMatchObject({
+      scraperRunning: true,
+      players: [
+        { id: "ola", importStatus: "pending" },
+        { id: "kari", importStatus: "importing" },
       ],
     });
   });

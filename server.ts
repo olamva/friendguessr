@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import { createServer } from "node:http";
 import next from "next";
 import { WebSocketServer, type WebSocket } from "ws";
+import { authenticateScraper } from "./lib/server";
 
 const port = Number(process.env.PORT ?? 3000);
 const hostname = process.env.HOSTNAME ?? "0.0.0.0";
@@ -109,10 +110,7 @@ server.on("upgrade", (req, socket, head) => {
         }
         if (host || authenticating || !msg.key) return;
         authenticating = true;
-        const ok = await api(`${code}/import`, msg.key).then(
-          (r) => r.ok,
-          () => false,
-        );
+        const ok = await authenticateScraper(code, msg.key);
         authenticating = false;
         if (!ok || ws.readyState !== ws.OPEN) return;
         scraper = { current: latestCurrent, at: Date.now() };
