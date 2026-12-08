@@ -1,237 +1,459 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Maximize, Minus, Plus, Sparkles } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import type { MasterImportedPlayer, MasterOverview } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import type { MasterImportedPlayer } from "@/lib/types";
 import { Person } from "@/components/game";
+import { Button } from "@/components/ui/button";
 
-const eachPair = (n: number, visit: (i: number, j: number) => void) => {
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) visit(i, j);
-};
+interface Body {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  fixed?: boolean;
+}
 
-const layout = (links: number[][], sizes: number[], labels: number[], width: number, height: number) => {
-  const pos = sizes.map((_, i) => ({ x: Math.cos((2 * Math.PI * i) / sizes.length), y: Math.sin((2 * Math.PI * i) / sizes.length) }));
-  const linked = new Set(links.flatMap(([a, b]) => [`${a}-${b}`, `${b}-${a}`]));
-  const push = (i: number, dx: number, dy: number) => [(pos[i].x += dx), (pos[i].y += dy)];
-  for (let step = 0, steps = 300; step < steps; step++) {
-    const force = pos.map((p) => ({ x: -p.x * 0.05, y: -p.y * 0.05 }));
-    eachPair(pos.length, (i, j) => {
-      const [dx, dy] = [pos[i].x - pos[j].x, pos[i].y - pos[j].y];
-      const d2 = dx * dx + dy * dy + 1e-3;
-      [
-        (force[i].x += (dx / d2) * 0.04),
-        (force[i].y += (dy / d2) * 0.04),
-        (force[j].x -= (dx / d2) * 0.04),
-        (force[j].y -= (dy / d2) * 0.04),
-      ];
-    });
-    for (const [a, b] of links) {
-      const [dx, dy] = [(pos[b].x - pos[a].x) * 0.1, (pos[b].y - pos[a].y) * 0.1];
-      [(force[a].x += dx), (force[a].y += dy), (force[b].x -= dx), (force[b].y -= dy)];
+interface Link {
+  a: string;
+  b: string;
+  rest: number;
+  strength: number;
+}
+
+interface View {
+  x: number;
+  y: number;
+  k: number;
+}
+
+const step = (bodies: Map<string, Body>, links: Link[], alpha: number) => {
+  const list = [...bodies.values()];
+  for (let i = 0; i < list.length; i++)
+    for (let j = i + 1; j < list.length; j++) {
+      const [p, q] = [list[i], list[j]];
+      const [dx, dy] = [q.x - p.x || Math.random() - 0.5, q.y - p.y || Math.random() - 0.5];
+      const d2 = dx * dx + dy * dy;
+      const d = Math.sqrt(d2);
+      const gap = Math.max(p.r, 36) + Math.max(q.r, 36) + 24 - d;
+      const push = (600 * alpha) / d2 + (gap > 0 ? (gap / d) * 0.25 : 0);
+      [(p.vx -= dx * push), (p.vy -= dy * push), (q.vx += dx * push), (q.vy += dy * push)];
     }
-    const heat = 0.5 * (1 - step / steps);
-    pos.forEach((_, i) => push(i, force[i].x * heat, force[i].y * heat));
+  for (const { a, b, rest, strength } of links) {
+    const [p, q] = [bodies.get(a), bodies.get(b)];
+    if (!p || !q) continue;
+    const [dx, dy] = [q.x + q.vx - p.x - p.vx, q.y + q.vy - p.y - p.vy];
+    const d = Math.hypot(dx, dy) || 1;
+    const pull = ((d - rest) / d) * alpha * strength * 0.5;
+    [(p.vx += dx * pull), (p.vy += dy * pull), (q.vx -= dx * pull), (q.vy -= dy * pull)];
   }
-  const [minX, maxX, minY, maxY] = [
-    Math.min(...pos.map((p) => p.x)),
-    Math.max(...pos.map((p) => p.x)),
-    Math.min(...pos.map((p) => p.y)),
-    Math.max(...pos.map((p) => p.y)),
-  ];
-  pos.forEach((p) => [
-    (p.x = width * (0.1 + (0.8 * (p.x - minX)) / (maxX - minX || 1))),
-    (p.y = height * (0.1 + (0.8 * (p.y - minY)) / (maxY - minY || 1))),
-  ]);
-  for (let step = 0; step < 300; step++) {
-    for (const [a, b] of links)
-      pos.forEach((c, i) => {
-        if (i === a || i === b || (linked.has(`${i}-${a}`) && linked.has(`${i}-${b}`))) return;
-        const [ex, ey] = [pos[b].x - pos[a].x, pos[b].y - pos[a].y];
-        const t = ((c.x - pos[a].x) * ex + (c.y - pos[a].y) * ey) / (ex * ex + ey * ey || 1);
-        const [nx, ny] = [c.x - pos[a].x - t * ex, c.y - pos[a].y - t * ey];
-        const d = Math.hypot(nx, ny) || 1;
-        const gap = (sizes[i] / 2 + 8 - d) / d;
-        if (t <= 0 || t >= 1 || gap <= 0) return;
-        [push(i, nx * gap * 0.6, ny * gap * 0.6), push(a, -nx * gap * 0.2, -ny * gap * 0.2), push(b, -nx * gap * 0.2, -ny * gap * 0.2)];
-      });
-    eachPair(pos.length, (i, j) => {
-      const [dx, dy] = [pos[j].x - pos[i].x, pos[j].y - pos[i].y];
-      const [upper, lower] = dy >= 0 ? [i, j] : [j, i];
-      const [ox, oy] = [88 - Math.abs(dx), (sizes[upper] + sizes[lower]) / 2 + labels[upper] + 10 - Math.abs(dy)];
-      if (ox <= 0 || oy <= 0) return;
-      const [sx, sy] = ox < oy ? [(Math.sign(dx) || 1) * ox * 0.5, 0] : [0, (Math.sign(dy) || 1) * oy * 0.5];
-      [push(i, -sx, -sy), push(j, sx, sy)];
-    });
-    pos.forEach((p, i) => {
-      p.x = Math.min(Math.max(p.x, 44), width - 44);
-      p.y = Math.min(Math.max(p.y, sizes[i] / 2 + 8), height - sizes[i] / 2 - labels[i] - 10);
-    });
+  for (const p of list) {
+    if (p.fixed) {
+      [p.vx, p.vy] = [0, 0];
+      continue;
+    }
+    p.vx = (p.vx - p.x * 0.04 * alpha) * 0.6;
+    p.vy = (p.vy - p.y * 0.04 * alpha) * 0.6;
+    [(p.x += p.vx), (p.y += p.vy)];
   }
-  return pos.map((p) => ({ x: (100 * p.x) / width, y: (100 * p.y) / height }));
 };
+
+const fit = (bodies: Map<string, Body>, width: number, height: number): View => {
+  const list = [...bodies.values()];
+  const [x0, x1] = [Math.min(...list.map((p) => p.x - 44)), Math.max(...list.map((p) => p.x + 44))];
+  const [y0, y1] = [Math.min(...list.map((p) => p.y - p.r - 8)), Math.max(...list.map((p) => p.y + p.r + 36))];
+  const k = Math.min(Math.max(Math.min(width / (x1 - x0 + 64), height / (y1 - y0 + 64)), 0.25), 1.5);
+  return { k, x: width / 2 - (k * (x0 + x1)) / 2, y: height / 2 - (k * (y0 + y1)) / 2 };
+};
+
+interface HoverCardProps {
+  player: MasterImportedPlayer;
+  partner?: MasterImportedPlayer;
+  common?: MasterOverview["shared"][number];
+  place: { below: boolean; flip: boolean };
+  friendships: number;
+  mutuals: number;
+}
+
+const HoverCard = ({ player: card, partner, common, place, friendships, mutuals }: HoverCardProps) => (
+  <div
+    className={cn(
+      "pointer-events-none absolute w-64 animate-in rounded-xl border bg-popover/95 p-3 text-xs text-popover-foreground shadow-xl shadow-black/40 backdrop-blur-md duration-150 fade-in zoom-in-95",
+      place.below ? "top-full mt-2" : "bottom-full mb-2",
+      place.flip ? "right-1/2" : "left-1/2",
+    )}
+    style={{
+      scale: "calc(1 / var(--k))",
+      transformOrigin: `${place.below ? "top" : "bottom"} ${place.flip ? "right" : "left"}`,
+    }}
+  >
+    {common && partner ? (
+      <>
+        <div className="flex items-center gap-3">
+          <div className="flex shrink-0 -space-x-3">
+            {[card, partner].map((p) => (
+              <Person key={p.id} name={p.name} photoUrl={p.photoUrl} className="size-9 ring-2 ring-popover" />
+            ))}
+          </div>
+          <p className="text-sm font-semibold tabular-nums">
+            {common[2]} felles {common[2] === 1 ? "venn" : "venner"}
+          </p>
+        </div>
+        <ul className="mt-3 flex flex-col gap-1.5">
+          {common[3].map((friend, i) => (
+            <li key={i} className="flex items-center gap-2">
+              <Person name={friend.name} photoUrl={friend.photoUrl} className="size-6 shrink-0 text-[10px]" />
+              <span className="min-w-0 flex-1 truncate">{friend.name}</span>
+              {friend.reach === 2 && (
+                <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                  <Sparkles className="size-3" />
+                  Bare dere
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+        {common[2] > common[3].length && <p className="mt-2 border-t pt-2 text-muted-foreground">og {common[2] - common[3].length} til</p>}
+      </>
+    ) : (
+      <>
+        <div className="flex items-center gap-3">
+          <Person name={card.name} photoUrl={card.photoUrl} className="size-10 shrink-0" />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{card.name}</p>
+            <p className="text-muted-foreground tabular-nums">
+              {card.friendCount} venner{card.familyCount > 0 && ` og ${card.familyCount} familie`}
+            </p>
+          </div>
+        </div>
+        <dl className="mt-3 grid grid-cols-2 gap-2">
+          {[
+            ["Venner i grafen", friendships],
+            ["Felles venn med", mutuals],
+          ].map(([label, value]) => (
+            <div key={label} className="flex flex-col-reverse rounded-lg bg-muted/60 px-2.5 py-2">
+              <dt className="text-[11px] text-muted-foreground">{label}</dt>
+              <dd className="text-lg leading-tight font-semibold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </>
+    )}
+  </div>
+);
 
 interface FriendGraphProps {
   players: MasterImportedPlayer[];
   friendships: [string, string, number][];
   mutuals: [string, string][];
-  shared: [string, string, string[]][];
+  shared: MasterOverview["shared"];
 }
 
 export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGraphProps) => {
   const [selected, setSelected] = useState<string>();
-  const [hovered, setHovered] = useState<string>();
-  const [box, setBox] = useState<{ width: number; height: number }>();
-  const [labels, setLabels] = useState<Record<string, number>>({});
-  const panel = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const next = Object.fromEntries(
-      [...panel.current!.querySelectorAll<HTMLElement>("[data-label]")].map((el) => [el.dataset.label!, el.offsetHeight]),
-    );
-    if (JSON.stringify(next) !== JSON.stringify(labels)) setLabels(next);
-  });
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) =>
-      setBox({ width: Math.round(entry.contentRect.width), height: Math.round(entry.contentRect.height) }),
-    );
-    observer.observe(panel.current!);
-    return () => observer.disconnect();
-  }, []);
-  const touches = (pairs: (string | number)[][], id: string) => pairs.some((pair) => pair.includes(selected!) && pair.includes(id));
-  const count = (pairs: (string | number)[][], id: string) => pairs.filter((pair) => pair.includes(id)).length;
+  const [hovered, setHovered] = useState<{ id: string; below: boolean; flip: boolean }>();
+  const [dragging, setDragging] = useState<string>();
+  const viewport = useRef<HTMLDivElement>(null);
+  const world = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const bodies = useRef(new Map<string, Body>());
+  const links = useRef<Link[]>([]);
+  const delays = useRef(new Map<string, number>());
+  const view = useRef<View & { auto: boolean; goal?: View }>({ x: 0, y: 0, k: 1, auto: true });
+  const heat = useRef({ alpha: 1, target: 0, frame: 0 });
+  const gesture = useRef({ pointers: new Map<number, { x: number; y: number }>(), node: "", travel: 0, fling: { x: 0, y: 0, t: 0 } });
+
   const maxFriends = Math.max(1, ...players.map((p) => p.friendCount));
   const maxMutual = Math.max(1, ...friendships.map(([, , mutual]) => mutual));
-  const sizeOf = (p: MasterImportedPlayer) => 24 + 32 * Math.sqrt(p.friendCount / maxFriends);
-  const sorted = players.toSorted((a, b) => a.id.localeCompare(b.id));
-  const ids = sorted.map((p) => p.id);
-  const bounds = sorted.map(sizeOf);
-  const heights = sorted.map((p) => labels[p.id] ?? 0);
-  const pos = useMemo(() => {
-    const index = new Map(ids.map((id, i) => [id, i]));
-    const links = friendships.map(([a, b]) => [index.get(a)!, index.get(b)!]);
-    const spots = box ? layout(links, bounds, heights, box.width, box.height) : [];
-    return new Map(spots.map((spot, i) => [ids[i], spot]));
-  }, [box?.width, box?.height, JSON.stringify([ids, friendships, bounds, heights])]);
-  const minHeight = box && (2 * 88 * bounds.reduce((sum, size, i) => sum + size + heights[i] + 10, 0)) / box.width;
-  const radius = new Map(players.map((p) => [p.id, sizeOf(p) / 2]));
-  const ends = (a: string, b: string) => {
-    const [p, q] = [pos.get(a), pos.get(b)];
-    if (!p || !q || !box) return {};
-    const [dx, dy] = [q.x - p.x, q.y - p.y];
-    const length = Math.hypot((dx * box.width) / 100, (dy * box.height) / 100) || 1;
-    const [ta, tb] = [radius.get(a)! / length, 1 - radius.get(b)! / length];
-    return { x1: p.x + dx * ta, y1: p.y + dy * ta, x2: p.x + dx * tb, y2: p.y + dy * tb };
+  const radius = new Map(players.map((p) => [p.id, 16 + 18 * Math.sqrt(p.friendCount / maxFriends)]));
+  const shape = JSON.stringify([[...radius], friendships, mutuals]);
+
+  const draw = () => {
+    const { x, y, k } = view.current;
+    world.current!.style.transform = `translate(${x}px, ${y}px) scale(${k})`;
+    viewport.current!.style.setProperty("--k", String(k));
+    Object.assign(grid.current!.style, { backgroundSize: `${24 * k}px ${24 * k}px`, backgroundPosition: `${x}px ${y}px` });
+    for (const el of world.current!.querySelectorAll<HTMLElement>("[data-node]")) {
+      const p = bodies.current.get(el.dataset.node!);
+      if (p) el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+    }
+    for (const line of world.current!.querySelectorAll("line")) {
+      const [p, q] = [bodies.current.get(line.dataset.a!), bodies.current.get(line.dataset.b!)];
+      if (!p || !q) continue;
+      const [dx, dy] = [q.x - p.x, q.y - p.y];
+      const d = Math.hypot(dx, dy) || 1;
+      line.setAttribute("x1", String(p.x + (dx * p.r) / d));
+      line.setAttribute("y1", String(p.y + (dy * p.r) / d));
+      line.setAttribute("x2", String(q.x - (dx * q.r) / d));
+      line.setAttribute("y2", String(q.y - (dy * q.r) / d));
+    }
   };
-  const card = players.find((p) => p.id === hovered);
-  const cardPos = card && pos.get(card.id);
-  const common =
-    card && selected !== card.id ? shared.find(([a, b]) => [a, b].includes(card.id) && [a, b].includes(selected!))?.[2] : undefined;
+
+  const frame = () => {
+    const [h, v, el] = [heat.current, view.current, viewport.current];
+    if (!el) return;
+    h.alpha += (h.target - h.alpha) * 0.02;
+    step(bodies.current, links.current, h.alpha);
+    let busy = h.alpha > 0.003 || h.target > 0;
+    const goal = v.auto && bodies.current.size ? fit(bodies.current, el.clientWidth, el.clientHeight) : v.goal;
+    if (goal) {
+      [(v.x += (goal.x - v.x) * 0.12), (v.y += (goal.y - v.y) * 0.12), (v.k += (goal.k - v.k) * 0.12)];
+      const near = Math.abs(goal.x - v.x) + Math.abs(goal.y - v.y) < 0.5 && Math.abs(goal.k - v.k) < 0.001;
+      if (near && !v.auto) v.goal = undefined;
+      busy ||= !near;
+    }
+    draw();
+    h.frame = busy ? requestAnimationFrame(frame) : 0;
+  };
+
+  const wake = () => {
+    heat.current.frame ||= requestAnimationFrame(frame);
+  };
+
+  const zoomAt = (px: number, py: number, factor: number, smooth = false) => {
+    const v = view.current;
+    const from = (smooth && v.goal) || v;
+    const k = Math.min(Math.max(from.k * factor, 0.2), 4);
+    const next = { k, x: px - ((px - from.x) * k) / from.k, y: py - ((py - from.y) * k) / from.k };
+    v.auto = false;
+    if (smooth) v.goal = next;
+    else Object.assign(v, next, { goal: undefined });
+    wake();
+  };
+
+  const release = () => {
+    const g = gesture.current;
+    const p = bodies.current.get(g.node);
+    if (p) {
+      const fresh = performance.now() - g.fling.t < 60;
+      Object.assign(p, { fixed: false, vx: fresh ? g.fling.x : 0, vy: fresh ? g.fling.y : 0 });
+      heat.current.target = 0;
+    }
+    g.node = "";
+    setDragging(undefined);
+  };
+
+  useLayoutEffect(() => {
+    const map = bodies.current;
+    const first = map.size === 0;
+    for (const id of map.keys()) if (!radius.has(id)) map.delete(id);
+    players.forEach((player, i) => {
+      const r = radius.get(player.id)!;
+      const body = map.get(player.id);
+      if (body) return void (body.r = r);
+      const near = friendships
+        .filter((pair) => pair.includes(player.id))
+        .map(([a, b]) => map.get(a === player.id ? b : a))
+        .filter((p) => p !== undefined);
+      const angle = first ? (2 * Math.PI * i) / players.length : Math.random() * 2 * Math.PI;
+      const [cx, cy] = near.length
+        ? [near.reduce((s, p) => s + p.x, 0) / near.length, near.reduce((s, p) => s + p.y, 0) / near.length]
+        : [0, 0];
+      const spread = first ? 60 * Math.sqrt(players.length) : 24;
+      map.set(player.id, { x: cx + Math.cos(angle) * spread, y: cy + Math.sin(angle) * spread, vx: 0, vy: 0, r });
+    });
+    const degree = (id: string) => friendships.filter((pair) => pair.includes(id)).length || 1;
+    links.current = [
+      ...friendships.map(([a, b, mutual]) => ({
+        a,
+        b,
+        rest: 130,
+        strength: (0.4 + 0.6 * Math.sqrt(mutual / maxMutual)) / Math.min(degree(a), degree(b)),
+      })),
+      ...mutuals.map(([a, b]) => ({ a, b, rest: 220, strength: 0.04 })),
+    ];
+    const el = viewport.current!;
+    if (first) Object.assign(view.current, fit(map, el.clientWidth, el.clientHeight));
+    heat.current.alpha = Math.max(heat.current.alpha, first ? 1 : 0.6);
+    draw();
+    wake();
+  }, [shape]);
+
+  useEffect(() => {
+    const el = viewport.current!;
+    const g = gesture.current;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      zoomAt(e.clientX - rect.left, e.clientY - rect.top, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+    };
+    const move = (e: PointerEvent) => {
+      const prev = g.pointers.get(e.pointerId);
+      if (!prev) return;
+      const [dx, dy] = [e.clientX - prev.x, e.clientY - prev.y];
+      const v = view.current;
+      const other = [...g.pointers].find(([id]) => id !== e.pointerId)?.[1];
+      if (other) {
+        const rect = el.getBoundingClientRect();
+        const [ax, ay] = [(prev.x + other.x) / 2 - rect.left, (prev.y + other.y) / 2 - rect.top];
+        const span = Math.hypot(prev.x - other.x, prev.y - other.y) || 1;
+        zoomAt(ax, ay, Math.hypot(e.clientX - other.x, e.clientY - other.y) / span);
+        [(v.x += dx / 2), (v.y += dy / 2), (g.travel = Infinity)];
+      } else if (g.node) {
+        const p = bodies.current.get(g.node);
+        if (p) [(p.x += dx / v.k), (p.y += dy / v.k)];
+        g.fling = { x: dx / v.k, y: dy / v.k, t: performance.now() };
+      } else [(v.x += dx), (v.y += dy), (v.auto = false), (v.goal = undefined)];
+      g.travel += Math.hypot(dx, dy);
+      g.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      wake();
+    };
+    const up = (e: PointerEvent) => g.pointers.delete(e.pointerId) && release();
+    const observer = new ResizeObserver(() => view.current.auto && wake());
+    observer.observe(el);
+    el.addEventListener("wheel", wheel, { passive: false });
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("wheel", wheel);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      cancelAnimationFrame(heat.current.frame);
+      heat.current.frame = 0;
+    };
+  }, []);
+
+  const grab = (e: ReactPointerEvent) => {
+    const g = gesture.current;
+    if (!g.pointers.size) g.travel = 0;
+    g.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const node = (e.target as Element).closest<HTMLElement>("[data-node]")?.dataset.node;
+    if (g.pointers.size > 1) return release();
+    if (!node) return;
+    [(g.node = node), (bodies.current.get(node)!.fixed = true), (heat.current.target = 0.25)];
+    setDragging(node);
+    wake();
+  };
+
+  const clicked = (e: MouseEvent) => e.detail === 0 || gesture.current.travel < 5;
+
+  const zoomBy = (factor: number) => zoomAt(viewport.current!.clientWidth / 2, viewport.current!.clientHeight / 2, factor, true);
+
+  const touches = (pairs: (string | number)[][], id: string) => pairs.some((pair) => pair.includes(selected!) && pair.includes(id));
+  const count = (pairs: (string | number)[][], id: string) => pairs.filter((pair) => pair.includes(id)).length;
+  const first = delays.current.size === 0;
+  players.forEach((p, i) => delays.current.has(p.id) || delays.current.set(p.id, first ? i * 45 : 0));
+  const card = !dragging ? players.find((p) => p.id === hovered?.id) : undefined;
+  const common = card && selected !== card.id ? shared.find(([a, b]) => [a, b].includes(card.id) && [a, b].includes(selected!)) : undefined;
+  const partner = players.find((p) => p.id === selected);
+
   return (
     <div
-      ref={panel}
-      className="relative aspect-square w-full rounded-lg border bg-card sm:aspect-[4/3]"
-      style={{ minHeight }}
-      onClick={() => setSelected(undefined)}
-    >
-      <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-        {mutuals.map(([a, b]) => (
-          <line
-            key={`${a}-${b}`}
-            {...ends(a, b)}
-            vectorEffect="non-scaling-stroke"
-            strokeDasharray="3 3"
-            className={cn("stroke-muted-foreground/25 transition-opacity", selected && a !== selected && b !== selected && "opacity-0")}
-          />
-        ))}
-        {friendships.map(([a, b, mutual]) => (
-          <line
-            key={`${a}-${b}`}
-            {...ends(a, b)}
-            vectorEffect="non-scaling-stroke"
-            strokeWidth={0.75 + 1.75 * Math.sqrt(mutual / maxMutual)}
-            className={cn(
-              "stroke-muted-foreground/30 transition-opacity",
-              selected && (a === selected || b === selected ? "stroke-primary" : "opacity-10"),
-            )}
-          />
-        ))}
-      </svg>
-      {players.map((player) => {
-        const size = sizeOf(player);
-        return (
-          <button
-            key={player.id}
-            type="button"
-            className={cn(
-              "absolute flex w-20 -translate-x-1/2 flex-col items-center gap-0.5 transition-opacity",
-              !pos.has(player.id) && "invisible",
-              selected &&
-                player.id !== selected &&
-                (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
-            )}
-            style={{ left: `${pos.get(player.id)?.x}%`, top: `${pos.get(player.id)?.y}%`, marginTop: -size / 2 }}
-            aria-pressed={selected === player.id}
-            onMouseEnter={() => setHovered(player.id)}
-            onMouseLeave={() => setHovered(undefined)}
-            onClick={(e) => [e.stopPropagation(), setSelected(selected === player.id ? undefined : player.id)]}
-          >
-            <div className="transition-[width,height]" style={{ width: size, height: size }}>
-              <Person
-                name={player.name}
-                photoUrl={player.photoUrl}
-                className={cn("size-full ring-2", selected === player.id ? "ring-primary" : "ring-card")}
-              />
-            </div>
-            <span
-              data-label={player.id}
-              className="w-full text-center text-balance break-words text-[10px] leading-tight [text-shadow:0_0_3px_var(--card),0_0_3px_var(--card),0_0_3px_var(--card)] sm:text-xs"
-            >
-              {player.name}
-            </span>
-          </button>
-        );
-      })}
-      {card && cardPos && (
-        <div
-          className={cn(
-            "pointer-events-none absolute z-10 w-48 rounded-lg border bg-popover p-3 text-xs text-popover-foreground shadow-md",
-            cardPos.x > 50 && "-translate-x-full",
-          )}
-          style={{
-            left: `${cardPos.x}%`,
-            ...(cardPos.y > 50
-              ? { bottom: `calc(${100 - cardPos.y}% + ${sizeOf(card) / 2 + 6}px)` }
-              : { top: `calc(${cardPos.y}% + ${sizeOf(card) / 2 + (labels[card.id] ?? 0) + 8}px)` }),
-          }}
-        >
-          {common ? (
-            <>
-              <p className="mb-1.5 text-sm font-medium">
-                {common.length} felles {common.length === 1 ? "venn" : "venner"}
-              </p>
-              <ul className="space-y-0.5">
-                {common.slice(0, 12).map((name, i) => (
-                  <li key={i}>{name}</li>
-                ))}
-              </ul>
-              {common.length > 12 && <p className="mt-1 text-muted-foreground">og {common.length - 12} til</p>}
-            </>
-          ) : (
-            <>
-              <p className="mb-1.5 text-sm font-medium">{card.name}</p>
-              <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 tabular-nums">
-                <dt className="text-muted-foreground">Venner</dt>
-                <dd className="text-right">{card.friendCount}</dd>
-                <dt className="text-muted-foreground">Familie</dt>
-                <dd className="text-right">{card.familyCount}</dd>
-                <dt className="text-muted-foreground">Koblinger</dt>
-                <dd className="text-right">{count(friendships, card.id)}</dd>
-                <dt className="text-muted-foreground">Felles venn med</dt>
-                <dd className="text-right">{count(mutuals, card.id)}</dd>
-              </dl>
-            </>
-          )}
-        </div>
+      ref={viewport}
+      className={cn(
+        "relative h-[70dvh] min-h-96 w-full touch-none overflow-hidden select-none [&_img]:pointer-events-none",
+        dragging ? "cursor-grabbing" : "cursor-grab",
       )}
+      onPointerDown={grab}
+      onClick={(e) => clicked(e) && setSelected(undefined)}
+    >
+      <div
+        ref={grid}
+        aria-hidden
+        className="absolute inset-0 bg-[radial-gradient(circle,var(--input)_1px,transparent_1.5px)] [mask-image:linear-gradient(to_bottom,transparent,black_12%,black_88%,transparent)]"
+      />
+      <div ref={world} className="absolute top-0 left-0 origin-top-left">
+        <svg className="absolute overflow-visible" width={1} height={1} aria-hidden>
+          {mutuals.map(([a, b]) => (
+            <line
+              key={`${a}-${b}`}
+              data-a={a}
+              data-b={b}
+              strokeDasharray="4 4"
+              className={cn(
+                "animate-in stroke-muted-foreground/25 transition-opacity duration-700 fade-in",
+                selected && a !== selected && b !== selected && "opacity-0",
+              )}
+            />
+          ))}
+          {friendships.map(([a, b, mutual]) => (
+            <line
+              key={`${a}-${b}`}
+              data-a={a}
+              data-b={b}
+              strokeWidth={1.25 + 2.5 * Math.sqrt(mutual / maxMutual)}
+              strokeLinecap="round"
+              className={cn(
+                "animate-in stroke-muted-foreground/30 transition-[opacity,stroke] duration-700 fade-in",
+                selected && (a === selected || b === selected ? "stroke-primary" : "opacity-10"),
+              )}
+            />
+          ))}
+        </svg>
+        {players.map((player) => {
+          const r = radius.get(player.id)!;
+          const active = selected === player.id;
+          return (
+            <div key={player.id} data-node={player.id} className={cn("absolute top-0 left-0", hovered?.id === player.id && "z-10")}>
+              <div
+                className={cn(
+                  "absolute w-20 -translate-x-1/2 transition-opacity duration-300",
+                  selected && !active && (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
+                )}
+                style={{ top: -r }}
+              >
+                <button
+                  type="button"
+                  className="graph-pop group flex w-full cursor-[inherit] flex-col items-center gap-0.5 outline-none"
+                  style={{ animationDelay: `${delays.current.get(player.id)}ms` }}
+                  aria-pressed={active}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== "mouse") return;
+                    const [box, rect] = [e.currentTarget.getBoundingClientRect(), viewport.current!.getBoundingClientRect()];
+                    setHovered({ id: player.id, below: box.top - rect.top < rect.height / 2, flip: box.left - rect.left > rect.width / 2 });
+                  }}
+                  onPointerLeave={() => setHovered(undefined)}
+                  onClick={(e) => [e.stopPropagation(), clicked(e) && setSelected(active ? undefined : player.id)]}
+                >
+                  <div
+                    className={cn(
+                      "relative rounded-full transition-[scale,box-shadow] duration-200 ease-out group-hover:scale-110 group-focus-visible:ring-3 group-focus-visible:ring-ring/50",
+                      dragging === player.id && "scale-115 shadow-xl shadow-black/50",
+                    )}
+                    style={{ width: 2 * r, height: 2 * r }}
+                  >
+                    {active && <span className="absolute inset-0 animate-ping rounded-full bg-primary/25" />}
+                    <Person
+                      name={player.name}
+                      photoUrl={player.photoUrl}
+                      className={cn("size-full ring-2 transition-shadow", active ? "ring-primary" : "ring-background")}
+                    />
+                  </div>
+                  <span className="w-full text-center text-[10px] leading-tight text-balance break-words [text-shadow:0_0_3px_var(--background),0_0_3px_var(--background),0_0_3px_var(--background)] sm:text-xs">
+                    {player.name}
+                  </span>
+                </button>
+                {card?.id === player.id && (
+                  <HoverCard
+                    player={card}
+                    partner={partner}
+                    common={common}
+                    place={hovered!}
+                    friendships={count(friendships, card.id)}
+                    mutuals={count(mutuals, card.id)}
+                  />
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="absolute right-4 bottom-4 flex gap-1" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+        <Button variant="outline" size="icon-sm" aria-label="Zoom ut" onClick={() => zoomBy(1 / 1.4)}>
+          <Minus />
+        </Button>
+        <Button variant="outline" size="icon-sm" aria-label="Zoom inn" onClick={() => zoomBy(1.4)}>
+          <Plus />
+        </Button>
+        <Button variant="outline" size="icon-sm" aria-label="Tilpass" onClick={() => [(view.current.auto = true), wake()]}>
+          <Maximize />
+        </Button>
+      </div>
     </div>
   );
 };

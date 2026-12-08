@@ -202,17 +202,20 @@ describe("masterOverview and deleteRoom", () => {
     expect(friendships.map((pair) => pair.join("-")).sort()).toEqual(["kari-ola-2", "kari-per-1", "ola-per-1"]);
   });
 
-  it("lists the names of the friends that each pair of players share", async () => {
+  it("lists the friends that each pair of players share, rarest first", async () => {
     const list = (...friends: string[][]) => JSON.stringify({ friends: friends.map(([id, name]) => ({ id, name })), family: [] });
-    await store.set(keys.friends("ola"), list(["kari", "Kari"], ["s2", "Åse"], ["s1", "Bo"]));
-    await store.set(keys.friends("kari"), list(["s1", "Bo"]));
-    await store.set(keys.friends("per"), list(["kari", "Kari"], ["s2", "Åse"]));
+    await store.set(keys.friends("ola"), list(["kari", "Kari"], ["s2", "Åse"], ["s1", "Bo"], ["s3", "Ali"]));
+    await store.set(keys.friends("kari"), list(["s1", "Bo"], ["s3", "Ali"]));
+    await store.set(keys.friends("per"), list(["kari", "Kari"], ["s2", "Åse"], ["s3", "Ali"]));
     await store.set(keys.friends("lise"), list());
 
     const { shared } = await masterOverview();
-    expect(Object.fromEntries(shared.map(([a, b, names]) => [`${a}-${b}`, names]))).toEqual({
-      "kari-ola": ["Bo"],
-      "ola-per": ["Kari", "Åse"],
+    expect(
+      Object.fromEntries(shared.map(([a, b, total, friends]) => [`${a}-${b}`, [total, friends.map((f) => `${f.name}:${f.reach}`)]])),
+    ).toEqual({
+      "kari-ola": [2, ["Bo:2", "Ali:3"]],
+      "kari-per": [1, ["Ali:3"]],
+      "ola-per": [3, ["Kari:2", "Åse:2", "Ali:3"]],
     });
   });
 
