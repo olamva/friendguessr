@@ -8,7 +8,7 @@ import type { Dict } from "@/lib/i18n";
 import { useT } from "@/lib/lang";
 import type { MasterGame, MasterImportedPlayer, Phase } from "@/lib/types";
 import { FriendGraph } from "@/components/friend-graph";
-import { Person, TopBar } from "@/components/game";
+import { Loading, Person, TopBar } from "@/components/game";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -320,7 +320,7 @@ const MasterAdminPage = () => {
     return (
       <>
         {bar}
-        <main className="grid min-h-dvh place-items-center text-muted-foreground">{error?.message ?? "…"}</main>
+        <Loading error={error?.message} />
       </>
     );
 

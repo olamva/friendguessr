@@ -36,17 +36,18 @@ export const useRoom = (code: string, adminKey?: string | null) => {
   const t = useT();
   const [room, setRoom] = useState<RoomView>();
   const [error, setError] = useState<string>();
+  const [missing, setMissing] = useState(false);
   useEffect(
     () =>
       socket(
         `/api/rooms/${code}/ws`,
         adminKey ?? undefined,
-        (body) => (body.error ? setError(body.error as string) : [setRoom(body as unknown as RoomView), setError(undefined)]),
+        (body) => [setMissing(!!body.error), setRoom(body.error ? undefined : (body as unknown as RoomView)), setError(undefined)],
         () => setError(t.lost),
       ),
     [code, adminKey, t],
   );
-  return { room, setRoom, error };
+  return { room, setRoom, error, missing };
 };
 
 export const useMasterAdmin = (adminKey?: string | null, attempt = 0) => {

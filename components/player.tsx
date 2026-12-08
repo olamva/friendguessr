@@ -1,13 +1,13 @@
 "use client";
 
-import { Check, ChevronRight, Mic, Search, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, ChevronRight, Eye, EyeOff, Mic, Minus, Search, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "cn";
-import { profileUrlOf, SUGGESTION_PAGE } from "@/lib/facebook";
-import { deviceId, post } from "@/lib/client";
+import { fullPhoto, profileUrlOf, SUGGESTION_PAGE } from "@/lib/facebook";
+import { castVote, deviceId, post, saved } from "@/lib/client";
 import { useT } from "@/lib/lang";
 import type { Friend, RoomView } from "@/lib/types";
-import { Or, Person, PlayerName, voteCounts } from "@/components/game";
+import { BallotDrop, HomeButton, Mystery, Or, Person, PlayerName, Presenters, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,6 +36,7 @@ const JoinHeading = ({ room, ended }: JoinHeadingProps) => {
         <h1 className="text-5xl font-black tracking-tight">{t.whoAreYou}</h1>
         {ended && <p className="text-balance text-muted-foreground">{t.gameOver}</p>}
       </div>
+      {ended && <HomeButton />}
       <div className="flex flex-col items-center gap-3">
         <div className="flex -space-x-3">
           {joined.length > 0
@@ -212,32 +213,147 @@ export const OnStage = ({ room, voterId }: PlayerViewProps) => {
   );
 };
 
-export const OutcomeBadge = ({ room, voterId }: PlayerViewProps) => {
+interface WaitingProps {
+  visual: ReactNode;
+  title: string;
+  children?: ReactNode;
+}
+
+export const Waiting = ({ visual, title, children }: WaitingProps) => (
+  <div className="flex flex-1 animate-in flex-col items-center justify-center gap-10 text-center fade-in">
+    {visual}
+    <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+    {children}
+  </div>
+);
+
+const Vote = ({ room, voterId }: PlayerViewProps) => {
   const t = useT();
   const turn = room.turn!;
-  const onStage = turn.speakers.includes(voterId);
-  const pick = turn.votes[voterId];
-  const counts = voteCounts(turn.votes);
-  const received = counts[voterId] ?? 0;
-  if (onStage)
+  const [choice, setChoice] = useState(() => saved.get(`vote:${turn.id}`));
+  const [selected, setSelected] = useState<string>();
+  const [locked, setLocked] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
+
+  const confirm = async () => {
+    setPending(true);
+    const result = await castVote(room.code, turn.id, voterId, selected!, t);
+    if (result.ok) [result.choice && setChoice(result.choice), setLocked(true)];
+    else setError(result.error);
+    setPending(false);
+  };
+
+  if (locked || choice || room.voted.includes(voterId))
     return (
-      <Badge variant="secondary" className="h-8 px-3 text-base">
-        {t.youGotVotes(received)}
-      </Badge>
+      <Waiting visual={<BallotDrop />} title={t.voteDelivered}>
+        {choice && (
+          <div className="flex w-full flex-col items-center">
+            <div className="w-full pb-3 [clip-path:inset(0)]" aria-hidden={!shown}>
+              <div
+                className={cn(
+                  "flex h-12 items-center justify-center text-lg font-medium transition-transform duration-300 ease-out motion-reduce:transition-none",
+                  !shown && "translate-y-15",
+                )}
+              >
+                <PlayerName room={room} id={choice} />
+              </div>
+            </div>
+            <Button variant="outline" size="lg" className="h-11 px-4" onClick={() => setShown((v) => !v)}>
+              <span className="grid *:col-start-1 *:row-start-1 *:inline-flex *:items-center *:justify-center *:gap-1.5">
+                <span className={cn(shown && "invisible")}>
+                  <Eye /> {t.showMyChoice}
+                </span>
+                <span className={cn(!shown && "invisible")}>
+                  <EyeOff /> {t.hideMyChoice}
+                </span>
+              </span>
+            </Button>
+          </div>
+        )}
+      </Waiting>
     );
-  if (pick)
-    return (
-      <Badge
-        variant={pick === turn.ownerId ? "default" : "destructive"}
-        className={cn("h-8 gap-1.5 px-3 text-base", pick === turn.ownerId && "bg-good text-black")}
-      >
-        {pick === turn.ownerId ? <Check /> : <X />}
-        {pick === turn.ownerId ? t.correctPlusOne : t.wrong}
-      </Badge>
-    );
+
   return (
-    <Badge variant="outline" className="h-8 px-3 text-base">
-      {t.noVote}
-    </Badge>
+    <div className="flex flex-1 animate-in flex-col gap-6 fade-in">
+      <div className="flex flex-col items-center gap-4 pt-2 text-center">
+        <Mystery
+          name={turn.mystery.name}
+          photoUrl={fullPhoto(turn.mystery.photoUrl)}
+          className="photo-reveal size-40 [&_[data-slot=avatar-fallback]]:text-5xl"
+        />
+        <h1 className="text-xl font-semibold tracking-tight">{t.whoKnows}</h1>
+      </div>
+      <div className="mt-auto flex flex-col gap-3">
+        {turn.speakers.map((id) => (
+          <Button
+            key={id}
+            variant={selected === id ? "secondary" : "outline"}
+            className={cn("h-20 justify-between rounded-xl px-5 text-xl", selected === id && "ring-2 ring-ring")}
+            aria-pressed={selected === id}
+            disabled={pending}
+            onClick={() => [setSelected(id), setError(undefined)]}
+          >
+            <PlayerName room={room} id={id} />
+            {selected === id && <Check className="size-6" />}
+          </Button>
+        ))}
+        <Button className="h-20 rounded-xl text-xl" disabled={!selected || pending} onClick={confirm}>
+          {t.vote}
+        </Button>
+        {error && <p className="text-center text-sm text-destructive">{error}</p>}
+      </div>
+    </div>
+  );
+};
+
+const Reveal = ({ room, voterId }: PlayerViewProps) => {
+  const t = useT();
+  const turn = room.turn!;
+  const pick = turn.votes[voterId];
+  const received = voteCounts(turn.votes)[voterId] ?? 0;
+  const extra = turn.extra === voterId;
+  const right = turn.speakers.includes(voterId) || !pick ? undefined : pick === turn.ownerId;
+  const [Icon, title, points] = turn.speakers.includes(voterId)
+    ? [Mic, t.votes(received), extra ? 0 : received]
+    : right
+      ? [Check, t.correct, 1]
+      : [pick ? X : Minus, pick ? t.wrong : t.noVote, 0];
+
+  useEffect(() => {
+    if (right === undefined) return;
+    const color = right ? "bg-green-600" : "bg-red-600";
+    document.body.classList.add(color);
+    return () => document.body.classList.remove(color);
+  }, [right]);
+
+  return (
+    <div className={cn("flex flex-1 flex-col items-center justify-center text-center", right !== undefined && "text-white")}>
+      <div className="flex animate-in flex-col items-center gap-5 duration-500 fade-in zoom-in-75">
+        <span className="grid size-28 place-items-center rounded-full bg-white/20">
+          <Icon className="size-16" strokeWidth={3} />
+        </span>
+        <h1 className="text-5xl font-black tracking-tight">{title}</h1>
+        <span
+          className={cn("rounded-full bg-black/20 px-4 py-1.5 text-xl font-bold tabular-nums", !points && !extra && "invisible")}
+          aria-hidden={!points && !extra}
+        >
+          {extra ? t.extraTurn : `+${t.points(points)}`}
+        </span>
+      </div>
+    </div>
+  );
+};
+
+export const PlayerTurn = ({ room, voterId }: PlayerViewProps) => {
+  const turn = room.turn!;
+  if (turn.status === "revealed") return <Reveal room={room} voterId={voterId} />;
+  if (turn.speakers.includes(voterId)) return <OnStage room={room} voterId={voterId} />;
+  if (turn.status === "voting") return <Vote room={room} voterId={voterId} />;
+  return (
+    <div className="flex flex-1 flex-col justify-center">
+      <Presenters room={room} className="text-2xl" />
+    </div>
   );
 };

@@ -1,6 +1,6 @@
 "use client";
 
-import { Cast, House, SlidersHorizontal } from "lucide-react";
+import { Cast, House, Loader2, SearchX, SlidersHorizontal } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -30,12 +30,33 @@ const initials = (name: string) => {
   return `${parts[0][0]}${parts.length > 1 ? parts.at(-1)![0] : ""}`.toUpperCase();
 };
 
+const TINTS = [
+  "bg-rose-600",
+  "bg-orange-600",
+  "bg-amber-600",
+  "bg-lime-600",
+  "bg-emerald-600",
+  "bg-teal-600",
+  "bg-cyan-600",
+  "bg-blue-600",
+  "bg-indigo-600",
+  "bg-violet-600",
+  "bg-fuchsia-600",
+  "bg-pink-600",
+];
+
+const tint = (name: string) => TINTS[[...name].reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) >>> 0, 0) % TINTS.length];
+
 export const Person = ({ name, photoUrl, className }: PersonProps) => {
   const t = useT();
   return (
     <Avatar className={className}>
       <AvatarImage src={hasPhoto(photoUrl) ? photoUrl : undefined} alt={name ?? t.mysteryPerson} referrerPolicy="no-referrer" />
-      <AvatarFallback className={({ imageLoadingStatus }) => cn("font-medium", imageLoadingStatus !== "error" && "text-transparent")}>
+      <AvatarFallback
+        className={({ imageLoadingStatus }) =>
+          cn("font-medium", imageLoadingStatus === "error" ? name && `${tint(name)} text-white` : "text-transparent")
+        }
+      >
         {name ? initials(name) : "?"}
       </AvatarFallback>
     </Avatar>
@@ -135,28 +156,72 @@ export const Or = ({ children, className }: OrProps) => {
   );
 };
 
+export const HomeLink = () => {
+  const t = useT();
+  return (
+    <a href="/" className="mr-auto flex items-center gap-2 rounded-lg text-xl font-black tracking-tight">
+      <img src="/icon.svg" alt="" className="size-9" />
+      {t.name}
+    </a>
+  );
+};
+
+interface LoadingProps {
+  error?: string;
+}
+
+export const Loading = ({ error }: LoadingProps) => {
+  const t = useT();
+  return (
+    <main className="grid min-h-dvh place-items-center text-muted-foreground">
+      {error ?? <Loader2 aria-label={t.loading} className="size-8 animate-spin" />}
+    </main>
+  );
+};
+
+interface RoomMissingProps {
+  code: string;
+}
+
+export const RoomMissing = ({ code }: RoomMissingProps) => {
+  const t = useT();
+  return (
+    <main className="flex min-h-dvh animate-in flex-col items-center justify-center gap-8 px-4 text-center fade-in">
+      <SearchX className="size-14 text-muted-foreground" />
+      <div className="flex max-w-sm flex-col gap-3">
+        <h1 className="text-4xl font-black tracking-tight">{t.roomNotFound}</h1>
+        <p className="text-balance text-muted-foreground">{t.roomGone(code.toUpperCase())}</p>
+      </div>
+      <HomeButton />
+    </main>
+  );
+};
+
+export const HomeButton = () => {
+  const t = useT();
+  return (
+    <Button size="xl" nativeButton={false} render={<a href="/" />}>
+      <House /> {t.toHome}
+    </Button>
+  );
+};
+
 interface TopBarProps {
   admin?: boolean;
   children?: ReactNode;
 }
 
-export const TopBar = ({ admin, children }: TopBarProps) => {
-  const t = useT();
-  return (
-    <header className="absolute inset-x-0 top-0 mx-auto flex h-16 max-w-3xl items-center justify-end gap-1 px-4">
-      {admin && (
-        <a href="/" aria-label={t.home} className="mr-auto rounded-lg">
-          <img src="/icon.svg" alt="" className="size-9" />
-        </a>
-      )}
-      {children}
-      <Button variant="ghost" nativeButton={false} render={<a href={admin ? "/" : "/admin"} />}>
-        {admin ? <House /> : <SlidersHorizontal />}
-        {admin ? t.home : "Admin"}
+export const TopBar = ({ admin, children }: TopBarProps) => (
+  <header className="absolute inset-x-0 top-0 mx-auto flex h-16 max-w-3xl items-center justify-end gap-1 px-4">
+    {admin && <HomeLink />}
+    {children}
+    {!admin && (
+      <Button variant="ghost" nativeButton={false} render={<a href="/admin" />}>
+        <SlidersHorizontal /> Admin
       </Button>
-    </header>
-  );
-};
+    )}
+  </header>
+);
 
 interface HopProps {
   index: number;
@@ -264,7 +329,7 @@ export const Board = ({ room, highlight, className }: BoardProps) => {
   );
 };
 
-const STEP: Record<number, string> = { 1: "h-[5em]", 2: "h-[3.5em]", 3: "h-[2.25em]" };
+const STEP: Record<number, string> = { 1: "h-[6em]", 2: "h-[4.75em]", 3: "h-[3.5em]" };
 
 export const Podium = ({ room, highlight, className }: BoardProps) => {
   const t = useT();
@@ -305,15 +370,15 @@ export const Podium = ({ room, highlight, className }: BoardProps) => {
             <div key={id} className="flex min-w-0 animate-in flex-col items-center gap-[0.4em] duration-500 fade-in slide-in-from-bottom-4">
               <Person name={player?.name} photoUrl={player?.photoUrl} className="size-[3em] [&_[data-slot=avatar-fallback]]:text-[1em]" />
               <span className="max-w-full truncate font-semibold tracking-tight">{nameOf(room, id)}</span>
-              <span className="text-muted-foreground tabular-nums">{t.points(points[id] ?? 0)}</span>
               <div
                 className={cn(
-                  "flex w-full justify-center rounded-t-[0.5em] bg-card pt-[0.25em] text-[1.5em] font-semibold tabular-nums",
+                  "flex w-full flex-col items-center rounded-t-[0.5em] bg-card pt-[0.25em]",
                   STEP[places[id]] ?? STEP[3],
                   id === highlight && "bg-secondary",
                 )}
               >
-                {places[id]}
+                <span className="text-[1.5em] leading-tight font-semibold tabular-nums">{points[id] ?? 0}</span>
+                <span className="text-[0.6em] text-muted-foreground">{t.pointsLabel}</span>
               </div>
             </div>
           );

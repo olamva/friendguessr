@@ -50,7 +50,7 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 - At the start, the server makes turns that give each player at least one turn on stage. A player who joins during the game gets a turn with a partner who already played, after the planned turns.
 - Shuffle the players and pair them. Avoid pairs that played together before.
-- With an odd count, one player talks twice with a new partner. The player with the fewest extra turns gets the next extra turn.
+- With an odd count, one player talks twice with a new partner. The player with the fewest extra turns gets the next extra turn. A player who joins during the game also gives the partner an extra turn.
 - In each turn, pick the real friend from the two players. Balance it so each player is the real friend about half of the time.
 - If no candidate passes the filter, swap the roles of the two players. If that also fails, pick a new pair.
 
@@ -64,7 +64,7 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 ## Scoring
 
-- A player on stage gets 1 point for each vote they receive.
+- A player on stage gets 1 point for each vote they receive. On an extra turn, the votes give the extra player no points, so an odd player count gives nobody an advantage.
 - A voter gets 1 point for each correct guess.
 
 ## Final result
@@ -92,7 +92,7 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 | `room:{code}:photos`         | Hash | `playerId → photoUrl`                     |
 | `room:{code}:claims`         | Hash | `playerId → deviceId`                     |
 
-Only the admin writes `room:{code}`. Phones write only the votes hash, the joins hash and the claims hash. A phone claims a name when it joins or votes. The server rejects a join or a vote for a name that another phone claimed. "Bytt" releases the claim. A phone that joins adds a field to the joins hash. The server merges the joins hash into the player list each time it loads the room, so a join and an admin action do not overwrite each other. When the admin removes a player, the server deletes the player from both. The scraper writes the photos hash when a friend list arrives, because players get their photos from the friend lists of others. So there are no write conflicts.
+Only the admin writes `room:{code}`. Phones write only the votes hash, the joins hash and the claims hash. A phone claims a name when it joins or votes. The server rejects a join or a vote for a name that another phone claimed. "Bytt" releases the claim. The server rejects "Bytt" while a game is in progress. A phone that joins adds a field to the joins hash. The server merges the joins hash into the player list each time it loads the room, so a join and an admin action do not overwrite each other. When the admin removes a player, the server deletes the player from both. The scraper writes the photos hash when a friend list arrives, because players get their photos from the friend lists of others. So there are no write conflicts.
 
 ## Environment variables
 

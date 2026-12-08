@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Loader2, Monitor, RotateCw, Trash2 } from "lucide-react";
+import { Check, Copy, House, Loader2, Monitor, RotateCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -19,7 +19,7 @@ import {
 } from "@/lib/client";
 import { useT } from "@/lib/lang";
 import type { ImportStatus, RoomView } from "@/lib/types";
-import { Board, CastButton, PlayerName, Podium } from "@/components/game";
+import { Board, CastButton, Loading, PlayerName, Podium, RoomMissing } from "@/components/game";
 import { JoinPicker } from "@/components/player";
 import { Dock, TurnControls, type Act, type ViewProps } from "@/components/turn-controls";
 import {
@@ -213,7 +213,7 @@ const AdminPage = ({ params }: AdminPageProps) => {
   const { code } = use(params);
   const router = useRouter();
   const [adminKey, saveKey] = useAdminKey(code);
-  const { room, setRoom, error } = useRoom(code, adminKey);
+  const { room, setRoom, error, missing } = useRoom(code, adminKey);
   const { ready, playerId, join, leave } = usePlayer(code, room);
   const [busy, setBusy] = useState(false);
   const [joining, setJoining] = useState(false);
@@ -226,7 +226,8 @@ const AdminPage = ({ params }: AdminPageProps) => {
 
   if (adminKey === undefined || !ready) return null;
   if (!adminKey) return <KeyForm onSave={saveKey} />;
-  if (!room) return <main className="grid min-h-dvh place-items-center text-muted-foreground">{error ?? "…"}</main>;
+  if (missing) return <RoomMissing code={code} />;
+  if (!room) return <Loading error={error} />;
 
   const act: Act = async (action, extra) => {
     setBusy(true);
@@ -305,6 +306,11 @@ const AdminHeader = ({ room, act, code, playerId, onLeave, onJoin }: AdminHeader
             {t.joinGame}
           </Button>
         )
+      )}
+      {room.phase === "finished" && (
+        <Button variant="ghost" size="icon-xl" aria-label={t.toHome} nativeButton={false} render={<a href="/" />}>
+          <House />
+        </Button>
       )}
       {live && (
         <AlertDialog>

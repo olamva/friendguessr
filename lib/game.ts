@@ -92,7 +92,7 @@ export const buildTurns = (
   const pastPairs = new Set(played.map((t) => pairKey(t.speakers[0], t.speakers[1])));
   const talks = countBy(played.flatMap((t) => t.speakers));
 
-  const assign = (pairs: string[][]) => {
+  const assign = (pairs: string[][], odd: boolean) => {
     const used = new Set([...exclude, ...history.map((t) => t.mystery.id)]);
     const turns: Turn[] = [];
     for (const pair of pairs) {
@@ -111,7 +111,10 @@ export const buildTurns = (
         .find((m) => m.mystery);
       if (!made?.mystery) return undefined;
       used.add(made.mystery.id);
-      turns.push(newTurn(false, shuffle(pair, rand), made.ownerId, made.mystery));
+      turns.push({
+        ...newTurn(false, shuffle(pair, rand), made.ownerId, made.mystery),
+        ...(odd && pair === pairs.at(-1) && { extra: pair[1] }),
+      });
     }
     return turns;
   };
@@ -135,7 +138,7 @@ export const buildTurns = (
     }
     const repeats = pairs.filter(([a, b]) => pastPairs.has(pairKey(a, b))).length;
     if (repeats >= bestRepeats) continue;
-    const turns = assign(pairs);
+    const turns = assign(pairs, order.length % 2 === 1);
     if (turns) [best, bestRepeats] = [turns, repeats];
   }
   if (!best) throw new Error("noMystery" satisfies ErrorKey);
@@ -196,7 +199,7 @@ export const scoreboard = (turns: Turn[]) => {
   const add = (id: string) => (points[id] = (points[id] ?? 0) + 1);
   for (const t of turns.filter((t) => t.status === "revealed" && !t.tiebreak)) {
     for (const [voter, choice] of Object.entries(t.votes)) {
-      add(choice);
+      if (choice !== t.extra) add(choice);
       if (choice === t.ownerId) add(voter);
     }
   }

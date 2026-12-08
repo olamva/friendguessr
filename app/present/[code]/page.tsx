@@ -9,7 +9,7 @@ import { nameOf, saved, scrapeCommand, useAdminKey, useFriends, useRoom, useScra
 import { fullPhoto } from "@/lib/facebook";
 import { useT } from "@/lib/lang";
 import type { RoomView } from "@/lib/types";
-import { Board, Hop, Person, PlayerName, Podium, Qr, voteCounts } from "@/components/game";
+import { Board, Hop, Loading, Person, PlayerName, Podium, Qr, RoomMissing, voteCounts } from "@/components/game";
 import { AvatarGroup } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -235,7 +235,7 @@ interface PresentPageProps {
 const PresentPage = ({ params }: PresentPageProps) => {
   const { code } = use(params);
   const router = useRouter();
-  const { room, error } = useRoom(code);
+  const { room, error, missing } = useRoom(code);
   const [adminKey] = useAdminKey(code);
 
   useEffect(() => {
@@ -243,7 +243,8 @@ const PresentPage = ({ params }: PresentPageProps) => {
     if (adminKey) saved.set(`admin:${room.nextCode}`, adminKey);
     router.replace(`/present/${room.nextCode}`);
   }, [room?.code, room?.nextCode, code, adminKey, router]);
-  if (!room) return <main className="grid h-dvh place-items-center text-2xl text-muted-foreground">{error ?? "…"}</main>;
+  if (missing) return <RoomMissing code={code} />;
+  if (!room) return <Loading error={error} />;
   return (
     <main className="flex min-h-dvh flex-col gap-8 p-12 text-[length:var(--u)] [--radius:calc(var(--u)*0.625)] [--spacing:calc(var(--u)*0.25)] [--u:clamp(8px,min(0.85vw,1.5dvh),32px)]">
       {room.phase !== "lobby" && (
