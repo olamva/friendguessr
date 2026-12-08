@@ -6,14 +6,14 @@ Two players argue on stage. A mystery person shows on the big screen. Each playe
 
 ## Roles
 
-| Role         | Device                                    | Actions                                                                                                                   |
-| ------------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Screen       | TV or projector (`/` and `/present/CODE`) | Creates the room. Shows the join QR code, the host QR code, the scraper command, the turn, the reveal and the leaderboard |
-| Admin        | Phone (`/admin/CODE`)                     | Adds players, starts turns, closes votes, votes for a player who has no phone                                             |
-| Master admin | Browser (`/admin`)                        | Lists non-idle games, statuses, and players with imported friend lists. Opens game admin or TV pages, and deletes rooms   |
-| Player       | Phone (`/play/CODE`)                      | Joins from the name search, talks on stage, votes when not on stage                                                       |
+| Role         | Device                                    | Actions                                                                                                                           |
+| ------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Screen       | TV or projector (`/` and `/present/CODE`) | Joins a room in TV mode with the room code. Shows the join QR code, the turn, the reveal and the leaderboard                      |
+| Admin        | Phone (`/admin/CODE`)                     | Creates the room, adds players, plays and votes in the same view, starts turns, closes votes, votes for a player who has no phone |
+| Master admin | Browser (`/admin`)                        | Lists non-idle games, statuses, and players with imported friend lists. Opens game admin or TV pages, and deletes rooms           |
+| Player       | Phone (`/play/CODE`)                      | Joins from the name search, talks on stage, votes when not on stage                                                               |
 
-The host QR code opens the admin page on the phone of the host and carries the admin key. Only the browser that created the room shows it. It hides while an admin page is open. The admin page sends the admin key on its WebSocket, and the server counts the open admin sockets.
+When the browser that created the room opens `/present/CODE`, the screen also shows the host QR code and the scraper command while no admin page is open or the scraper is stopped. The admin page also shows the scraper command when the scraper is stopped. The admin page sends the admin key on its WebSocket, and the server counts the open admin sockets.
 
 ## Stack
 
@@ -69,7 +69,7 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 ## Final result
 
 - After "Vis sluttresultat", the screen and the phones show the podium and the full leaderboard.
-- "Spill igjen" starts a new game with the same players. "Nye spillere" starts a new game with no players.
+- "Spill igjen" starts a new game in the same room with the same players. "Nye spillere" ends the room and opens a new room with a new code.
 
 ## Tiebreaker
 

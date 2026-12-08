@@ -209,6 +209,14 @@ const watch = async (target: Target) => {
         console.error(`Room ${target.code} does not exist. Create a room and run the command it shows.`);
         process.exit(1);
       }
+      if (body.nextCode && body.nextCode !== target.code) {
+        target = { ...target, code: body.nextCode };
+        latest = undefined;
+        console.log(`Switched to room ${target.code}.`);
+        socket.removeAllListeners("message");
+        socket.close();
+        return;
+      }
       latest = body;
       void drain().catch((error: Error) => {
         console.error(error.message);

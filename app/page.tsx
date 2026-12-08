@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Tv } from "lucide-react";
+import { Loader2, Monitor, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { cn } from "cn";
@@ -17,11 +17,11 @@ const Home = () => {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string>();
 
-  const join = async (target: string) => {
+  const join = async (target: string, page = "play") => {
     setChecking(true);
     setError(undefined);
     const res = await fetch(`/api/rooms/${target}`).catch(() => undefined);
-    if (res?.ok) return router.push(`/play/${target}`);
+    if (res?.ok) return router.push(`/${page}/${target}`);
     setError(
       !res ? "Kunne ikke koble til. Prøv igjen." : res.status === 404 ? `Fant ingen rom med koden ${target}` : "Noe gikk galt. Prøv igjen.",
     );
@@ -44,7 +44,7 @@ const Home = () => {
     const room = await post<{ code: string; adminKey: string }>("/api/rooms", {}).catch(() => undefined);
     if (!room) return setCreating(false);
     saved.set(`admin:${room.code}`, room.adminKey);
-    router.push(`/present/${room.code}`);
+    router.push(`/admin/${room.code}`);
   };
 
   return (
@@ -104,13 +104,16 @@ const Home = () => {
               {checking && <Loader2 className="animate-spin" />}
               Bli med
             </Button>
+            <Button type="button" variant="ghost" size="lg" disabled={code.length !== 4 || checking} onClick={() => join(code, "present")}>
+              <Monitor /> TV-visning
+            </Button>
           </form>
         </CardContent>
       </Card>
       <div className="flex w-full max-w-sm flex-col items-center gap-6">
         <Or />
         <Button variant="outline" size="lg" onClick={create} disabled={creating}>
-          {creating ? <Loader2 className="animate-spin" /> : <Tv />}
+          {creating ? <Loader2 className="animate-spin" /> : <Plus />}
           Lag rom
         </Button>
       </div>

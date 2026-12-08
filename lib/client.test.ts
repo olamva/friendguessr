@@ -1,5 +1,5 @@
-import { expect, test } from "vitest";
-import { nameOf } from "./client";
+import { afterEach, expect, test, vi } from "vitest";
+import { castVote, nameOf, scrapeCommand } from "./client";
 
 const room = {
   players: [
@@ -9,6 +9,53 @@ const room = {
   ],
 };
 
+afterEach(() => vi.unstubAllGlobals());
+
 test("shows the first name, and the last-name initial when a first name is shared", () => {
   expect(["a", "b", "c"].map((id) => nameOf(room, id))).toEqual(["Kari N.", "Kari H.", "Per"]);
+});
+
+test("omits --url from the scrape command on localhost and includes it on remote hosts", () => {
+  vi.stubGlobal("location", { hostname: "localhost", origin: "http://localhost:3000" });
+  expect(scrapeCommand("ABCD", "secret")).toBe("pnpm scrape --room ABCD --key secret");
+
+  vi.stubGlobal("location", { hostname: "vennegjett.ola-vassbotn.no", origin: "https://vennegjett.ola-vassbotn.no" });
+  expect(scrapeCommand("ABCD", "secret")).toBe("pnpm scrape --room ABCD --key secret --url https://vennegjett.ola-vassbotn.no");
+});
+
+test("castVote saves the choice on success, locks on duplicate vote, and reports errors", async () => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  });
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })),
+  );
+  expect(await castVote("ABCD", "t1", "ola", "kari")).toEqual({ ok: true, choice: "kari" });
+  expect(storage.get("vote:t1")).toBe("kari");
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify({ error: "Du har allerede stemt." }), { status: 409 })),
+  );
+  expect(await castVote("ABCD", "t2", "ola", "per")).toEqual({ ok: true, choice: undefined });
+  expect(storage.get("vote:t2")).toBeUndefined();
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify({ error: "Avstemningen er stengt." }), { status: 400 })),
+  );
+  expect(await castVote("ABCD", "t3", "ola", "per")).toEqual({ ok: false, error: "Avstemningen er stengt." });
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      throw new Error("offline");
+    }),
+  );
+  expect(await castVote("ABCD", "t3", "ola", "per")).toEqual({ ok: false, error: "Mistet forbindelsen. Prøv igjen." });
 });

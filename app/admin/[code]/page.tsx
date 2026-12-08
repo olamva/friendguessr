@@ -1,13 +1,28 @@
 "use client";
 
-import { Check, Loader2, Monitor, Pencil, RotateCw, Trash2 } from "lucide-react";
-import { use, useState, type ReactNode } from "react";
+import { Check, Copy, Eye, EyeOff, Loader2, Mic, Monitor, Pencil, RotateCw, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { use, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { nameMatches, profileUrlOf } from "@/lib/facebook";
-import { isImporting, nameOf, post, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
+import {
+  castVote,
+  isImporting,
+  nameOf,
+  post,
+  saved,
+  scrapeCommand,
+  scraperStopped,
+  useAdminKey,
+  useFriends,
+  usePlayer,
+  useRoom,
+  voterIds,
+} from "@/lib/client";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
 import { Board, CastButton, Person, PlayerName, Podium, Presenters, voteCounts } from "@/components/game";
+import { JoinPicker, OnStage, OutcomeBadge } from "@/components/player";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,6 +36,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
@@ -64,9 +80,11 @@ interface ViewProps {
 
 interface LobbyProps extends ViewProps {
   adminKey: string;
+  playerId: string | null;
+  onSelfRemoved: () => void;
 }
 
-const Lobby = ({ room, act, busy, adminKey }: LobbyProps) => {
+const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProps) => {
   const loaded = useFriends(room, adminKey);
   const friends = loaded ?? [];
   const [search, setSearch] = useState("");
@@ -76,12 +94,29 @@ const Lobby = ({ room, act, busy, adminKey }: LobbyProps) => {
   const query = search.trim();
   const matches = friends.filter((f) => !room.players.some((p) => p.id === f.id) && nameMatches(f.name, query));
   const importing = isImporting(room);
+  const importingPlayer = room.players.some((p) => p.importStatus === "importing");
+  const command = scrapeCommand(room.code, adminKey);
   const add = (name: string, url: string) =>
     act("addPlayer", { name, profileUrl: url }).then((ok) => ok && [setSearch(""), setProfileUrl("")]);
 
   return (
     <>
-      {scraperStopped(room, loaded) && <p className="text-bad">Skraperen kjører ikke. Kjør kommandoen på storskjermen.</p>}
+      {scraperStopped(room, loaded) && (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-bad">Skraperen kjører ikke. Kjør kommandoen på Mac-en:</p>
+          <div className="flex items-center gap-2 rounded-md bg-muted py-1 pr-1 pl-3 font-mono text-xs">
+            <span className="min-w-0 flex-1 truncate">{command}</span>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Kopier skraperkommandoen"
+              onClick={() => navigator.clipboard.writeText(command).then(() => toast.success("Kopiert"))}
+            >
+              <Copy />
+            </Button>
+          </div>
+        </div>
+      )}
       <Combobox
         items={matches}
         filter={null}
@@ -143,7 +178,7 @@ const Lobby = ({ room, act, busy, adminKey }: LobbyProps) => {
                     variant="ghost"
                     size="icon-xl"
                     aria-label={`Fjern ${nameOf(room, p.id)}`}
-                    onClick={() => act("removePlayer", { id: p.id })}
+                    onClick={() => act("removePlayer", { id: p.id }).then((ok) => ok && p.id === playerId && onSelfRemoved())}
                   >
                     <Trash2 />
                   </Button>
@@ -155,54 +190,132 @@ const Lobby = ({ room, act, busy, adminKey }: LobbyProps) => {
       )}
       <Dock>
         <Button size="xl" onClick={() => act("start")} disabled={room.players.length < 3 || importing || busy}>
-          {room.players.length < 3 ? `Legg til ${3 - room.players.length} til` : importing ? "Importerer…" : "Start"}
+          {room.players.length < 3
+            ? `Legg til ${3 - room.players.length} til`
+            : importing
+              ? !room.scraperRunning
+                ? "Venter på skraper…"
+                : importingPlayer
+                  ? "Importerer…"
+                  : "Klargjør import…"
+              : "Start"}
         </Button>
       </Dock>
     </>
   );
 };
 
-const TurnControls = ({ room, act, busy }: ViewProps) => {
+interface TurnControlsProps extends ViewProps {
+  playerId: string | null;
+}
+
+const TurnControls = ({ room, act, busy, playerId }: TurnControlsProps) => {
   const turn = room.turn!;
   const voters = voterIds(room);
   const counts = voteCounts(turn.votes);
+  const onStage = !!playerId && turn.speakers.includes(playerId);
+  const canVote = !!playerId && !onStage && turn.status === "voting";
   const [manual, setManual] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<string>();
-  const setVote = (voterId: string, choice: string | null) =>
-    act("setVote", { voterId, choice }).then((ok) => ok && setManual((m) => ({ ...m, [voterId]: choice ?? "" })));
-  const waiting = voters.filter((id) => !room.voted.includes(id) || id in manual);
+  const [choice, setChoice] = useState(() => saved.get(`vote:${turn.id}`));
+  const [selected, setSelected] = useState<string>();
+  const [locked, setLocked] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [voting, setVoting] = useState(false);
+  const [voteError, setVoteError] = useState<string>();
+  const hasVoted = !!playerId && (locked || !!choice || room.voted.includes(playerId));
+
+  const setVote = (voterId: string, pick: string | null) =>
+    act("setVote", { voterId, choice: pick }).then((ok) => ok && setManual((m) => ({ ...m, [voterId]: pick ?? "" })));
+  const confirmVote = async () => {
+    setVoting(true);
+    const result = await castVote(room.code, turn.id, playerId!, selected!);
+    if (result.ok) [result.choice && setChoice(result.choice), setLocked(true)];
+    else setVoteError(result.error);
+    setVoting(false);
+  };
+  const waiting = voters.filter((id) => id !== playerId && (!room.voted.includes(id) || id in manual));
 
   return (
     <>
-      {turn.status === "intro" && <Presenters room={room} className="pt-4 text-3xl" />}
+      {turn.status === "intro" &&
+        (onStage ? <OnStage room={room} voterId={playerId!} /> : <Presenters room={room} className="pt-4 text-3xl" />)}
       <div className={cn("flex flex-col items-center gap-3", turn.status === "intro" && "hidden")}>
+        {onStage && turn.status === "voting" && (
+          <Badge variant="secondary" className="h-8 gap-1.5 px-3 text-sm">
+            <Mic className="size-4" /> Din tur
+          </Badge>
+        )}
         <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-36 [&_[data-slot=avatar-fallback]]:text-4xl" />
         {turn.mystery.name && <h2 className="text-center text-2xl font-extrabold tracking-tight">{turn.mystery.name}</h2>}
       </div>
-      <div className={cn("grid grid-cols-2 gap-3", turn.status === "intro" && "hidden")}>
-        {turn.speakers.map((id) => {
-          const owner = turn.status === "revealed" && id === turn.ownerId;
-          return (
-            <div
-              key={id}
-              className={cn(
-                "flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border bg-card p-3 text-center",
-                owner && "text-good",
-              )}
-            >
-              <span className="text-lg font-bold text-foreground">
+      {canVote && !hasVoted ? (
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-3">
+            {turn.speakers.map((id) => (
+              <Button
+                key={id}
+                variant={selected === id ? "secondary" : "outline"}
+                className={cn("h-16 justify-between rounded-xl px-4 text-lg", selected === id && "ring-2 ring-ring")}
+                aria-pressed={selected === id}
+                disabled={voting}
+                onClick={() => [setSelected(id), setVoteError(undefined)]}
+              >
                 <PlayerName room={room} id={id} />
-              </span>
-              {turn.status === "revealed" && (
-                <span className="flex items-center gap-1 text-2xl font-black tabular-nums">
-                  {counts[id] ?? 0}
-                  {owner && <Check className="size-5" strokeWidth={3} />}
+                {selected === id && <Check className="size-5 shrink-0" />}
+              </Button>
+            ))}
+          </div>
+          <Button size="xl" className="w-full" disabled={!selected || voting} onClick={confirmVote}>
+            Stem
+          </Button>
+          {voteError && <p className="text-center text-sm text-destructive">{voteError}</p>}
+        </div>
+      ) : (
+        <div className={cn("grid grid-cols-2 gap-3", turn.status === "intro" && "hidden")}>
+          {turn.speakers.map((id) => {
+            const owner = turn.status === "revealed" && id === turn.ownerId;
+            return (
+              <div
+                key={id}
+                className={cn(
+                  "flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border bg-card p-3 text-center",
+                  owner && "text-good",
+                )}
+              >
+                <span className="text-lg font-bold text-foreground">
+                  <PlayerName room={room} id={id} />
                 </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                {turn.status === "revealed" && (
+                  <span className="flex items-center gap-1 text-2xl font-black tabular-nums">
+                    {counts[id] ?? 0}
+                    {owner && <Check className="size-5" strokeWidth={3} />}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {canVote && hasVoted && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border bg-card px-4 py-3">
+          <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+            <Check className="size-4 shrink-0 text-good" />
+            {shown && choice ? <PlayerName room={room} id={choice} /> : "Stemmen er levert"}
+          </span>
+          {choice && (
+            <Button variant="ghost" size="sm" onClick={() => setShown((v) => !v)}>
+              {shown ? <EyeOff /> : <Eye />}
+              {shown ? "Skjul" : "Vis valg"}
+            </Button>
+          )}
+        </div>
+      )}
+      {turn.status === "revealed" && playerId && (
+        <div className="flex justify-center">
+          <OutcomeBadge room={room} voterId={playerId} />
+        </div>
+      )}
       {turn.status === "voting" && (
         <section className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between">
@@ -227,14 +340,14 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
                   value={manual[id] ? [manual[id]] : []}
                   onValueChange={(v) => setVote(id, v[0] ?? null)}
                 >
-                  {turn.speakers.map((choice) => (
+                  {turn.speakers.map((speaker) => (
                     <ToggleGroupItem
-                      key={choice}
-                      value={choice}
-                      aria-label={`${nameOf(room, id)} stemmer på ${nameOf(room, choice)}`}
+                      key={speaker}
+                      value={speaker}
+                      aria-label={`${nameOf(room, id)} stemmer på ${nameOf(room, speaker)}`}
                       className="h-11 max-w-28 min-w-20 truncate px-3 text-base"
                     >
-                      {nameOf(room, choice)}
+                      {nameOf(room, speaker)}
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
@@ -250,7 +363,7 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
           </Button>
         )}
         {turn.status === "voting" && (
-          <Button size="xl" onClick={() => act("reveal")} disabled={busy}>
+          <Button size="xl" variant={canVote && !hasVoted ? "secondary" : "default"} onClick={() => act("reveal")} disabled={busy}>
             Vis svar
           </Button>
         )}
@@ -295,11 +408,20 @@ interface AdminPageProps {
 
 const AdminPage = ({ params }: AdminPageProps) => {
   const { code } = use(params);
+  const router = useRouter();
   const [adminKey, saveKey] = useAdminKey(code);
   const { room, setRoom, error } = useRoom(code, adminKey);
+  const { ready, playerId, join, leave } = usePlayer(code, room);
   const [busy, setBusy] = useState(false);
+  const [joining, setJoining] = useState(false);
 
-  if (adminKey === undefined) return null;
+  useEffect(() => {
+    if (!room?.nextCode || room.code !== code.toUpperCase() || !adminKey) return;
+    saved.set(`admin:${room.nextCode}`, adminKey);
+    router.replace(`/admin/${room.nextCode}`);
+  }, [room?.code, room?.nextCode, code, adminKey, router]);
+
+  if (adminKey === undefined || !ready) return null;
   if (!adminKey) return <KeyForm onSave={saveKey} />;
   if (!room) return <main className="grid min-h-dvh place-items-center text-muted-foreground">{error ?? "…"}</main>;
 
@@ -316,6 +438,7 @@ const AdminPage = ({ params }: AdminPageProps) => {
     }
   };
   const live = room.phase === "playing" || room.phase === "leaderboard";
+  const canJoin = room.phase !== "finished" || room.players.some((p) => !room.claimed.includes(p.id));
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 px-4 pt-2 pb-28">
@@ -325,6 +448,22 @@ const AdminPage = ({ params }: AdminPageProps) => {
           <Monitor /> TV-visning
         </Button>
         <CastButton code={code} />
+        {playerId ? (
+          <div className="flex min-w-0 items-center gap-1">
+            <PlayerName room={room} id={playerId} className="font-medium" />
+            {!live && (
+              <Button variant="ghost" size="lg" className="h-11 text-base text-muted-foreground" onClick={leave}>
+                Bytt
+              </Button>
+            )}
+          </div>
+        ) : (
+          canJoin && (
+            <Button variant="secondary" size="lg" className="h-11" onClick={() => setJoining(true)}>
+              Spill med
+            </Button>
+          )
+        )}
         {live && (
           <AlertDialog>
             <AlertDialogTrigger render={<Button variant="ghost" size="lg" className="h-11 text-muted-foreground" />}>
@@ -346,12 +485,28 @@ const AdminPage = ({ params }: AdminPageProps) => {
           </AlertDialog>
         )}
       </header>
+      <Dialog open={joining} onOpenChange={setJoining}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Spill med</DialogTitle>
+          </DialogHeader>
+          <JoinPicker
+            room={room}
+            onJoin={(id) => {
+              join(id);
+              setJoining(false);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
       {error && <p className="text-sm text-bad">{error}</p>}
-      {room.phase === "lobby" && <Lobby room={room} act={act} busy={busy} adminKey={adminKey} />}
-      {room.phase === "playing" && room.turn && <TurnControls key={room.turn.id} room={room} act={act} busy={busy} />}
+      {room.phase === "lobby" && (
+        <Lobby room={room} act={act} busy={busy} adminKey={adminKey} playerId={playerId} onSelfRemoved={() => join(null)} />
+      )}
+      {room.phase === "playing" && room.turn && <TurnControls key={room.turn.id} room={room} act={act} busy={busy} playerId={playerId} />}
       {room.phase === "leaderboard" && (
         <>
-          <Podium room={room} className="pt-4 text-lg" />
+          <Podium room={room} highlight={playerId ?? undefined} className="pt-4 text-lg" />
           <Dock>
             <Button variant={room.more ? "secondary" : "default"} size="xl" onClick={() => act("finish")} disabled={busy}>
               Vis sluttresultat
@@ -366,13 +521,13 @@ const AdminPage = ({ params }: AdminPageProps) => {
       )}
       {room.phase === "finished" && (
         <>
-          <Podium room={room} className="pt-4 text-lg" />
-          <Board room={room} className="text-lg" />
+          <Podium room={room} highlight={playerId ?? undefined} className="pt-4 text-lg" />
+          <Board room={room} highlight={playerId ?? undefined} className="text-lg" />
           <Dock>
-            <Button variant="secondary" size="xl" onClick={() => act("newGame", { keepPlayers: false })} disabled={busy}>
+            <Button variant="secondary" size="xl" onClick={() => act("newRoom")} disabled={busy}>
               Nye spillere
             </Button>
-            <Button size="xl" onClick={() => act("newGame", { keepPlayers: true })} disabled={busy}>
+            <Button size="xl" onClick={() => act("newGame")} disabled={busy}>
               Spill igjen
             </Button>
           </Dock>

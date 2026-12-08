@@ -1,0 +1,13 @@
+{
+  "id": "a6c6870f",
+  "ts": "2026-12-08T02:23:05+00:00",
+  "text": "T3 thread read needed the mcp: prefix to resolve an existing thread",
+  "tags": [
+    "tools"
+  ],
+  "who": "agent",
+  "model": "gpt-6-luna",
+  "session": "",
+  "where": "/Users/olavassbotn/.t3/worktrees/who-do-you-know/t3-scraper-online-statu-315f8abd987b1091",
+  "branch": "t3/scraper-online-status"
+}

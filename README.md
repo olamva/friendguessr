@@ -40,8 +40,8 @@ Set up a new VM one time:
 Do these steps on your own laptop, not on the server.
 
 1. Run `pnpm exec playwright install chromium` and `pnpm scrape login` one time. Log in to Facebook in the browser that opens, then close it. The session stays in `.fb-profile/`. Run `pnpm scrape login` again when an import fails with "Facebook is not logged in". Other runs use a headless browser, so you can use the Mac while it scrapes.
-2. Open the app on the big screen and click **Lag rom**. Scan the host QR code with your phone to open the admin page.
-3. Run the scrape command that the big screen shows, from the main checkout on your Mac. It loads all saved friend lists into the player search, then imports each player who joins or who you add. Keep it running while players join.
+2. Open the app on your phone and click **Lag rom** to open the admin page. Click **Spill med** to play in the same view. Open the app on the big screen, enter the room code, and click **TV-visning**.
+3. Run the scrape command that the admin page shows, from the main checkout on your Mac. It loads all saved friend lists into the player search, then imports each player who joins or who you add. Keep it running while players join.
 
 On production, the command includes `--url https://vennegjett.ola-vassbotn.no`. Without `--url` or `APP_URL`, the scraper sends to `http://localhost:3000`.
 

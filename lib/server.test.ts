@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { claim, deleteRoom, keys, loadRoom, masterAuthError, masterOverview, saveRoom, view } from "./server";
+import { DELETE as deleteImportedFriendListRoute } from "../app/api/admin/friends/[id]/route";
+import { POST as adminPost } from "../app/api/rooms/[code]/admin/route";
+import { authenticateScraper, claim, deleteRoom, keys, loadRoom, masterAuthError, masterOverview, saveRoom, view } from "./server";
 import { store } from "./store";
-import type { Room } from "./types";
+import type { Room, RoomView } from "./types";
 
 const makeRoom = (code: string, overrides: Partial<Room> = {}): Room => ({
   code,
@@ -25,6 +27,7 @@ const origMasterKey = env.MASTER_ADMIN_KEY;
 const origNodeEnv = env.NODE_ENV;
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   for (const code of created.splice(0)) await store.delPrefix(keys.room(code));
   await store.delPrefix("friends");
@@ -54,7 +57,42 @@ describe("masterAuthError", () => {
   });
 });
 
+describe("authenticateScraper", () => {
+  it("checks the room key without scanning imported friend lists", async () => {
+    await track(makeRoom("AUTH"));
+    const scan = vi.spyOn(store, "scan");
+
+    expect(await authenticateScraper("AUTH", "key-AUTH")).toBe(true);
+    expect(await authenticateScraper("AUTH", "wrong")).toBe(false);
+    expect(scan).not.toHaveBeenCalled();
+  });
+});
+
 describe("masterOverview and deleteRoom", () => {
+  it("deletes one imported friend list and preserves other stored data", async () => {
+    env.MASTER_ADMIN_KEY = "master-key";
+    await track(makeRoom("KEEP"));
+    await store.set(keys.me(), JSON.stringify([{ id: "host", name: "Host" }]));
+    await store.set(keys.friends("ola"), JSON.stringify({ name: "Ola", friends: [], family: [] }));
+    await store.set(keys.friends("kari"), JSON.stringify({ name: "Kari", friends: [], family: [] }));
+
+    const denied = await deleteImportedFriendListRoute(new Request("http://localhost/api/admin/friends/ola", { method: "DELETE" }), {
+      params: Promise.resolve({ id: "ola" }),
+    });
+    expect(denied.status).toBe(403);
+
+    const response = await deleteImportedFriendListRoute(
+      new Request("http://localhost/api/admin/friends/ola", { method: "DELETE", headers: { "x-admin-key": "master-key" } }),
+      { params: Promise.resolve({ id: "ola" }) },
+    );
+
+    expect(response.status).toBe(200);
+    expect(await store.get(keys.friends("ola"))).toBeNull();
+    expect(await store.get(keys.friends("kari"))).not.toBeNull();
+    expect(await store.get(keys.me())).not.toBeNull();
+    expect(await loadRoom("KEEP")).toBeDefined();
+  });
+
   it("hides idle lobbies and returns non-idle games ordered by phase", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
@@ -215,6 +253,15 @@ describe("view", () => {
         { id: "kari", importStatus: "pending" },
       ],
     });
+
+    scrapers.get("WS")!.values().next().value!.current = "kari";
+    expect(await view(room)).toMatchObject({
+      scraperRunning: true,
+      players: [
+        { id: "ola", importStatus: "pending" },
+        { id: "kari", importStatus: "importing" },
+      ],
+    });
   });
 });
 
@@ -233,5 +280,77 @@ describe("claim", () => {
     expect(await claim("CLAM", "ola", "phone-b")).toBe(false);
     expect(await claim("CLAM", "ola", "phone-a")).toBe(true);
     expect((await view((await loadRoom("CLAM"))!)).claimed).toEqual(["ola"]);
+  });
+});
+
+const postAdmin = (code: string, adminKey: string, body: Record<string, unknown>) =>
+  adminPost(
+    new Request(`http://localhost/api/rooms/${code}/admin`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-admin-key": adminKey },
+      body: JSON.stringify(body),
+    }),
+    { params: Promise.resolve({ code }) },
+  );
+
+describe("admin newRoom", () => {
+  it("ends the finished room without wiping it and opens a new room with a new code", async () => {
+    const oldRoom = makeRoom("DONE", {
+      phase: "finished",
+      players: [
+        { id: "ola", name: "Ola", profileUrl: "https://www.facebook.com/ola" },
+        { id: "kari", name: "Kari", profileUrl: "https://www.facebook.com/kari" },
+      ],
+      turns: [
+        {
+          id: "t1",
+          tiebreak: false,
+          speakers: ["ola", "kari"],
+          ownerId: "ola",
+          mystery: { id: "m1", name: "Per" },
+          status: "revealed",
+          manualVotes: {},
+          votes: { per: "ola" },
+        },
+      ],
+    });
+    await track(oldRoom);
+    await claim("DONE", "ola", "phone-a");
+
+    const res = await postAdmin("DONE", oldRoom.adminKey, { action: "newRoom" });
+    expect(res.status).toBe(200);
+    const oldView = (await res.json()) as RoomView;
+    const nextCode = oldView.nextCode;
+    expect(nextCode).toMatch(/^[A-Z]{4}$/);
+    expect(nextCode).not.toBe("DONE");
+    created.push(nextCode!);
+
+    expect(oldView.phase).toBe("finished");
+    expect(oldView.players.map((p) => p.id)).toEqual(["ola", "kari"]);
+    expect(oldView.claimed).toEqual(["ola"]);
+    expect((await loadRoom("DONE"))?.turns).toHaveLength(1);
+
+    const nextRoom = await loadRoom(nextCode!);
+    expect(nextRoom).toMatchObject({
+      code: nextCode,
+      adminKey: oldRoom.adminKey,
+      phase: "lobby",
+      players: [],
+      turns: [],
+    });
+
+    const repeat = await postAdmin("DONE", oldRoom.adminKey, { action: "newRoom" });
+    expect(repeat.status).toBe(200);
+    expect(((await repeat.json()) as RoomView).nextCode).toBe(nextCode);
+
+    const restart = await postAdmin("DONE", oldRoom.adminKey, { action: "newGame" });
+    expect(restart.status).toBe(400);
+  });
+
+  it("rejects newRoom before the game is finished", async () => {
+    await track(makeRoom("OPEN", { phase: "playing" }));
+    const res = await postAdmin("OPEN", "key-OPEN", { action: "newRoom" });
+    expect(res.status).toBe(400);
+    expect((await loadRoom("OPEN"))?.nextCode).toBeUndefined();
   });
 });

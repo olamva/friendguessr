@@ -25,14 +25,10 @@ export const keys = {
   votes: (code: string, turnId: string) => `room:${code}:votes:${turnId}`,
   joins: (code: string) => `room:${code}:joins`,
   claims: (code: string) => `room:${code}:claims`,
-  mac: "scraper:mac",
 };
 
 export const wakeMac = () =>
-  process.env.MAC_SSH &&
-  void execFile("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", process.env.MAC_SSH], (error) =>
-    store.set(keys.mac, error ? "down" : "up"),
-  );
+  process.env.MAC_SSH && void execFile("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", process.env.MAC_SSH], () => {});
 
 export const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -52,10 +48,24 @@ export const loadRoom = async (code: string) => {
 
 export const saveRoom = (room: Room) => store.set(keys.room(room.code), JSON.stringify(room));
 
+const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+export const createRoom = async (adminKey = crypto.randomUUID()): Promise<Room> => {
+  let code = "";
+  do code = Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join("");
+  while (await loadRoom(code));
+  const room: Room = { code, adminKey, phase: "lobby", players: [], turns: [], current: 0, tiebreakPoints: {} };
+  await saveRoom(room);
+  wakeMac();
+  return room;
+};
+
 export const adminRoom = async (req: Request, code: string) => {
   const room = await loadRoom(code);
   return room && req.headers.get("x-admin-key") === room.adminKey ? room : undefined;
 };
+
+export const authenticateScraper = async (code: string, key: string) => (await loadRoom(code).catch(() => undefined))?.adminKey === key;
 
 export const loadData = async (room: Room): Promise<Record<string, FriendData | undefined>> =>
   Object.fromEntries(
@@ -110,17 +120,16 @@ interface ScraperSession {
 const roomScrapers = () => (globalThis as { roomScrapers?: Map<string, Set<ScraperSession>> }).roomScrapers;
 
 export const view = async (room: Room): Promise<RoomView> => {
-  const [imports, votes, me, photos, data, mac, claims] = await Promise.all([
+  const [imports, votes, me, photos, data, claims] = await Promise.all([
     store.hgetall(keys.imports(room.code)),
     currentVotes(room),
     store.get(keys.me()),
     store.hgetall(keys.photos(room.code)),
     loadData(room),
-    store.get(keys.mac),
     store.hgetall(keys.claims(room.code)),
   ]);
   const active = roomScrapers()?.get(room.code);
-  const scraperRunning = !!active?.size || (!!process.env.MAC_SSH && mac === "up");
+  const scraperRunning = !!active?.size;
   const turn = room.turns[room.current];
   const points = scoreboard(room.turns);
   const ids = room.players.map((p) => p.id);
@@ -150,6 +159,7 @@ export const view = async (room: Room): Promise<RoomView> => {
     ranking: rank(ids, points, room.tiebreakPoints),
     places: places(ids, points, room.tiebreakPoints),
     tiedGroup: tiedGroup(ids, points, room.tiebreakPoints),
+    ...(room.nextCode && { nextCode: room.nextCode }),
   };
 };
 
@@ -172,6 +182,8 @@ export const deleteRoom = async (code: string) => {
   await store.delPrefix(keys.room(normalized));
   return true;
 };
+
+export const deleteImportedFriendList = (id: string) => store.hdel(keys.friends(id));
 
 export const masterOverview = async (): Promise<MasterOverview> => {
   const [roomScan, friendScan, meRaw] = await Promise.all([store.scan("room:"), store.scan("friends:player:"), store.get(keys.me())]);
