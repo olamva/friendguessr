@@ -63,9 +63,8 @@ export const pickMystery = (
   return pickOne(fresh.length ? fresh : pool, rand);
 };
 
-const newTurn = (round: number, tiebreak: boolean, speakers: string[], ownerId: string, mystery: Friend): Turn => ({
+const newTurn = (tiebreak: boolean, speakers: string[], ownerId: string, mystery: Friend): Turn => ({
   id: crypto.randomUUID(),
-  round,
   tiebreak,
   speakers,
   ownerId,
@@ -77,14 +76,7 @@ const newTurn = (round: number, tiebreak: boolean, speakers: string[], ownerId: 
 
 const pairKey = (a: string, b: string) => [a, b].sort().join("|");
 
-export const buildRound = (
-  players: Player[],
-  data: DataMap,
-  history: Turn[],
-  round: number,
-  rand: Rand = Math.random,
-  exclude: string[] = [],
-): Turn[] => {
+export const buildTurns = (players: Player[], data: DataMap, history: Turn[], rand: Rand = Math.random, exclude: string[] = []): Turn[] => {
   if (players.length < 3) throw new Error("Legg til minst tre spillere.");
   const played = history.filter((t) => !t.tiebreak);
   const pastPairs = new Set(played.map((t) => pairKey(t.speakers[0], t.speakers[1])));
@@ -109,7 +101,7 @@ export const buildRound = (
         .find((m) => m.mystery);
       if (!made?.mystery) return undefined;
       used.add(made.mystery.id);
-      turns.push(newTurn(round, false, shuffle(pair, rand), made.ownerId, made.mystery));
+      turns.push(newTurn(false, shuffle(pair, rand), made.ownerId, made.mystery));
     }
     return turns;
   };
@@ -148,7 +140,6 @@ export const buildTiebreak = (
   players: Player[],
   data: DataMap,
   history: Turn[],
-  round: number,
   rand: Rand = Math.random,
   exclude: string[] = [],
 ): Turn => {
@@ -164,10 +155,10 @@ export const buildTiebreak = (
         used,
         rand,
       );
-      if (mystery) return newTurn(round, true, shuffle(pair, rand), ownerId, mystery);
+      if (mystery) return newTurn(true, shuffle(pair, rand), ownerId, mystery);
     }
   }
-  throw new Error("Fant ingen gyldig mysterieperson for omspillet.");
+  throw new Error("Fant ingen gyldig mysterieperson for å avgjøre uavgjort.");
 };
 
 export const scoreboard = (turns: Turn[]) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRound, buildTiebreak, pickMystery, places, publicTurn, scoreboard, tiebreakWinner, tiedGroup } from "./game";
+import { buildTurns, buildTiebreak, pickMystery, places, publicTurn, scoreboard, tiebreakWinner, tiedGroup } from "./game";
 import type { Friend, FriendData, Player, Turn } from "./types";
 
 const player = (id: string, name: string): Player => ({ id, name, profileUrl: `https://www.facebook.com/${id}` });
@@ -49,35 +49,35 @@ describe("pickMystery", () => {
 
 const many = (prefix: string) => Array.from({ length: 20 }, (_, i) => friend(`${prefix}${i}`, `Person${prefix}${i} Lastname${prefix}${i}`));
 
-describe("buildRound", () => {
+describe("buildTurns", () => {
   const players = [ola, kari, per, player("liv", "Liv Aas"), player("tor", "Tor Lund")];
   const all = Object.fromEntries(players.map((p) => [p.id, data(many(p.id))]));
 
   it("gives every player a turn, and one extra turn with an odd count", () => {
-    const turns = buildRound(players, all, [], 1);
+    const turns = buildTurns(players, all, []);
     expect(turns).toHaveLength(3);
     expect(new Set(turns.flatMap((t) => t.speakers))).toEqual(new Set(players.map((p) => p.id)));
     for (const t of turns) expect(t.speakers).toContain(t.ownerId);
     expect(new Set(turns.map((t) => t.mystery.id)).size).toBe(3);
   });
 
-  it("avoids pairs from earlier rounds", () => {
-    const first = buildRound(players.slice(0, 4), all, [], 1);
-    const second = buildRound(players.slice(0, 4), all, first, 2);
+  it("avoids pairs that played before", () => {
+    const first = buildTurns(players.slice(0, 4), all, []);
+    const second = buildTurns(players.slice(0, 4), all, first);
     const key = (t: Turn) => [...t.speakers].sort().join();
     expect(second.map(key).filter((k) => first.map(key).includes(k))).toEqual([]);
   });
 
   it("gives the extra turn to a player who has not had one yet", () => {
     const three = players.slice(0, 3);
-    const first = buildRound(three, all, [], 1);
+    const first = buildTurns(three, all, []);
     const twice = (turns: Turn[]) => three.map((p) => p.id).filter((id) => turns.filter((t) => t.speakers.includes(id)).length > 1);
-    const second = buildRound(three, all, first, 2);
+    const second = buildTurns(three, all, first);
     expect(twice(second)).not.toEqual(twice(first));
   });
 
   it("uses a player with a hidden list only as the rival", () => {
-    const turns = buildRound([ola, kari, per], { ola: data(many("o")), per: data(many("p")) }, [], 1);
+    const turns = buildTurns([ola, kari, per], { ola: data(many("o")), per: data(many("p")) }, []);
     expect(turns.map((t) => t.ownerId)).not.toContain("kari");
   });
 
@@ -85,16 +85,16 @@ describe("buildRound", () => {
     const exclude = many("ola")
       .slice(0, 19)
       .map((f) => f.id);
-    const turns = Array.from({ length: 10 }, () => buildRound(players.slice(0, 3), all, [], 1, Math.random, exclude)).flat();
+    const turns = Array.from({ length: 10 }, () => buildTurns(players.slice(0, 3), all, [], Math.random, exclude)).flat();
     expect(new Set(turns.filter((t) => t.ownerId === "ola").map((t) => t.mystery.id))).toEqual(new Set(["ola19"]));
   });
 
   it("needs at least three players, because players on stage cannot vote", () => {
-    expect(() => buildRound([ola, kari], all, [], 1)).toThrow();
+    expect(() => buildTurns([ola, kari], all, [])).toThrow();
   });
 
   it("fails when no pair has a valid mystery person", () => {
-    expect(() => buildRound([ola, kari, per], {}, [], 1)).toThrow();
+    expect(() => buildTurns([ola, kari, per], {}, [])).toThrow();
   });
 });
 
@@ -103,7 +103,7 @@ describe("buildTiebreak", () => {
     const players = [ola, kari, per, player("liv", "Liv Aas")];
     const all = Object.fromEntries(players.map((p) => [p.id, data(many(p.id))]));
     const group = ["ola", "kari", "per"];
-    const turn = buildTiebreak(group, players, all, [], 1);
+    const turn = buildTiebreak(group, players, all, []);
     expect(turn.speakers).toHaveLength(2);
     expect(turn.speakers.every((id) => group.includes(id))).toBe(true);
     expect(turn.speakers).toContain(turn.ownerId);
@@ -112,7 +112,6 @@ describe("buildTiebreak", () => {
 
 const revealed = (ownerId: string, votes: Record<string, string>, tiebreak = false): Turn => ({
   id: crypto.randomUUID(),
-  round: 1,
   tiebreak,
   speakers: ["ola", "kari"],
   ownerId,

@@ -1,13 +1,13 @@
 "use client";
 
-import { Check, Loader2, Monitor, Trash2, Trophy } from "lucide-react";
+import { Check, ChevronDown, Loader2, Monitor, RotateCw, Trash2 } from "lucide-react";
 import { use, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { fold, profileUrlOf } from "@/lib/facebook";
+import { nameMatches, profileUrlOf } from "@/lib/facebook";
 import { isImporting, nameOf, post, scraperStopped, useAdminKey, useFriends, useRoom, voterIds } from "@/lib/client";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
-import { Board, Person, PlayerName, Presenters, roundLabel, voteCounts } from "@/components/game";
+import { Board, Person, PlayerName, Podium, Presenters, voteCounts } from "@/components/game";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,9 +30,10 @@ type Act = (action: string, extra?: Record<string, unknown>) => Promise<boolean>
 
 interface ImportBadgeProps {
   status: ImportStatus;
+  onRetry: () => void;
 }
 
-const ImportBadge = ({ status }: ImportBadgeProps) =>
+const ImportBadge = ({ status, onRetry }: ImportBadgeProps) =>
   status === "imported" ? (
     <Check aria-label="Importert" className="size-5 text-good" />
   ) : status === "importing" ? (
@@ -40,7 +41,9 @@ const ImportBadge = ({ status }: ImportBadgeProps) =>
   ) : status === "pending" ? (
     <Badge variant="secondary">I kø</Badge>
   ) : (
-    <Badge className="bg-bad/15 text-bad">{status === "hidden" ? "Skjult liste" : "Feilet"}</Badge>
+    <Button variant="ghost" size="sm" className="rounded-4xl bg-bad/15 text-bad hover:bg-bad/25 hover:text-bad" onClick={onRetry}>
+      <RotateCw /> {status === "hidden" ? "Skjult liste" : "Feilet"}
+    </Button>
   );
 
 interface DockProps {
@@ -70,8 +73,8 @@ const Lobby = ({ room, act, busy, adminKey }: LobbyProps) => {
   const [open, setOpen] = useState(false);
   const [profileUrl, setProfileUrl] = useState("");
 
-  const query = fold(search.trim());
-  const matches = friends.filter((f) => !room.players.some((p) => p.id === f.id) && fold(f.name).includes(query));
+  const query = search.trim();
+  const matches = friends.filter((f) => !room.players.some((p) => p.id === f.id) && nameMatches(f.name, query));
   const importing = isImporting(room);
   const add = (name: string, url: string) =>
     act("addPlayer", { name, profileUrl: url }).then((ok) => ok && [setSearch(""), setProfileUrl("")]);
@@ -133,7 +136,7 @@ const Lobby = ({ room, act, busy, adminKey }: LobbyProps) => {
                   <PlayerName room={room} id={p.id} />
                 </TableCell>
                 <TableCell>
-                  <ImportBadge status={p.importStatus} />
+                  <ImportBadge status={p.importStatus} onRetry={() => act("retryImport", { id: p.id })} />
                 </TableCell>
                 <TableCell className="w-12 p-0">
                   <Button
@@ -151,7 +154,7 @@ const Lobby = ({ room, act, busy, adminKey }: LobbyProps) => {
         </Table>
       )}
       <Dock>
-        <Button size="xl" onClick={() => act("startRound")} disabled={room.players.length < 3 || importing || busy}>
+        <Button size="xl" onClick={() => act("start")} disabled={room.players.length < 3 || importing || busy}>
           {room.players.length < 3 ? `Legg til ${3 - room.players.length} til` : importing ? "Importerer…" : "Start"}
         </Button>
       </Dock>
@@ -164,13 +167,13 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
   const voters = voterIds(room);
   const counts = voteCounts(turn.votes);
   const [manual, setManual] = useState<Record<string, string>>({});
+  const [overrides, setOverrides] = useState(false);
   const setVote = (voterId: string, choice: string | null) =>
     act("setVote", { voterId, choice }).then((ok) => ok && setManual((m) => ({ ...m, [voterId]: choice ?? "" })));
   const waiting = voters.filter((id) => !room.voted.includes(id) || id in manual);
 
   return (
     <>
-      <p className="text-center text-sm text-muted-foreground">{roundLabel(room)}</p>
       {turn.status === "intro" && <Presenters room={room} className="pt-4 text-3xl" />}
       <div className={cn("flex flex-col items-center gap-3", turn.status === "intro" && "hidden")}>
         <Person name={turn.mystery.name} photoUrl={turn.mystery.photoUrl} className="size-36 [&_[data-slot=avatar-fallback]]:text-4xl" />
@@ -209,31 +212,42 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
             </span>
           </div>
           <Progress value={voters.length ? (room.voted.length / voters.length) * 100 : 0} />
-          {waiting.length > 0 && <h3 className="pt-2 text-sm text-muted-foreground">Venter på</h3>}
-          {waiting.map((id) => (
-            <div key={id} className="flex min-h-12 items-center gap-3">
-              <span className="min-w-0 flex-1 truncate text-base font-medium">
-                <PlayerName room={room} id={id} />
-              </span>
-              <ToggleGroup
-                variant="outline"
-                spacing={0}
-                value={manual[id] ? [manual[id]] : []}
-                onValueChange={(v) => setVote(id, v[0] ?? null)}
-              >
-                {turn.speakers.map((choice) => (
-                  <ToggleGroupItem
-                    key={choice}
-                    value={choice}
-                    aria-label={`${nameOf(room, id)} stemmer på ${nameOf(room, choice)}`}
-                    className="h-11 max-w-28 min-w-20 truncate px-3 text-base"
-                  >
-                    {nameOf(room, choice)}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </div>
-          ))}
+          {waiting.length > 0 && (
+            <Button
+              variant="ghost"
+              size="lg"
+              className="h-11 self-start px-2 text-muted-foreground"
+              onClick={() => setOverrides((v) => !v)}
+            >
+              Venter på {waiting.length}
+              <ChevronDown className={cn("transition-transform", overrides && "rotate-180")} />
+            </Button>
+          )}
+          {overrides &&
+            waiting.map((id) => (
+              <div key={id} className="flex min-h-12 items-center gap-3">
+                <span className="min-w-0 flex-1 truncate text-base font-medium">
+                  <PlayerName room={room} id={id} />
+                </span>
+                <ToggleGroup
+                  variant="outline"
+                  spacing={0}
+                  value={manual[id] ? [manual[id]] : []}
+                  onValueChange={(v) => setVote(id, v[0] ?? null)}
+                >
+                  {turn.speakers.map((choice) => (
+                    <ToggleGroupItem
+                      key={choice}
+                      value={choice}
+                      aria-label={`${nameOf(room, id)} stemmer på ${nameOf(room, choice)}`}
+                      className="h-11 max-w-28 min-w-20 truncate px-3 text-base"
+                    >
+                      {nameOf(room, choice)}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </div>
+            ))}
         </section>
       )}
       <Dock>
@@ -308,7 +322,6 @@ const AdminPage = ({ params }: AdminPageProps) => {
       setBusy(false);
     }
   };
-  const champion = room.ranking[0];
   const live = room.phase === "playing" || room.phase === "leaderboard";
 
   return (
@@ -344,35 +357,24 @@ const AdminPage = ({ params }: AdminPageProps) => {
       {room.phase === "playing" && room.turn && <TurnControls key={room.turn.id} room={room} act={act} busy={busy} />}
       {room.phase === "leaderboard" && (
         <>
-          <h1 className="text-center text-xl font-bold">Runde {room.round}</h1>
-          <Board room={room} className="text-lg" />
+          <Podium room={room} className="pt-4 text-lg" />
           <Dock>
             <Button variant="secondary" size="xl" onClick={() => act("finish")} disabled={busy}>
-              Avslutt
+              Vis sluttresultat
             </Button>
-            <Button size="xl" onClick={() => act("startRound")} disabled={busy}>
-              Neste runde
+            <Button size="xl" onClick={() => act("continue")} disabled={busy}>
+              Fortsett
             </Button>
           </Dock>
         </>
       )}
       {room.phase === "finished" && (
         <>
-          {champion && (
-            <div className="flex flex-col items-center gap-2 pt-4 text-center">
-              <Trophy className="size-10 text-primary" />
-              <span className="text-3xl font-black text-primary">
-                <PlayerName room={room} id={champion} />
-              </span>
-            </div>
-          )}
+          <Podium room={room} className="pt-4 text-lg" />
           <Board room={room} className="text-lg" />
           <Dock>
-            <Button variant="secondary" size="xl" onClick={() => act("newGame", { keepPlayers: false })} disabled={busy}>
-              Nye spillere
-            </Button>
-            <Button size="xl" onClick={() => act("newGame", { keepPlayers: true })} disabled={busy}>
-              Spill igjen
+            <Button size="xl" onClick={() => act("newGame")} disabled={busy}>
+              Nytt spill
             </Button>
           </Dock>
         </>

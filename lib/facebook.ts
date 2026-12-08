@@ -58,6 +58,11 @@ export const profilePage = (profileUrl: string, section: string) => {
 
 export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+export const nameMatches = (name: string, query: string) =>
+  fold(query)
+    .split(/\s+/)
+    .every((word) => fold(name).includes(word));
+
 const isName = (text: string) => text.length > 1 && !/\d|mutual|friends?$|followers?$/i.test(text);
 
 export const parseProfileLinks = (links: RawLink[], ownerId: string): Friend[] => {

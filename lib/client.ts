@@ -3,37 +3,48 @@
 import { useEffect, useState } from "react";
 import type { Friend, MasterOverview, RoomView } from "./types";
 
+const LOST = "Mistet forbindelsen. Prøver igjen.";
+
+const socket = (path: string, send: string | undefined, onMessage: (body: Record<string, unknown>) => void, onLost: () => void) => {
+  let ws: WebSocket;
+  let timer: ReturnType<typeof setTimeout>;
+  let lost: ReturnType<typeof setTimeout> | undefined;
+  const connect = () => {
+    ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}`);
+    ws.onopen = () => send !== undefined && ws.send(send);
+    ws.onmessage = (event) => [clearTimeout(lost), (lost = undefined), onMessage(JSON.parse(event.data))];
+    ws.onclose = () => [(lost ??= setTimeout(onLost, 3000)), (timer = setTimeout(connect, 1000))];
+  };
+  const reconnect = () => {
+    if (document.visibilityState !== "visible") return;
+    ws.onclose = null;
+    ws.close();
+    connect();
+  };
+  connect();
+  document.addEventListener("visibilitychange", reconnect);
+  return () => {
+    document.removeEventListener("visibilitychange", reconnect);
+    clearTimeout(timer);
+    clearTimeout(lost);
+    ws.onclose = null;
+    ws.close();
+  };
+};
+
 export const useRoom = (code: string, adminKey?: string | null) => {
   const [room, setRoom] = useState<RoomView>();
   const [error, setError] = useState<string>();
-  useEffect(() => {
-    let ws: WebSocket;
-    let timer: ReturnType<typeof setTimeout>;
-    const connect = () => {
-      ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/rooms/${code}/ws`);
-      ws.onopen = () => adminKey && ws.send(adminKey);
-      ws.onmessage = (event) => {
-        const body = JSON.parse(event.data);
-        if (body.error) setError(body.error);
-        else [setRoom(body), setError(undefined)];
-      };
-      ws.onclose = () => [setError("Mistet forbindelsen. Prøver igjen."), (timer = setTimeout(connect, 1000))];
-    };
-    const reconnect = () => {
-      if (document.visibilityState !== "visible") return;
-      ws.onclose = null;
-      ws.close();
-      connect();
-    };
-    connect();
-    document.addEventListener("visibilitychange", reconnect);
-    return () => {
-      document.removeEventListener("visibilitychange", reconnect);
-      clearTimeout(timer);
-      ws.onclose = null;
-      ws.close();
-    };
-  }, [code, adminKey]);
+  useEffect(
+    () =>
+      socket(
+        `/api/rooms/${code}/ws`,
+        adminKey ?? undefined,
+        (body) => (body.error ? setError(body.error as string) : [setRoom(body as unknown as RoomView), setError(undefined)]),
+        () => setError(LOST),
+      ),
+    [code, adminKey],
+  );
   return { room, setRoom, error };
 };
 
@@ -42,32 +53,15 @@ export const useMasterAdmin = (adminKey?: string | null, attempt = 0) => {
   const [error, setError] = useState<{ status?: number; message: string }>();
   useEffect(() => {
     if (adminKey === undefined) return;
-    let ws: WebSocket;
-    let timer: ReturnType<typeof setTimeout>;
-    const connect = () => {
-      ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/admin/ws`);
-      ws.onopen = () => ws.send(adminKey ?? "");
-      ws.onmessage = (event) => {
-        const body = JSON.parse(event.data);
-        if (body.error) [setOverview(undefined), setError({ status: body.status, message: body.error })];
-        else [setOverview(body as MasterOverview), setError(undefined)];
-      };
-      ws.onclose = () => [setError({ message: "Mistet forbindelsen. Prøver igjen." }), (timer = setTimeout(connect, 1000))];
-    };
-    const reconnect = () => {
-      if (document.visibilityState !== "visible") return;
-      ws.onclose = null;
-      ws.close();
-      connect();
-    };
-    connect();
-    document.addEventListener("visibilitychange", reconnect);
-    return () => {
-      document.removeEventListener("visibilitychange", reconnect);
-      clearTimeout(timer);
-      ws.onclose = null;
-      ws.close();
-    };
+    return socket(
+      "/api/admin/ws",
+      adminKey ?? "",
+      (body) =>
+        body.error
+          ? [setOverview(undefined), setError({ status: body.status as number, message: body.error as string })]
+          : [setOverview(body as unknown as MasterOverview), setError(undefined)],
+      () => setError({ message: LOST }),
+    );
   }, [adminKey, attempt]);
   return { overview, error };
 };
@@ -97,6 +91,12 @@ export const saved = {
       else localStorage.setItem(key, value);
     } catch {}
   },
+};
+
+export const deviceId = () => {
+  const id = saved.get("device") ?? Math.random().toString(36).slice(2);
+  saved.set("device", id);
+  return id;
 };
 
 export const useAdminKey = (code: string) => {

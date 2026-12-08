@@ -39,7 +39,7 @@ Set up a new VM one time:
 
 Do these steps on your own laptop, not on the server.
 
-1. Run `pnpm exec playwright install chromium` and `pnpm scrape login` one time. Log in to Facebook in the browser that opens, then close it. The session stays in `.fb-profile/`.
+1. Run `pnpm exec playwright install chromium` and `pnpm scrape login` one time. Log in to Facebook in the browser that opens, then close it. The session stays in `.fb-profile/`. Run `pnpm scrape login` again when an import fails with "Facebook is not logged in". Other runs use a headless browser, so you can use the Mac while it scrapes.
 2. Open the app on the big screen and click **Lag rom**. Scan the host QR code with your phone to open the admin page.
 3. Run the scrape command that the big screen shows, from the main checkout on your Mac. It loads all saved friend lists into the player search, then imports each player who joins or who you add. Keep it running while players join.
 
@@ -82,13 +82,13 @@ Set up the VM one time:
 
 The log on the Mac is in `~/Library/Logs/who-do-you-know-scraper.log`.
 
-The scraper saves each list in `.fb-cache/`. Later runs upload the saved list and do not open Facebook. Add `--force` to read Facebook again.
+The scraper saves each list that has friends in `.fb-cache/`. Later runs upload the saved list and do not open Facebook. Add `--force` to read Facebook again. Tap a `Feilet` or `Skjult liste` mark on the admin page to import that player again.
 
 ## Play
 
-1. Players scan the join QR code on the big screen. Each player searches for their name and picks it. When the search finds nothing, the player pastes the URL of their Facebook profile. A player that you added picks their name. A game needs at least 3 players.
+1. Players scan the join QR code on the big screen. Each player searches for their name and picks it. When the search finds nothing, the player pastes the URL of their Facebook profile. A player that you added picks their name. Only one phone can pick a name. A game needs at least 3 players. Players can also join during the game.
 2. Run each turn from the admin page on your phone: **Vis bilde**, **Vis svar**, then **Neste**. **Vis bilde** also opens the vote. A player can vote one time in each turn.
-3. After the round, click **Neste runde** or **Avslutt**. A tie for 1st place starts a tiebreaker: two tied players go on stage, and the other players vote. The loser drops out until one player is left.
+3. After each turn, the podium shows. Click **Fortsett** for the next turn or **Vis sluttresultat** to finish. A tie for 1st place starts a tiebreaker: two tied players go on stage, and the other players vote. The loser drops out until one player is left.
 
 ## Test
 

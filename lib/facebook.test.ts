@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseProfileLinks, profileId, profilePage, withoutPages } from "./facebook";
+import { nameMatches, parseProfileLinks, profileId, profilePage, withoutPages } from "./facebook";
 
 describe("profileId", () => {
   it.each([
@@ -20,6 +20,17 @@ describe("profilePage", () => {
     ["https://www.facebook.com/profile.php?id=42", "https://www.facebook.com/profile.php?id=42&sk=friends"],
   ])("builds the friends page for %s", (url, expected) => {
     expect(profilePage(url, "friends")).toBe(expected);
+  });
+});
+
+describe("nameMatches", () => {
+  it.each([
+    ["Elias Krumsvik", true],
+    ["elias krum", true],
+    ["Krumsvik Elias", true],
+    ["Elias Hansen", false],
+  ])("matches %s to Elias Langvatn Krumsvik: %s", (query, expected) => {
+    expect(nameMatches("Elias Langvatn Krumsvik", query)).toBe(expected);
   });
 });
 

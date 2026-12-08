@@ -16,12 +16,18 @@ const keyFlag = flag("--key") ?? process.env.ROOM_ADMIN_KEY ?? "";
 
 const wait = (min: number, max: number) => new Promise((resolve) => setTimeout(resolve, min + Math.random() * (max - min)));
 
-const openBrowser = () => chromium.launchPersistentContext(".fb-profile", { headless: false, viewport: null });
+const openBrowser = (headless: boolean) =>
+  chromium.launchPersistentContext(".fb-profile", {
+    headless,
+    channel: "chromium",
+    viewport: headless ? { width: 1280, height: 900 } : null,
+  });
 
 const collect = async (context: BrowserContext, url: string) => {
   const page = context.pages()[0] ?? (await context.newPage());
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  if (page.url().includes("/login")) throw new Error("Facebook is not logged in. Run `pnpm scrape login` first.");
+  if (!(await context.cookies("https://www.facebook.com")).some((c) => c.name === "c_user"))
+    throw new Error("Facebook is not logged in. Run `pnpm scrape login` first.");
   await wait(2000, 4000);
   const anchors = page.locator('[role="main"] a[href]');
   for (let last = -1, stable = 0; stable < 3;) {
@@ -72,19 +78,27 @@ const beat = async () =>
 setInterval(beat, 5000).unref();
 
 let context: BrowserContext | undefined;
-const browser = async () => (context ??= await openBrowser());
+const browser = async () => {
+  if (context) return context;
+  context = await openBrowser(true);
+  const page = context.pages()[0] ?? (await context.newPage());
+  const userAgent = (await page.evaluate(() => navigator.userAgent)).replace("HeadlessChrome", "Chrome");
+  await (await context.newCDPSession(page)).send("Emulation.setUserAgentOverride", { userAgent });
+  return context;
+};
 
-const cached = async <T>(name: string, scrape: () => Promise<T>): Promise<T> => {
+const cached = async <T>(name: string, scrape: () => Promise<T>, keep: (data: T) => boolean = () => true): Promise<T> => {
   const file = `.fb-cache/${name}.json`;
-  if (!force && existsSync(file)) return JSON.parse(readFileSync(file, "utf8")) as T;
+  const saved = !force && existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as T) : undefined;
+  if (saved && keep(saved)) return saved;
   const data = await scrape();
   mkdirSync(".fb-cache", { recursive: true });
-  writeFileSync(file, JSON.stringify(data));
+  if (keep(data)) writeFileSync(file, JSON.stringify(data));
   return data;
 };
 
 const login = async () => {
-  const context = await openBrowser();
+  const context = await openBrowser(false);
   const page = context.pages()[0] ?? (await context.newPage());
   await page.goto("https://www.facebook.com/");
   console.log("Log in to Facebook in the browser window. Close the window when you are done.");
@@ -123,7 +137,7 @@ const importRoom = async (target: Target) => {
   if (!view) return false;
   if (!view.friendsVersion) await me(target);
   const todo = view.players.filter(
-    (p) => !tried.has(`${target.code}:${p.id}`) && (force || p.importStatus === "pending" || p.importStatus === "failed"),
+    (p) => p.importStatus === "pending" || (!tried.has(`${target.code}:${p.id}`) && (force || p.importStatus === "failed")),
   );
   for (const player of todo) [tried.add(`${target.code}:${player.id}`), await importPlayer(target, player)];
   return todo.length > 0;
@@ -159,13 +173,17 @@ const importPlayer = async (target: Target, player: RoomView["players"][number])
   active = { target, current: player.id };
   await beat();
   try {
-    const scraped = await cached(player.id, async () => {
-      const friends = parseProfileLinks((await collect(await browser(), profilePage(player.profileUrl, "friends"))).links, player.id);
-      await wait(2000, 5000);
-      const family = parseProfileLinks((await collect(await browser(), profilePage(player.profileUrl, "about_family"))).links, player.id);
-      await wait(2000, 5000);
-      return { friends, family };
-    });
+    const scraped = await cached(
+      player.id,
+      async () => {
+        const friends = parseProfileLinks((await collect(await browser(), profilePage(player.profileUrl, "friends"))).links, player.id);
+        await wait(2000, 5000);
+        const family = parseProfileLinks((await collect(await browser(), profilePage(player.profileUrl, "about_family"))).links, player.id);
+        await wait(2000, 5000);
+        return { friends, family };
+      },
+      (data) => data.friends.length > 0,
+    );
     const { friends, family } = withoutPages(scraped.friends, scraped.family);
     const status = friends.length ? "imported" : "hidden";
     await upload(target, { playerId: player.id, status, friends, family });
