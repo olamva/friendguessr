@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { cn } from "cn";
 import { nameOf } from "@/lib/client";
 import { hasPhoto } from "@/lib/facebook";
+import { places as placesOf, rank } from "@/lib/game";
 import type { RoomView } from "@/lib/types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -472,7 +473,12 @@ const STEP: Record<number, string> = { 1: "h-[5em]", 2: "h-[3.5em]", 3: "h-[2.25
 
 export const Podium = ({ room, highlight, className }: BoardProps) => {
   const [view, setView] = useState("total");
-  const { ranking, places, points } = (view === "total" && room.total) || room;
+  const ids = room.players.map((p) => p.id);
+  const earlier = room.rounds[Number(view)];
+  const { ranking, places, points } =
+    (view === "total" && room.total) ||
+    (earlier && { points: earlier, ranking: rank(ids, earlier, {}), places: placesOf(ids, earlier, {}) }) ||
+    room;
   const [first, second, third] = ranking;
   return (
     <div className={cn("flex flex-col items-center gap-[1em]", className)}>
@@ -488,9 +494,11 @@ export const Podium = ({ room, highlight, className }: BoardProps) => {
           <ToggleGroupItem value="total" className="h-[2.25em] px-[0.9em] text-[length:inherit]">
             Totalt
           </ToggleGroupItem>
-          <ToggleGroupItem value="round" className="h-[2.25em] px-[0.9em] text-[length:inherit]">
-            Denne runden
-          </ToggleGroupItem>
+          {[...room.rounds, room.points].map((_, i) => (
+            <ToggleGroupItem key={i} value={String(i)} className="h-[2.25em] px-[0.9em] text-[length:inherit]">
+              Runde {i + 1}
+            </ToggleGroupItem>
+          ))}
         </ToggleGroup>
       )}
       <div className="grid w-full grid-cols-3 items-end gap-[0.5em] text-center">
