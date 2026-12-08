@@ -31,7 +31,9 @@ const initials = (name: string) => {
 export const Person = ({ name, photoUrl, className }: PersonProps) => (
   <Avatar className={className}>
     <AvatarImage src={hasPhoto(photoUrl) ? photoUrl : undefined} alt={name ?? "Mysterieperson"} referrerPolicy="no-referrer" />
-    <AvatarFallback className="font-medium">{name ? initials(name) : "?"}</AvatarFallback>
+    <AvatarFallback className={({ imageLoadingStatus }) => cn("font-medium", imageLoadingStatus !== "error" && "text-transparent")}>
+      {name ? initials(name) : "?"}
+    </AvatarFallback>
   </Avatar>
 );
 
