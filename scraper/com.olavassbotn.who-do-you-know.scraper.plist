@@ -4,7 +4,7 @@
 <dict>
   <key>Label</key><string>com.olavassbotn.who-do-you-know.scraper</string>
   <key>ProgramArguments</key>
-  <array><string>/Users/olavassbotn/Library/pnpm/bin/pnpm</string><string>scrape</string><string>pending</string><string>--url</string><string>https://vennegjett.ola-vassbotn.no</string></array>
+  <array><string>/Users/olavassbotn/Library/pnpm/bin/pnpm</string><string>scrape</string><string>pending</string><string>--url</string><string>https://venneguessr.ola-vassbotn.no</string></array>
   <key>WorkingDirectory</key><string>/Users/olavassbotn/Developer/who-do-you-know</string>
   <key>EnvironmentVariables</key>
   <dict><key>PATH</key><string>/opt/homebrew/bin:/Users/olavassbotn/Library/pnpm/bin:/usr/bin:/bin</string></dict>

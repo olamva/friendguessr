@@ -22,7 +22,7 @@ const Home = () => {
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-16 px-4 py-10">
-      <h1 className="text-center text-5xl font-black tracking-tight text-balance sm:text-8xl">Hvem kjenner du?</h1>
+      <h1 className="text-center text-5xl font-black tracking-tight text-balance sm:text-8xl">VenneGuessr</h1>
       <Button size="xl" className="h-20 px-14 text-3xl" onClick={create} disabled={busy}>
         Lag rom
       </Button>
