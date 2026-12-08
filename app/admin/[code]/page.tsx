@@ -20,6 +20,7 @@ import {
   useScraperStopped,
   voterIds,
 } from "@/lib/client";
+import { useT } from "@/lib/lang";
 import type { Friend, ImportStatus, RoomView } from "@/lib/types";
 import { Board, CastButton, Mystery, Person, PlayerName, Podium, Presenters, voteCounts } from "@/components/game";
 import { JoinPicker, OnStage, OutcomeBadge } from "@/components/player";
@@ -50,18 +51,20 @@ interface ImportBadgeProps {
   onRetry: () => void;
 }
 
-const ImportBadge = ({ status, onRetry }: ImportBadgeProps) =>
-  status === "imported" ? (
-    <Check aria-label="Importert" className="size-5 text-good" />
+const ImportBadge = ({ status, onRetry }: ImportBadgeProps) => {
+  const t = useT();
+  return status === "imported" ? (
+    <Check aria-label={t.imported} className="size-5 text-good" />
   ) : status === "importing" ? (
-    <Loader2 aria-label="Importerer" className="size-5 animate-spin text-muted-foreground" />
+    <Loader2 aria-label={t.importing} className="size-5 animate-spin text-muted-foreground" />
   ) : status === "pending" ? (
-    <Badge variant="secondary">I kø</Badge>
+    <Badge variant="secondary">{t.queued}</Badge>
   ) : (
     <Button variant="ghost" size="sm" className="rounded-4xl bg-bad/15 text-bad hover:bg-bad/25 hover:text-bad" onClick={onRetry}>
-      <RotateCw /> {status === "hidden" ? "Skjult liste" : "Feilet"}
+      <RotateCw /> {status === "hidden" ? t.hiddenList : t.failed}
     </Button>
   );
+};
 
 interface DockProps {
   children: ReactNode;
@@ -86,6 +89,7 @@ interface LobbyProps extends ViewProps {
 }
 
 const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProps) => {
+  const t = useT();
   const loaded = useFriends(room, adminKey);
   const friends = loaded ?? [];
   const [search, setSearch] = useState("");
@@ -105,14 +109,14 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
     <>
       {stopped && (
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-bad">Skraperen kjører ikke. Kjør kommandoen på Mac-en:</p>
+          <p className="text-sm text-bad">{t.scraperStopped}</p>
           <div className="flex items-center gap-2 rounded-md bg-muted py-1 pr-1 pl-3 font-mono text-xs">
             <span className="min-w-0 flex-1 truncate">{command}</span>
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Kopier skraperkommandoen"
-              onClick={() => navigator.clipboard.writeText(command).then(() => toast.success("Kopiert"))}
+              aria-label={t.copyCommand}
+              onClick={() => navigator.clipboard.writeText(command).then(() => toast.success(t.copied))}
             >
               <Copy />
             </Button>
@@ -134,7 +138,7 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
       >
         <ComboboxInput
           className="h-12 [&_input]:text-base"
-          placeholder={friends.length ? "Legg til spiller" : "Venter på skraperen"}
+          placeholder={friends.length ? t.addPlayer : t.waitingForScraper}
           disabled={!friends.length}
           showTrigger={false}
         />
@@ -152,15 +156,15 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
       {query && !matches.length && friends.length > 0 && (
         <form className="flex gap-2" onSubmit={(e) => [e.preventDefault(), add(search.trim(), profileUrl)]}>
           <Input
-            aria-label={`Facebook-profillenke for ${search.trim()}`}
+            aria-label={t.profileLinkLabel(search.trim())}
             className="h-12 text-base"
             value={profileUrl}
             onChange={(e) => setProfileUrl(e.target.value)}
-            placeholder={`Profillenke for ${search.trim()}`}
+            placeholder={t.profileLinkPlaceholder(search.trim())}
             inputMode="url"
           />
           <Button type="submit" size="xl" disabled={!profileUrl || busy}>
-            Legg til
+            {t.add}
           </Button>
         </form>
       )}
@@ -179,7 +183,7 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
                   <Button
                     variant="ghost"
                     size="icon-xl"
-                    aria-label={`Fjern ${nameOf(room, p.id)}`}
+                    aria-label={t.remove(nameOf(room, p.id))}
                     onClick={() => act("removePlayer", { id: p.id }).then((ok) => ok && p.id === playerId && onSelfRemoved())}
                   >
                     <Trash2 />
@@ -193,13 +197,13 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
       <Dock>
         <Button size="xl" onClick={() => act("start")} disabled={room.players.length < 3 || importing || busy}>
           {room.players.length < 3
-            ? `Legg til ${3 - room.players.length} til`
+            ? t.addMore(3 - room.players.length)
             : importing
               ? !room.scraperRunning
-                ? "Venter på skraper…"
+                ? t.waitingScraper
                 : importingPlayer
-                  ? "Importerer…"
-                  : "Klargjør import…"
+                  ? t.importingNow
+                  : t.preparingImport
               : "Start"}
         </Button>
       </Dock>
@@ -213,6 +217,7 @@ interface TurnControlsProps extends ViewProps {
 }
 
 const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps) => {
+  const t = useT();
   const turn = room.turn!;
   const voters = voterIds(room);
   const counts = voteCounts(turn.votes);
@@ -244,15 +249,15 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
     act("setVote", { voterId, choice: pick }).then((ok) => ok && setManual((m) => ({ ...m, [voterId]: pick ?? "" })));
   const confirmVote = async () => {
     setVoting(true);
-    const result = await castVote(room.code, turn.id, playerId!, selected!);
+    const result = await castVote(room.code, turn.id, playerId!, selected!, t);
     if (result.ok) [result.choice && setChoice(result.choice), setLocked(true)];
     else setVoteError(result.error);
     setVoting(false);
   };
   const others = voters.filter((id) => id !== playerId);
   const groups = [
-    ["Venter på", others.filter((id) => !room.voted.includes(id))],
-    ["Stemt av deg", others.filter((id) => room.voted.includes(id) && id in manual)],
+    [t.waitingFor, others.filter((id) => !room.voted.includes(id))],
+    [t.votedByYou, others.filter((id) => room.voted.includes(id) && id in manual)],
   ] as const;
 
   return (
@@ -262,7 +267,7 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
       <div className={cn("flex flex-col items-center gap-3", intro && !preview && "hidden")}>
         {onStage && turn.status === "voting" && (
           <Badge variant="secondary" className="h-8 gap-1.5 px-3 text-sm">
-            <Mic className="size-4" /> Din tur
+            <Mic className="size-4" /> {t.yourTurn}
           </Badge>
         )}
         <Mystery
@@ -272,7 +277,7 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
         />
         {intro ? (
           <Button variant="outline" size="lg" className="h-11" onClick={() => act("reroll")} disabled={busy}>
-            <Shuffle /> Bytt person
+            <Shuffle /> {t.changePerson}
           </Button>
         ) : (
           <h2 className="min-h-8 text-center text-2xl font-extrabold tracking-tight">{turn.mystery.name}</h2>
@@ -296,7 +301,7 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
             ))}
           </div>
           <Button size="xl" className="w-full" disabled={!selected || voting} onClick={confirmVote}>
-            Stem
+            {t.vote}
           </Button>
           {voteError && <p className="text-center text-sm text-destructive">{voteError}</p>}
         </div>
@@ -319,7 +324,7 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
                     "flex items-center justify-center gap-1.5 text-xl font-black tabular-nums",
                     turn.status !== "revealed" && "invisible",
                   )}
-                  aria-label={`${counts[id] ?? 0} stemmer`}
+                  aria-label={t.votesLabel(counts[id] ?? 0)}
                 >
                   <Users className="size-5" /> {counts[id] ?? 0}
                 </span>
@@ -332,12 +337,12 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
         <div className="flex items-center justify-between gap-2 rounded-xl border bg-card px-4 py-3">
           <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
             <Check className="size-4 shrink-0 text-good" />
-            {shown && choice ? <PlayerName room={room} id={choice} /> : "Stemmen er levert"}
+            {shown && choice ? <PlayerName room={room} id={choice} /> : t.voteSent}
           </span>
           {choice && (
             <Button variant="ghost" size="sm" onClick={() => setShown((v) => !v)}>
               {shown ? <EyeOff /> : <Eye />}
-              {shown ? "Skjul" : "Vis valg"}
+              {shown ? t.hide : t.showChoice}
             </Button>
           )}
         </div>
@@ -350,7 +355,7 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
       {turn.status === "voting" && (
         <section className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between">
-            <span className="text-muted-foreground">Stemmer</span>
+            <span className="text-muted-foreground">{t.votesHeading}</span>
             <span className="text-2xl font-bold tabular-nums">
               {room.voted.length} / {voters.length}
             </span>
@@ -367,7 +372,7 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
                 <PlayerName room={room} id={id} className="min-w-0 flex-1 text-base font-medium" />
                 {manual[id] && <span className="truncate text-muted-foreground">{nameOf(room, manual[id])}</span>}
                 <Popover open={editing === id} onOpenChange={(open) => setEditing(open ? id : undefined)}>
-                  <PopoverTrigger render={<Button variant="ghost" size="icon-xl" aria-label={`Stem for ${nameOf(room, id)}`} />}>
+                  <PopoverTrigger render={<Button variant="ghost" size="icon-xl" aria-label={t.voteFor(nameOf(room, id))} />}>
                     <Pencil />
                   </PopoverTrigger>
                   <PopoverContent align="end" className="w-auto">
@@ -381,7 +386,7 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
                         <ToggleGroupItem
                           key={speaker}
                           value={speaker}
-                          aria-label={`${nameOf(room, id)} stemmer på ${nameOf(room, speaker)}`}
+                          aria-label={t.votesOn(nameOf(room, id), nameOf(room, speaker))}
                           className="h-11 max-w-28 min-w-20 truncate px-3 text-base"
                         >
                           {nameOf(room, speaker)}
@@ -398,17 +403,17 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
       <Dock>
         {turn.status === "intro" && (
           <Button size="xl" onClick={() => act("showPhoto")} disabled={busy}>
-            Vis bilde
+            {t.showPhoto}
           </Button>
         )}
         {turn.status === "voting" && (
           <Button size="xl" variant={canVote && !hasVoted ? "secondary" : "default"} onClick={() => act("reveal")} disabled={busy}>
-            Vis svar
+            {t.showAnswer}
           </Button>
         )}
         {turn.status === "revealed" && (
           <Button size="xl" onClick={() => act("next")} disabled={busy}>
-            Neste
+            {t.next}
           </Button>
         )}
       </Dock>
@@ -421,20 +426,21 @@ interface KeyFormProps {
 }
 
 const KeyForm = ({ onSave }: KeyFormProps) => {
+  const t = useT();
   const [value, setValue] = useState("");
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-4">
-      <h1 className="text-xl font-bold">Adminnøkkel</h1>
+      <h1 className="text-xl font-bold">{t.adminKey}</h1>
       <form className="flex gap-2" onSubmit={(e) => [e.preventDefault(), onSave(value.trim())]}>
         <Input
-          aria-label="Adminnøkkel"
+          aria-label={t.adminKey}
           className="h-12 font-mono text-base"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           autoFocus
         />
         <Button type="submit" size="xl" disabled={!value.trim()}>
-          Lagre
+          {t.save}
         </Button>
       </form>
     </main>
@@ -446,6 +452,7 @@ interface AdminPageProps {
 }
 
 const AdminPage = ({ params }: AdminPageProps) => {
+  const t = useT();
   const { code } = use(params);
   const router = useRouter();
   const [adminKey, saveKey] = useAdminKey(code);
@@ -484,7 +491,7 @@ const AdminPage = ({ params }: AdminPageProps) => {
       <header className="flex h-12 items-center gap-1">
         <span className="flex-1 font-mono text-lg font-bold tracking-widest text-muted-foreground">{code}</span>
         <Button variant="ghost" size="lg" className="hidden md:inline-flex" nativeButton={false} render={<a href={`/present/${code}`} />}>
-          <Monitor /> TV-visning
+          <Monitor /> {t.tvView}
         </Button>
         <CastButton code={code} />
         {playerId ? (
@@ -492,32 +499,32 @@ const AdminPage = ({ params }: AdminPageProps) => {
             <PlayerName room={room} id={playerId} className="font-medium" />
             {!live && (
               <Button variant="ghost" size="lg" className="h-11 text-base text-muted-foreground" onClick={leave}>
-                Bytt
+                {t.change}
               </Button>
             )}
           </div>
         ) : (
           canJoin && (
             <Button variant="secondary" size="lg" className="h-11" onClick={() => setJoining(true)}>
-              Spill med
+              {t.playToo}
             </Button>
           )
         )}
         {live && (
           <AlertDialog>
             <AlertDialogTrigger render={<Button variant="ghost" size="lg" className="h-11 text-muted-foreground" />}>
-              Avslutt spill
+              {t.endGame}
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Avslutte spillet nå?</AlertDialogTitle>
+                <AlertDialogTitle>{t.endGameNow}</AlertDialogTitle>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel size="lg" className="h-11">
-                  Avbryt
+                  {t.cancel}
                 </AlertDialogCancel>
                 <AlertDialogAction variant="destructive" size="lg" className="h-11" onClick={() => act("end")}>
-                  Avslutt spill
+                  {t.endGame}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -527,7 +534,7 @@ const AdminPage = ({ params }: AdminPageProps) => {
       <Dialog open={joining} onOpenChange={setJoining}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Spill med</DialogTitle>
+            <DialogTitle>{t.playToo}</DialogTitle>
           </DialogHeader>
           <JoinPicker
             room={room}
@@ -551,11 +558,11 @@ const AdminPage = ({ params }: AdminPageProps) => {
           <Dock>
             {room.more ? (
               <Button size="xl" onClick={() => act("continue")} disabled={busy}>
-                Fortsett
+                {t.continue}
               </Button>
             ) : (
               <Button size="xl" onClick={() => act("finish")} disabled={busy}>
-                Vis sluttresultat
+                {t.showFinal}
               </Button>
             )}
           </Dock>
@@ -567,10 +574,10 @@ const AdminPage = ({ params }: AdminPageProps) => {
           <Board room={room} highlight={playerId ?? undefined} className="text-lg" />
           <Dock>
             <Button variant="secondary" size="xl" onClick={() => act("newRoom")} disabled={busy}>
-              Nye spillere
+              {t.newPlayers}
             </Button>
             <Button size="xl" onClick={() => act("newGame")} disabled={busy}>
-              Spill igjen
+              {t.playAgain}
             </Button>
           </Dock>
         </>

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { nameMatches, sortFriendSuggestions } from "@/lib/facebook";
+import { dictOf } from "@/lib/i18n";
 import { fail, keys, loadRoom } from "@/lib/server";
 import { store } from "@/lib/store";
 import type { Friend } from "@/lib/types";
 
 export const GET = async (req: Request, { params }: RouteContext<"/api/rooms/[code]/people">) => {
   const room = await loadRoom((await params).code);
-  if (!room) return fail("Fant ikke rommet", 404);
+  if (!room) return fail(dictOf(req).roomNotFound, 404);
   const query = new URL(req.url).searchParams.get("q")?.trim() ?? "";
   const [peopleRaw, imported] = await Promise.all([store.get(keys.me()), store.scan("friends:player:")]);
   const people = JSON.parse(peopleRaw ?? "[]") as Friend[];

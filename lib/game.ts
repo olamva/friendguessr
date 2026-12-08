@@ -1,4 +1,5 @@
 import { hasPhoto } from "./facebook";
+import type { ErrorKey } from "./i18n";
 import type { Friend, FriendData, Player, PublicTurn, Turn } from "./types";
 
 type Rand = () => number;
@@ -86,7 +87,7 @@ export const buildTurns = (
   exclude: string[] = [],
   speakers = players.map((p) => p.id),
 ): Turn[] => {
-  if (players.length < 3) throw new Error("Legg til minst tre spillere.");
+  if (players.length < 3) throw new Error("tooFewPlayers" satisfies ErrorKey);
   const played = history.filter((t) => !t.tiebreak);
   const pastPairs = new Set(played.map((t) => pairKey(t.speakers[0], t.speakers[1])));
   const talks = countBy(played.flatMap((t) => t.speakers));
@@ -137,7 +138,7 @@ export const buildTurns = (
     const turns = assign(pairs);
     if (turns) [best, bestRepeats] = [turns, repeats];
   }
-  if (!best) throw new Error("Fant ingen gyldig mysterieperson for noen par. Importer flere vennelister.");
+  if (!best) throw new Error("noMystery" satisfies ErrorKey);
   return best;
 };
 
@@ -164,7 +165,7 @@ export const buildTiebreak = (
       if (mystery) return newTurn(true, shuffle(pair, rand), ownerId, mystery);
     }
   }
-  throw new Error("Fant ingen gyldig mysterieperson for å avgjøre uavgjort.");
+  throw new Error("noTiebreakMystery" satisfies ErrorKey);
 };
 
 export const rerollMystery = (
@@ -187,7 +188,7 @@ export const rerollMystery = (
     );
     if (mystery) return { ...turn, id: crypto.randomUUID(), ownerId, mystery };
   }
-  throw new Error("Fant ingen annen mysterieperson.");
+  throw new Error("noOtherMystery" satisfies ErrorKey);
 };
 
 export const scoreboard = (turns: Turn[]) => {

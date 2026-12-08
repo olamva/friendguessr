@@ -4,8 +4,10 @@ import { LogOut, Monitor, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { saved, useMasterAdmin } from "@/lib/client";
+import type { Dict } from "@/lib/i18n";
+import { useT } from "@/lib/lang";
 import { cn } from "@/lib/utils";
-import type { MasterGame, MasterImportedPlayer, Phase, TurnStatus } from "@/lib/types";
+import type { MasterGame, MasterImportedPlayer, Phase } from "@/lib/types";
 import { Person, TopBar } from "@/components/game";
 import {
   AlertDialog,
@@ -25,13 +27,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 const STORAGE_KEY = "master-admin";
 
-const PHASE_LABEL: Record<Phase, string> = {
-  lobby: "Lobby",
-  playing: "Spiller",
-  leaderboard: "Poengtavle",
-  finished: "Fullført",
-};
-
 const PHASE_VARIANT: Record<Phase, "default" | "secondary" | "outline"> = {
   lobby: "secondary",
   playing: "default",
@@ -39,15 +34,9 @@ const PHASE_VARIANT: Record<Phase, "default" | "secondary" | "outline"> = {
   finished: "secondary",
 };
 
-const TURN_LABEL: Record<TurnStatus, string> = {
-  intro: "Intro",
-  voting: "Avstemning",
-  revealed: "Avslørt",
-};
-
-const gameDetail = (game: MasterGame) =>
+const gameDetail = (game: MasterGame, t: Dict) =>
   game.phase === "playing"
-    ? [!game.tiebreak && `Tur ${game.turnNumber}`, game.turnStatus && TURN_LABEL[game.turnStatus]].filter(Boolean).join(" · ")
+    ? [!game.tiebreak && t.turn(game.turnNumber), game.turnStatus && t.turnStatuses[game.turnStatus]].filter(Boolean).join(" · ")
     : undefined;
 
 interface DeleteDialogProps {
@@ -58,6 +47,7 @@ interface DeleteDialogProps {
 }
 
 const DeleteDialog = ({ title, label, disabled, onConfirm }: DeleteDialogProps) => {
+  const t = useT();
   const confirm = useRef<HTMLButtonElement>(null);
   return (
     <AlertDialog>
@@ -69,9 +59,9 @@ const DeleteDialog = ({ title, label, disabled, onConfirm }: DeleteDialogProps) 
           <AlertDialogTitle>{title}</AlertDialogTitle>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel size="lg">Avbryt</AlertDialogCancel>
+          <AlertDialogCancel size="lg">{t.cancel}</AlertDialogCancel>
           <AlertDialogAction ref={confirm} variant="destructive" size="lg" onClick={onConfirm}>
-            Slett
+            {t.delete}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -85,67 +75,70 @@ interface GamesTableProps {
   onDelete: (code: string) => void;
 }
 
-const GamesTable = ({ games, deletingCode, onDelete }: GamesTableProps) => (
-  <Table>
-    <TableHeader>
-      <TableRow>
-        <TableHead className="pl-0">Rom</TableHead>
-        <TableHead>Status</TableHead>
-        <TableHead className="text-right">Spillere</TableHead>
-        <TableHead className="pr-0" />
-      </TableRow>
-    </TableHeader>
-    <TableBody>
-      {games.map((game) => {
-        const detail = gameDetail(game);
-        return (
-          <TableRow key={game.code}>
-            <TableCell className="pl-0 font-mono font-bold tracking-widest">{game.code}</TableCell>
-            <TableCell className="whitespace-normal">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <Badge variant={PHASE_VARIANT[game.phase]}>{PHASE_LABEL[game.phase]}</Badge>
-                {detail && <span className="text-xs text-muted-foreground sm:text-sm">{detail}</span>}
-              </div>
-            </TableCell>
-            <TableCell className="text-right tabular-nums">{game.playerCount}</TableCell>
-            <TableCell className="pr-0 text-right">
-              <div className="inline-flex items-center gap-1">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="w-7 px-0 sm:w-auto sm:px-2.5"
-                  aria-label={`Admin ${game.code}`}
-                  nativeButton={false}
-                  render={<a href={`/admin/${game.code}#${game.adminKey}`} />}
-                >
-                  <SlidersHorizontal />
-                  <span className="hidden sm:inline">Admin</span>
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="w-7 px-0 sm:w-auto sm:px-2.5"
-                  aria-label={`TV ${game.code}`}
-                  nativeButton={false}
-                  render={<a href={`/present/${game.code}`} />}
-                >
-                  <Monitor />
-                  <span className="hidden sm:inline">TV</span>
-                </Button>
-                <DeleteDialog
-                  title={`Slette rom ${game.code}?`}
-                  label={`Slett rom ${game.code}`}
-                  disabled={deletingCode === game.code}
-                  onConfirm={() => onDelete(game.code)}
-                />
-              </div>
-            </TableCell>
-          </TableRow>
-        );
-      })}
-    </TableBody>
-  </Table>
-);
+const GamesTable = ({ games, deletingCode, onDelete }: GamesTableProps) => {
+  const t = useT();
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="pl-0">{t.room}</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead className="text-right">{t.players}</TableHead>
+          <TableHead className="pr-0" />
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {games.map((game) => {
+          const detail = gameDetail(game, t);
+          return (
+            <TableRow key={game.code}>
+              <TableCell className="pl-0 font-mono font-bold tracking-widest">{game.code}</TableCell>
+              <TableCell className="whitespace-normal">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <Badge variant={PHASE_VARIANT[game.phase]}>{t.phases[game.phase]}</Badge>
+                  {detail && <span className="text-xs text-muted-foreground sm:text-sm">{detail}</span>}
+                </div>
+              </TableCell>
+              <TableCell className="text-right tabular-nums">{game.playerCount}</TableCell>
+              <TableCell className="pr-0 text-right">
+                <div className="inline-flex items-center gap-1">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="w-7 px-0 sm:w-auto sm:px-2.5"
+                    aria-label={`Admin ${game.code}`}
+                    nativeButton={false}
+                    render={<a href={`/admin/${game.code}#${game.adminKey}`} />}
+                  >
+                    <SlidersHorizontal />
+                    <span className="hidden sm:inline">Admin</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-7 px-0 sm:w-auto sm:px-2.5"
+                    aria-label={`TV ${game.code}`}
+                    nativeButton={false}
+                    render={<a href={`/present/${game.code}`} />}
+                  >
+                    <Monitor />
+                    <span className="hidden sm:inline">TV</span>
+                  </Button>
+                  <DeleteDialog
+                    title={t.deleteRoomQuestion(game.code)}
+                    label={t.deleteRoom(game.code)}
+                    disabled={deletingCode === game.code}
+                    onConfirm={() => onDelete(game.code)}
+                  />
+                </div>
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+};
 
 interface ImportedTableProps {
   players: MasterImportedPlayer[];
@@ -153,40 +146,43 @@ interface ImportedTableProps {
   onDelete: (id: string) => void;
 }
 
-const ImportedTable = ({ players, deletingId, onDelete }: ImportedTableProps) => (
-  <Table>
-    <TableHeader>
-      <TableRow>
-        <TableHead className="pl-0">Spiller</TableHead>
-        <TableHead className="text-right">Venner</TableHead>
-        <TableHead className="pr-0 text-right">Familie</TableHead>
-        <TableHead />
-      </TableRow>
-    </TableHeader>
-    <TableBody>
-      {players.map((player) => (
-        <TableRow key={player.id}>
-          <TableCell className="w-full max-w-0 pl-0">
-            <div className="flex min-w-0 items-center gap-2">
-              <Person name={player.name} photoUrl={player.photoUrl} className="size-7 shrink-0" />
-              <span className="truncate font-medium">{player.name}</span>
-            </div>
-          </TableCell>
-          <TableCell className="text-right tabular-nums">{player.friendCount}</TableCell>
-          <TableCell className="pr-0 text-right text-muted-foreground tabular-nums">{player.familyCount}</TableCell>
-          <TableCell className="w-10 p-0 text-right">
-            <DeleteDialog
-              title={`Slette vennelisten til ${player.name}?`}
-              label={`Slett vennelisten til ${player.name}`}
-              disabled={deletingId === player.id}
-              onConfirm={() => onDelete(player.id)}
-            />
-          </TableCell>
+const ImportedTable = ({ players, deletingId, onDelete }: ImportedTableProps) => {
+  const t = useT();
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="pl-0">{t.player}</TableHead>
+          <TableHead className="text-right">{t.friends}</TableHead>
+          <TableHead className="pr-0 text-right">{t.family}</TableHead>
+          <TableHead />
         </TableRow>
-      ))}
-    </TableBody>
-  </Table>
-);
+      </TableHeader>
+      <TableBody>
+        {players.map((player) => (
+          <TableRow key={player.id}>
+            <TableCell className="w-full max-w-0 pl-0">
+              <div className="flex min-w-0 items-center gap-2">
+                <Person name={player.name} photoUrl={player.photoUrl} className="size-7 shrink-0" />
+                <span className="truncate font-medium">{player.name}</span>
+              </div>
+            </TableCell>
+            <TableCell className="text-right tabular-nums">{player.friendCount}</TableCell>
+            <TableCell className="pr-0 text-right text-muted-foreground tabular-nums">{player.familyCount}</TableCell>
+            <TableCell className="w-10 p-0 text-right">
+              <DeleteDialog
+                title={t.deleteListQuestion(player.name)}
+                label={t.deleteList(player.name)}
+                disabled={deletingId === player.id}
+                onConfirm={() => onDelete(player.id)}
+              />
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+};
 
 const layout = (links: number[][], sizes: number[], labels: number[], width: number, height: number) => {
   const pos = sizes.map((_, i) => ({ x: Math.cos((2 * Math.PI * i) / sizes.length), y: Math.sin((2 * Math.PI * i) / sizes.length) }));
@@ -254,6 +250,7 @@ interface FriendGraphProps {
 }
 
 const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGraphProps) => {
+  const t = useT();
   const [selected, setSelected] = useState<string>();
   const [hovered, setHovered] = useState<string>();
   const [box, setBox] = useState<{ width: number; height: number }>();
@@ -381,27 +378,25 @@ const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGraphProps
         >
           {common ? (
             <>
-              <p className="mb-1.5 text-sm font-medium">
-                {common.length} felles {common.length === 1 ? "venn" : "venner"}
-              </p>
+              <p className="mb-1.5 text-sm font-medium">{t.mutualFriends(common.length)}</p>
               <ul className="space-y-0.5">
                 {common.slice(0, 12).map((name, i) => (
                   <li key={i}>{name}</li>
                 ))}
               </ul>
-              {common.length > 12 && <p className="mt-1 text-muted-foreground">og {common.length - 12} til</p>}
+              {common.length > 12 && <p className="mt-1 text-muted-foreground">{t.andMore(common.length - 12)}</p>}
             </>
           ) : (
             <>
               <p className="mb-1.5 text-sm font-medium">{card.name}</p>
               <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 tabular-nums">
-                <dt className="text-muted-foreground">Venner</dt>
+                <dt className="text-muted-foreground">{t.friends}</dt>
                 <dd className="text-right">{card.friendCount}</dd>
-                <dt className="text-muted-foreground">Familie</dt>
+                <dt className="text-muted-foreground">{t.family}</dt>
                 <dd className="text-right">{card.familyCount}</dd>
-                <dt className="text-muted-foreground">Koblinger</dt>
+                <dt className="text-muted-foreground">{t.connections}</dt>
                 <dd className="text-right">{count(friendships, card.id)}</dd>
-                <dt className="text-muted-foreground">Felles venn med</dt>
+                <dt className="text-muted-foreground">{t.mutualFriendWith}</dt>
                 <dd className="text-right">{count(mutuals, card.id)}</dd>
               </dl>
             </>
@@ -418,21 +413,22 @@ interface MasterKeyFormProps {
 }
 
 const MasterKeyForm = ({ error, onSave }: MasterKeyFormProps) => {
+  const t = useT();
   const [value, setValue] = useState("");
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-4">
-      <h1 className="text-xl font-bold">Adminnøkkel</h1>
+      <h1 className="text-xl font-bold">{t.adminKey}</h1>
       <form className="flex gap-2" onSubmit={(e) => [e.preventDefault(), value.trim() && onSave(value.trim())]}>
         <Input
           type="password"
-          aria-label="Adminnøkkel"
+          aria-label={t.adminKey}
           className="h-14 font-mono text-base"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           autoFocus
         />
         <Button type="submit" size="xl" disabled={!value.trim()}>
-          Logg inn
+          {t.logIn}
         </Button>
       </form>
       {error && <p className="text-sm text-destructive">{error}</p>}
@@ -441,6 +437,7 @@ const MasterKeyForm = ({ error, onSave }: MasterKeyFormProps) => {
 };
 
 const MasterAdminPage = () => {
+  const t = useT();
   const [masterKey, setMasterKey] = useState<string | null>();
   const [attempt, setAttempt] = useState(0);
   const [deletingCode, setDeletingCode] = useState<string>();
@@ -475,8 +472,8 @@ const MasterAdminPage = () => {
         headers: masterKey ? { "x-admin-key": masterKey } : undefined,
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Kunne ikke slette rommet.");
-      toast.success(`Rom ${code} slettet`);
+      if (!res.ok) throw new Error(json.error ?? t.deleteRoomFailed);
+      toast.success(t.roomDeleted(code));
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -492,8 +489,8 @@ const MasterAdminPage = () => {
         headers: masterKey ? { "x-admin-key": masterKey } : undefined,
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Kunne ikke slette vennelisten.");
-      toast.success("Venneliste slettet");
+      if (!res.ok) throw new Error(json.error ?? t.deleteListFailed);
+      toast.success(t.listDeleted);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -505,7 +502,7 @@ const MasterAdminPage = () => {
     <TopBar admin>
       {overview?.authRequired && error?.status !== 403 && (
         <Button variant="ghost" onClick={logout}>
-          <LogOut /> Logg ut
+          <LogOut /> {t.logOut}
         </Button>
       )}
     </TopBar>
@@ -537,9 +534,9 @@ const MasterAdminPage = () => {
       {error && <p className="text-sm text-destructive">{error.message}</p>}
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-muted-foreground">Spill ({overview.games.length})</h2>
+        <h2 className="text-sm font-medium text-muted-foreground">{t.games(overview.games.length)}</h2>
         {overview.games.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Ingen aktive spill.</p>
+          <p className="text-sm text-muted-foreground">{t.noGames}</p>
         ) : (
           <GamesTable games={overview.games} deletingCode={deletingCode} onDelete={removeRoom} />
         )}
@@ -547,7 +544,7 @@ const MasterAdminPage = () => {
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium text-muted-foreground">Importerte vennelister ({overview.importedPlayers.length})</h2>
+          <h2 className="text-sm font-medium text-muted-foreground">{t.importedLists(overview.importedPlayers.length)}</h2>
           {canGraph && (
             <ToggleGroup
               variant="outline"
@@ -555,15 +552,15 @@ const MasterAdminPage = () => {
               spacing={0}
               value={[view]}
               onValueChange={(v) => v[0] && setView(v[0] as typeof view)}
-              aria-label="Visning"
+              aria-label={t.view}
             >
-              <ToggleGroupItem value="table">Tabell</ToggleGroupItem>
-              <ToggleGroupItem value="graph">Graf</ToggleGroupItem>
+              <ToggleGroupItem value="table">{t.table}</ToggleGroupItem>
+              <ToggleGroupItem value="graph">{t.graph}</ToggleGroupItem>
             </ToggleGroup>
           )}
         </div>
         {overview.importedPlayers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Ingen importerte vennelister.</p>
+          <p className="text-sm text-muted-foreground">{t.noLists}</p>
         ) : showGraph ? (
           <FriendGraph
             players={overview.importedPlayers}

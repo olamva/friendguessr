@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { nameOf, saved, scrapeCommand, useAdminKey, useFriends, useRoom, useScraperStopped, voterIds } from "@/lib/client";
 import { fullPhoto } from "@/lib/facebook";
+import { useT } from "@/lib/lang";
 import type { RoomView } from "@/lib/types";
 import { Board, Hop, Person, PlayerName, Podium, Qr, voteCounts } from "@/components/game";
 import { AvatarGroup } from "@/components/ui/avatar";
@@ -34,6 +35,7 @@ interface HostPanelProps extends ViewProps {
 }
 
 const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
+  const t = useT();
   const friends = useFriends(room, adminKey);
   const command = scrapeCommand(room.code, adminKey);
   const stopped = useScraperStopped(room, friends);
@@ -47,8 +49,8 @@ const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
             <Button
               variant="ghost"
               size="icon-lg"
-              aria-label="Kopier skraperkommandoen"
-              onClick={() => navigator.clipboard.writeText(command).then(() => toast.success("Kopiert"))}
+              aria-label={t.copyCommand}
+              onClick={() => navigator.clipboard.writeText(command).then(() => toast.success(t.copied))}
             >
               <Copy />
             </Button>
@@ -58,9 +60,9 @@ const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
           <div className="flex items-center gap-5">
             {origin && <Qr url={`${origin}/admin/${room.code}#${adminKey}`} className="size-28" />}
             <div className="flex flex-col items-start gap-3">
-              <span className="text-[1.125em] font-medium">Host spillet fra mobilen</span>
+              <span className="text-[1.125em] font-medium">{t.hostFromPhone}</span>
               <Button variant="outline" size="lg" nativeButton={false} render={<a href={`/admin/${room.code}`} />}>
-                <Smartphone /> Host herfra
+                <Smartphone /> {t.hostHere}
               </Button>
             </div>
           </div>
@@ -75,6 +77,7 @@ interface LobbyProps extends ViewProps {
 }
 
 const Lobby = ({ room, adminKey }: LobbyProps) => {
+  const t = useT();
   const origin = useOrigin();
   const joinUrl = `${origin.replace(/^https?:\/\//, "")}/play/`;
   const count = room.players.length;
@@ -103,7 +106,7 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
         </CardContent>
       </Card>
       <section className="flex min-w-0 flex-col gap-16">
-        <h1 className="text-[4.5em] font-semibold tracking-tight">VenneGuessr</h1>
+        <h1 className="text-[4.5em] font-semibold tracking-tight">{t.name}</h1>
         {count ? (
           <div className="flex flex-col gap-12">
             {rows.map((row, r) => (
@@ -152,6 +155,7 @@ const useAfter = (at: number | undefined, ms: number) => {
 };
 
 const Turn = ({ room }: ViewProps) => {
+  const t = useT();
   const turn = room.turn!;
   const intro = turn.status === "intro";
   const revealed = turn.status === "revealed";
@@ -175,7 +179,7 @@ const Turn = ({ room }: ViewProps) => {
               "flex items-center justify-center gap-[0.4em] text-[2.25em] font-semibold tabular-nums",
               !revealed && "invisible",
             )}
-            aria-label={`${counts[id] ?? 0} stemmer`}
+            aria-label={t.votesLabel(counts[id] ?? 0)}
           >
             <Users className="size-[1em]" /> {counts[id] ?? 0}
           </span>

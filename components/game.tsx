@@ -8,6 +8,7 @@ import { cn } from "cn";
 import { nameOf } from "@/lib/client";
 import { hasPhoto } from "@/lib/facebook";
 import { places as placesOf, rank } from "@/lib/game";
+import { useT } from "@/lib/lang";
 import type { RoomView } from "@/lib/types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -29,34 +30,38 @@ const initials = (name: string) => {
   return `${parts[0][0]}${parts.length > 1 ? parts.at(-1)![0] : ""}`.toUpperCase();
 };
 
-export const Person = ({ name, photoUrl, className }: PersonProps) => (
-  <Avatar className={className}>
-    <AvatarImage src={hasPhoto(photoUrl) ? photoUrl : undefined} alt={name ?? "Mysterieperson"} referrerPolicy="no-referrer" />
-    <AvatarFallback className={({ imageLoadingStatus }) => cn("font-medium", imageLoadingStatus !== "error" && "text-transparent")}>
-      {name ? initials(name) : "?"}
-    </AvatarFallback>
-  </Avatar>
-);
+export const Person = ({ name, photoUrl, className }: PersonProps) => {
+  const t = useT();
+  return (
+    <Avatar className={className}>
+      <AvatarImage src={hasPhoto(photoUrl) ? photoUrl : undefined} alt={name ?? t.mysteryPerson} referrerPolicy="no-referrer" />
+      <AvatarFallback className={({ imageLoadingStatus }) => cn("font-medium", imageLoadingStatus !== "error" && "text-transparent")}>
+        {name ? initials(name) : "?"}
+      </AvatarFallback>
+    </Avatar>
+  );
+};
 
 export const Mystery = ({ name, photoUrl, className }: PersonProps) => {
+  const t = useT();
   const [open, setOpen] = useState(false);
   if (!hasPhoto(photoUrl)) return <Person name={name} photoUrl={photoUrl} className={className} />;
   return (
     <>
-      <button type="button" aria-label="Vis bildet i fullskjerm" className="rounded-full" onClick={() => setOpen(true)}>
+      <button type="button" aria-label={t.fullscreen} className="rounded-full" onClick={() => setOpen(true)}>
         <Person name={name} photoUrl={photoUrl} className={className} />
       </button>
       {open &&
         createPortal(
           <button
             type="button"
-            aria-label="Lukk bildet"
+            aria-label={t.closePhoto}
             className="fixed inset-0 z-50 grid animate-in place-items-center bg-black/95 p-4 duration-200 fade-in"
             onClick={() => setOpen(false)}
           >
             <img
               src={photoUrl}
-              alt={name ?? "Mysterieperson"}
+              alt={name ?? t.mysteryPerson}
               referrerPolicy="no-referrer"
               className="max-h-full max-w-full animate-in rounded-xl object-contain duration-300 zoom-in-90"
             />
@@ -119,33 +124,39 @@ interface OrProps {
   className?: string;
 }
 
-export const Or = ({ children = "Eller", className }: OrProps) => (
-  <div className={cn("flex w-full items-center gap-3 text-sm text-muted-foreground", className)}>
-    <span className="h-px flex-1 bg-border" />
-    {children}
-    <span className="h-px flex-1 bg-border" />
-  </div>
-);
+export const Or = ({ children, className }: OrProps) => {
+  const t = useT();
+  return (
+    <div className={cn("flex w-full items-center gap-3 text-sm text-muted-foreground", className)}>
+      <span className="h-px flex-1 bg-border" />
+      {children ?? t.or}
+      <span className="h-px flex-1 bg-border" />
+    </div>
+  );
+};
 
 interface TopBarProps {
   admin?: boolean;
   children?: ReactNode;
 }
 
-export const TopBar = ({ admin, children }: TopBarProps) => (
-  <header className="absolute inset-x-0 top-0 mx-auto flex h-16 max-w-3xl items-center justify-end gap-1 px-4">
-    {admin && (
-      <a href="/" aria-label="Forside" className="mr-auto rounded-lg">
-        <img src="/icon.svg" alt="" className="size-9" />
-      </a>
-    )}
-    {children}
-    <Button variant="ghost" nativeButton={false} render={<a href={admin ? "/" : "/admin"} />}>
-      {admin ? <House /> : <SlidersHorizontal />}
-      {admin ? "Forside" : "Admin"}
-    </Button>
-  </header>
-);
+export const TopBar = ({ admin, children }: TopBarProps) => {
+  const t = useT();
+  return (
+    <header className="absolute inset-x-0 top-0 mx-auto flex h-16 max-w-3xl items-center justify-end gap-1 px-4">
+      {admin && (
+        <a href="/" aria-label={t.home} className="mr-auto rounded-lg">
+          <img src="/icon.svg" alt="" className="size-9" />
+        </a>
+      )}
+      {children}
+      <Button variant="ghost" nativeButton={false} render={<a href={admin ? "/" : "/admin"} />}>
+        {admin ? <House /> : <SlidersHorizontal />}
+        {admin ? t.home : "Admin"}
+      </Button>
+    </header>
+  );
+};
 
 interface HopProps {
   index: number;
@@ -482,6 +493,7 @@ interface BoardProps {
 }
 
 export const Board = ({ room, highlight, className }: BoardProps) => {
+  const t = useT();
   const { ranking, places, points } = room.total ?? room;
   const rounds = room.total ? [...room.rounds, room.points] : [];
   return (
@@ -498,7 +510,7 @@ export const Board = ({ room, highlight, className }: BoardProps) => {
                     R{i + 1}
                   </TableHead>
                 ))}
-                <TableHead className="w-[3.5em] text-right text-[0.75em]">Totalt</TableHead>
+                <TableHead className="w-[3.5em] text-right text-[0.75em]">{t.total}</TableHead>
               </TableRow>
             </TableHeader>
           )}
@@ -529,6 +541,7 @@ export const Board = ({ room, highlight, className }: BoardProps) => {
 const STEP: Record<number, string> = { 1: "h-[5em]", 2: "h-[3.5em]", 3: "h-[2.25em]" };
 
 export const Podium = ({ room, highlight, className }: BoardProps) => {
+  const t = useT();
   const [view, setView] = useState("total");
   const ids = room.players.map((p) => p.id);
   const earlier = room.rounds[Number(view)];
@@ -545,15 +558,15 @@ export const Podium = ({ room, highlight, className }: BoardProps) => {
           spacing={0}
           value={[view]}
           onValueChange={(v) => v[0] && setView(v[0])}
-          aria-label="Poeng"
+          aria-label={t.pointsLabel}
           className="text-[max(0.875rem,0.5em)]"
         >
           <ToggleGroupItem value="total" className="h-[2.25em] px-[0.9em] text-[length:inherit]">
-            Totalt
+            {t.total}
           </ToggleGroupItem>
           {[...room.rounds, room.points].map((_, i) => (
             <ToggleGroupItem key={i} value={String(i)} className="h-[2.25em] px-[0.9em] text-[length:inherit]">
-              Runde {i + 1}
+              {t.round(i + 1)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -566,7 +579,7 @@ export const Podium = ({ room, highlight, className }: BoardProps) => {
             <div key={id} className="flex min-w-0 animate-in flex-col items-center gap-[0.4em] duration-500 fade-in slide-in-from-bottom-4">
               <Person name={player?.name} photoUrl={player?.photoUrl} className="size-[3em] [&_[data-slot=avatar-fallback]]:text-[1em]" />
               <span className="max-w-full truncate font-semibold tracking-tight">{nameOf(room, id)}</span>
-              <span className="text-muted-foreground tabular-nums">{points[id] ?? 0} poeng</span>
+              <span className="text-muted-foreground tabular-nums">{t.points(points[id] ?? 0)}</span>
               <div
                 className={cn(
                   "flex w-full justify-center rounded-t-[0.5em] bg-card pt-[0.25em] text-[1.5em] font-semibold tabular-nums",

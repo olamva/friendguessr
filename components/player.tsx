@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { cn } from "cn";
 import { profileUrlOf } from "@/lib/facebook";
 import { deviceId, post } from "@/lib/client";
+import { useT } from "@/lib/lang";
 import type { Friend, RoomView } from "@/lib/types";
 import { Or, Person, PlayerName, voteCounts } from "@/components/game";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +22,7 @@ interface JoinPickerProps {
 }
 
 export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) => {
+  const t = useT();
   const open = room.phase !== "finished";
   const free = room.players.filter((p) => !room.claimed.includes(p.id));
   const joined = room.players.filter((p) => room.claimed.includes(p.id));
@@ -61,8 +63,8 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
       {heading && (
         <div className="flex flex-1 flex-col items-center justify-center gap-8 py-8 text-center">
           <div className="flex flex-col gap-3">
-            <h1 className="text-5xl font-black tracking-tight">Hvem er du?</h1>
-            {!open && !free.length && <p className="text-balance text-muted-foreground">Spillet er ferdig.</p>}
+            <h1 className="text-5xl font-black tracking-tight">{t.whoAreYou}</h1>
+            {!open && !free.length && <p className="text-balance text-muted-foreground">{t.gameOver}</p>}
           </div>
           <div className="flex flex-col items-center gap-3">
             <div className="flex -space-x-3">
@@ -74,9 +76,7 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
                     <span key={i} className="size-14 rounded-full border-2 border-dashed border-muted-foreground/40 bg-background" />
                   ))}
             </div>
-            <span className="text-sm text-muted-foreground">
-              {joined.length > 0 ? `${joined.length} ${joined.length === 1 ? "spiller" : "spillere"} er med` : "Ingen er med ennå"}
-            </span>
+            <span className="text-sm text-muted-foreground">{joined.length > 0 ? t.playersJoined(joined.length) : t.nobodyJoined}</span>
           </div>
         </div>
       )}
@@ -97,7 +97,7 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
             >
               <ComboboxInput
                 className="h-14 w-full rounded-xl px-1 dark:bg-card [&_input]:text-base"
-                placeholder="Søk etter fornavn og etternavn"
+                placeholder={t.searchName}
                 autoComplete="name"
                 autoFocus={heading}
                 disabled={pending}
@@ -124,13 +124,13 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
               <CardContent>
                 <form className="flex flex-col gap-3" onSubmit={(e) => [e.preventDefault(), join(search.trim(), profileUrl)]}>
                   <label htmlFor="join-url" className="text-sm text-muted-foreground">
-                    Fant vi deg ikke? Lim inn lenken til Facebook-profilen din.
+                    {t.notFound}
                   </label>
                   <div className="flex gap-2">
                     <Input
                       id="join-url"
                       className="h-12 text-base"
-                      placeholder="facebook.com/navn"
+                      placeholder={t.profilePlaceholder}
                       inputMode="url"
                       autoCapitalize="none"
                       autoCorrect="off"
@@ -138,7 +138,7 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
                       onChange={(e) => setProfileUrl(e.target.value)}
                     />
                     <Button type="submit" size="xl" className="h-12" disabled={pending || !profileUrl.trim()}>
-                      Bli med
+                      {t.join}
                     </Button>
                   </div>
                 </form>
@@ -154,7 +154,7 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
       )}
       {free.length > 0 && (
         <section className={cn("flex flex-col gap-4", heading && "flex-col-reverse")}>
-          {open && <Or>{heading ? "Eller søk" : "Eller velg navnet ditt"}</Or>}
+          {open && <Or>{heading ? t.orSearch : t.orPickName}</Or>}
           <div className={cn("divide-y divide-border overflow-y-auto rounded-xl border bg-card/50", !heading && "max-h-60")}>
             {free.map((p) => (
               <button
@@ -181,19 +181,21 @@ interface PlayerViewProps {
 }
 
 export const OnStage = ({ room, voterId }: PlayerViewProps) => {
+  const t = useT();
   const rival = room.turn!.speakers.find((id) => id !== voterId)!;
   return (
     <div className="flex flex-1 animate-in flex-col items-center justify-center gap-8 text-center duration-500 fade-in slide-in-from-bottom-4">
       <Mic className="size-12" />
-      <h1 className="text-5xl font-semibold tracking-tight">Din tur!</h1>
+      <h1 className="text-5xl font-semibold tracking-tight">{t.yourTurnShout}</h1>
       <Badge variant="secondary" className="h-9 px-3 text-sm">
-        Mot <PlayerName room={room} id={rival} />
+        {t.against} <PlayerName room={room} id={rival} />
       </Badge>
     </div>
   );
 };
 
 export const OutcomeBadge = ({ room, voterId }: PlayerViewProps) => {
+  const t = useT();
   const turn = room.turn!;
   const onStage = turn.speakers.includes(voterId);
   const pick = turn.votes[voterId];
@@ -202,7 +204,7 @@ export const OutcomeBadge = ({ room, voterId }: PlayerViewProps) => {
   if (onStage)
     return (
       <Badge variant="secondary" className="h-8 px-3 text-base">
-        Du fikk {received} {received === 1 ? "stemme" : "stemmer"}
+        {t.youGotVotes(received)}
       </Badge>
     );
   if (pick)
@@ -212,12 +214,12 @@ export const OutcomeBadge = ({ room, voterId }: PlayerViewProps) => {
         className={cn("h-8 gap-1.5 px-3 text-base", pick === turn.ownerId && "bg-good text-black")}
       >
         {pick === turn.ownerId ? <Check /> : <X />}
-        {pick === turn.ownerId ? "Riktig, +1" : "Feil"}
+        {pick === turn.ownerId ? t.correctPlusOne : t.wrong}
       </Badge>
     );
   return (
     <Badge variant="outline" className="h-8 px-3 text-base">
-      Ingen stemme
+      {t.noVote}
     </Badge>
   );
 };

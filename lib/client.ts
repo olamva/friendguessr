@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { Dict } from "./i18n";
+import { useT } from "./lang";
 import type { Friend, MasterOverview, RoomView } from "./types";
-
-const LOST = "Mistet forbindelsen. Prøver igjen.";
 
 const socket = (path: string, send: string | undefined, onMessage: (body: Record<string, unknown>) => void, onLost: () => void) => {
   let ws: WebSocket;
@@ -33,6 +33,7 @@ const socket = (path: string, send: string | undefined, onMessage: (body: Record
 };
 
 export const useRoom = (code: string, adminKey?: string | null) => {
+  const t = useT();
   const [room, setRoom] = useState<RoomView>();
   const [error, setError] = useState<string>();
   useEffect(
@@ -41,14 +42,15 @@ export const useRoom = (code: string, adminKey?: string | null) => {
         `/api/rooms/${code}/ws`,
         adminKey ?? undefined,
         (body) => (body.error ? setError(body.error as string) : [setRoom(body as unknown as RoomView), setError(undefined)]),
-        () => setError(LOST),
+        () => setError(t.lost),
       ),
-    [code, adminKey],
+    [code, adminKey, t],
   );
   return { room, setRoom, error };
 };
 
 export const useMasterAdmin = (adminKey?: string | null, attempt = 0) => {
+  const t = useT();
   const [overview, setOverview] = useState<MasterOverview>();
   const [error, setError] = useState<{ status?: number; message: string }>();
   useEffect(() => {
@@ -61,9 +63,9 @@ export const useMasterAdmin = (adminKey?: string | null, attempt = 0) => {
         body.error
           ? [setOverview(undefined), setError({ status: body.status as number, message: body.error as string })]
           : [setOverview(body as unknown as MasterOverview), setError(undefined)],
-      () => setError({ message: LOST }),
+      () => setError({ message: t.lost }),
     );
-  }, [adminKey, attempt]);
+  }, [adminKey, attempt, t]);
   return { overview, error };
 };
 
@@ -160,7 +162,7 @@ export const usePlayer = (code: string, room?: RoomView) => {
   return { ready: voterId !== undefined, playerId, join, leave };
 };
 
-export const castVote = async (code: string, turnId: string, voterId: string, choice: string) => {
+export const castVote = async (code: string, turnId: string, voterId: string, choice: string, t: Dict) => {
   try {
     const res = await fetch(`/api/rooms/${code}/vote`, {
       method: "POST",
@@ -169,9 +171,9 @@ export const castVote = async (code: string, turnId: string, voterId: string, ch
     });
     if (res.ok) saved.set(`vote:${turnId}`, choice);
     if (res.ok || res.status === 409) return { ok: true as const, choice: res.ok ? choice : undefined };
-    return { ok: false as const, error: ((await res.json()) as { error?: string }).error ?? "Kunne ikke stemme." };
+    return { ok: false as const, error: ((await res.json()) as { error?: string }).error ?? t.voteFailed };
   } catch {
-    return { ok: false as const, error: "Mistet forbindelsen. Prøv igjen." };
+    return { ok: false as const, error: t.lostTryAgain };
   }
 };
 
