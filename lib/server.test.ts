@@ -202,6 +202,17 @@ describe("masterOverview and deleteRoom", () => {
     expect(friendships.map((pair) => pair.join("-")).sort()).toEqual(["kari-ola-2", "kari-per-1", "ola-per-1"]);
   });
 
+  it("marks players who are not friends as mutuals only when they share a friend outside the graph", async () => {
+    const list = (...ids: string[]) => JSON.stringify({ friends: ids.map((id) => ({ id, name: id })), family: [] });
+    await store.set(keys.friends("ola"), list("kari", "stranger"));
+    await store.set(keys.friends("kari"), list());
+    await store.set(keys.friends("per"), list("kari"));
+    await store.set(keys.friends("lise"), list("stranger"));
+
+    const { mutuals } = await masterOverview();
+    expect(mutuals.map((pair) => pair.join("-")).sort()).toEqual(["lise-ola"]);
+  });
+
   it("deletes a room without deleting imported friend lists or other rooms", async () => {
     await track(makeRoom("DEL1", { players: [{ id: "ola", name: "Ola", profileUrl: "https://fb/ola" }] }));
     await store.set(keys.friends("ola"), JSON.stringify({ name: "Ola", friends: [{ id: "f1", name: "A" }], family: [] }));
