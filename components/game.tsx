@@ -164,7 +164,11 @@ interface HopProps {
 }
 
 export const Hop = ({ index, children }: HopProps) => (
-  <div className="relative" style={{ "--i": index } as CSSProperties}>
+  <div
+    ref={(el) => el?.getAnimations({ subtree: true }).forEach((a) => (a.startTime = 0))}
+    className="relative"
+    style={{ "--i": index } as CSSProperties}
+  >
     <div className="hop">{children}</div>
     <div className="hop-shadow absolute inset-x-[18%] -bottom-[14%] h-[10%] rounded-[50%] bg-black/70 blur-[2px]" />
   </div>
