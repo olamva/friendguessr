@@ -3,7 +3,7 @@ import { buildTiebreak, buildTurns, pickMystery, places, publicTurn, scoreboard,
 import type { Friend, FriendData, Player, Turn } from "./types";
 
 const player = (id: string, name: string): Player => ({ id, name, profileUrl: `https://www.facebook.com/${id}` });
-const friend = (id: string, name: string): Friend => ({ id, name });
+const friend = (id: string, name: string): Friend => ({ id, name, photoUrl: `https://cdn/${id}.jpg` });
 const data = (friends: Friend[], family: Friend[] = []): FriendData => ({ friends, family });
 
 const ola = player("ola", "Ola Nordmann");
@@ -36,9 +36,14 @@ describe("pickMystery", () => {
     expect(pickMystery("ola", ["kari"], [ola, kari, per], all, new Set(), () => 0)?.id).toBe("solo");
   });
 
-  it("prefers people with a photo, because players see only the photo", () => {
-    const all = { ola: data([friend("blank", "Tor Lund"), { ...friend("pictured", "Liv Aas"), photoUrl: "https://cdn/liv.jpg" }]) };
-    expect(pickMystery("ola", ["kari"], [ola, kari], all, new Set(), () => 0)?.id).toBe("pictured");
+  it("never picks people without a real photo, because players see only the photo", () => {
+    const all = {
+      ola: data([
+        { id: "blank", name: "Tor Lund" },
+        { id: "silhouette", name: "Liv Aas", photoUrl: "https://cdn/v/t1.30497-1/453178253_n.png" },
+      ]),
+    };
+    expect(pickMystery("ola", ["kari"], [ola, kari], all, new Set(), () => 0)).toBeUndefined();
   });
 
   it("falls back to a mutual friend when no other choice exists", () => {

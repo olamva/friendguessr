@@ -68,6 +68,8 @@ export const sortFriendSuggestions = (friends: Friend[], importedIds: Set<string
 
 const isName = (text: string) => text.length > 1 && !/\d|mutual|friends?$|followers?$/i.test(text);
 
+export const hasPhoto = (url?: string) => !!url && !url.includes("/t1.30497-1/");
+
 export const parseProfileLinks = (links: RawLink[], ownerId: string): Friend[] => {
   const people = new Map<string, Friend>();
   for (const link of links) {

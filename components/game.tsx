@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "cn";
 import { nameOf } from "@/lib/client";
+import { hasPhoto } from "@/lib/facebook";
 import type { RoomView } from "@/lib/types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -27,11 +28,7 @@ const initials = (name: string) => {
 
 export const Person = ({ name, photoUrl, className }: PersonProps) => (
   <Avatar className={className}>
-    <AvatarImage
-      src={photoUrl?.includes("/t1.30497-1/") ? undefined : photoUrl}
-      alt={name ?? "Mysterieperson"}
-      referrerPolicy="no-referrer"
-    />
+    <AvatarImage src={hasPhoto(photoUrl) ? photoUrl : undefined} alt={name ?? "Mysterieperson"} referrerPolicy="no-referrer" />
     <AvatarFallback className="font-medium">{name ? initials(name) : "?"}</AvatarFallback>
   </Avatar>
 );

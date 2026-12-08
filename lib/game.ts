@@ -1,3 +1,4 @@
+import { hasPhoto } from "./facebook";
 import type { Friend, FriendData, Player, PublicTurn, Turn } from "./types";
 
 type Rand = () => number;
@@ -48,6 +49,7 @@ export const pickMystery = (
   const familyNames = new Set(own.family.map((f) => nameKey(f.name)));
   const candidates = own.friends.filter(
     (f) =>
+      hasPhoto(f.photoUrl) &&
       !used.has(f.id) &&
       !playerIds.has(f.id) &&
       !playerNames.has(nameKey(f.name)) &&
@@ -56,11 +58,9 @@ export const pickMystery = (
       !sharesSurname(owner.name, f.name) &&
       !rivalIds.some((r) => known.get(r)?.has(f.id)),
   );
-  const pictured = candidates.filter((f) => f.photoUrl);
-  const pool = pictured.length ? pictured : candidates;
   const others = players.filter((p) => p.id !== ownerId && !rivalIds.includes(p.id));
-  const fresh = pool.filter((f) => !others.some((p) => known.get(p.id)?.has(f.id)));
-  return pickOne(fresh.length ? fresh : pool, rand);
+  const fresh = candidates.filter((f) => !others.some((p) => known.get(p.id)?.has(f.id)));
+  return pickOne(fresh.length ? fresh : candidates, rand);
 };
 
 const newTurn = (tiebreak: boolean, speakers: string[], ownerId: string, mystery: Friend): Turn => ({
