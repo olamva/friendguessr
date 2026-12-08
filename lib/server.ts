@@ -271,5 +271,12 @@ export const masterOverview = async (): Promise<MasterOverview> => {
     })
     .sort((a, b) => b.updatedAt - a.updatedAt || a.name.localeCompare(b.name, "nb"));
 
-  return { authRequired: !!masterKey(), games, importedPlayers };
+  const friendships = friendEntries.flatMap(({ playerId, data }) =>
+    friendEntries
+      .filter((other) => playerId < other.playerId)
+      .filter((other) => data.friends.some((f) => f.id === other.playerId) || other.data.friends.some((f) => f.id === playerId))
+      .map((other): [string, string] => [playerId, other.playerId]),
+  );
+
+  return { authRequired: !!masterKey(), games, importedPlayers, friendships };
 };

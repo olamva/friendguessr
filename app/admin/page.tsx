@@ -1,9 +1,10 @@
 "use client";
 
 import { LogOut, Monitor, SlidersHorizontal, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { saved, useMasterAdmin } from "@/lib/client";
+import { cn } from "@/lib/utils";
 import type { MasterGame, MasterImportedPlayer, Phase, TurnStatus } from "@/lib/types";
 import { Person } from "@/components/game";
 import {
@@ -190,6 +191,94 @@ const ImportedTable = ({ players, deletingId, onDelete }: ImportedTableProps) =>
   </Table>
 );
 
+const layout = (ids: string[], edges: [string, string][]) => {
+  const pos = ids.map((_, i) => ({ x: Math.cos((2 * Math.PI * i) / ids.length), y: Math.sin((2 * Math.PI * i) / ids.length) }));
+  const index = new Map(ids.map((id, i) => [id, i]));
+  const links = edges.map(([a, b]) => [index.get(a)!, index.get(b)!]);
+  for (let step = 0, steps = 300; step < steps; step++) {
+    const force = pos.map((p) => ({ x: -p.x * 0.05, y: -p.y * 0.05 }));
+    for (let i = 0; i < pos.length; i++)
+      for (let j = 0; j < pos.length; j++) {
+        const dx = pos[i].x - pos[j].x;
+        const dy = pos[i].y - pos[j].y;
+        const d2 = dx * dx + dy * dy + 1e-3;
+        if (i !== j) [(force[i].x += (dx / d2) * 0.04), (force[i].y += (dy / d2) * 0.04)];
+      }
+    for (const [a, b] of links) {
+      const dx = (pos[b].x - pos[a].x) * 0.1;
+      const dy = (pos[b].y - pos[a].y) * 0.1;
+      [(force[a].x += dx), (force[a].y += dy), (force[b].x -= dx), (force[b].y -= dy)];
+    }
+    const heat = 0.5 * (1 - step / steps);
+    pos.forEach((p, i) => [(p.x += force[i].x * heat), (p.y += force[i].y * heat)]);
+  }
+  const [minX, maxX, minY, maxY] = [
+    Math.min(...pos.map((p) => p.x)),
+    Math.max(...pos.map((p) => p.x)),
+    Math.min(...pos.map((p) => p.y)),
+    Math.max(...pos.map((p) => p.y)),
+  ];
+  return new Map(
+    ids.map((id, i) => [
+      id,
+      { x: 10 + (80 * (pos[i].x - minX)) / (maxX - minX || 1), y: 10 + (80 * (pos[i].y - minY)) / (maxY - minY || 1) },
+    ]),
+  );
+};
+
+interface FriendGraphProps {
+  players: MasterImportedPlayer[];
+  friendships: [string, string][];
+}
+
+const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
+  const [selected, setSelected] = useState<string>();
+  const ids = players.map((p) => p.id).sort();
+  const key = JSON.stringify([ids, friendships]);
+  const pos = useMemo(() => layout(ids, friendships), [key]);
+  const linked = (id: string) => !selected || id === selected || friendships.some((pair) => pair.includes(selected) && pair.includes(id));
+  return (
+    <div className="relative aspect-square w-full rounded-lg border bg-card sm:aspect-[4/3]" onClick={() => setSelected(undefined)}>
+      <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+        {friendships.map(([a, b]) => (
+          <line
+            key={`${a}-${b}`}
+            x1={pos.get(a)?.x}
+            y1={pos.get(a)?.y}
+            x2={pos.get(b)?.x}
+            y2={pos.get(b)?.y}
+            vectorEffect="non-scaling-stroke"
+            className={cn(
+              "stroke-muted-foreground/40 transition-opacity",
+              selected && (a === selected || b === selected ? "stroke-primary stroke-2" : "opacity-10"),
+            )}
+          />
+        ))}
+      </svg>
+      {players.map((player) => (
+        <button
+          key={player.id}
+          type="button"
+          className={cn(
+            "absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 transition-opacity",
+            !linked(player.id) && "opacity-25",
+          )}
+          style={{ left: `${pos.get(player.id)?.x}%`, top: `${pos.get(player.id)?.y}%` }}
+          aria-pressed={selected === player.id}
+          onClick={(e) => [e.stopPropagation(), setSelected(selected === player.id ? undefined : player.id)]}
+        >
+          <Person
+            name={player.name}
+            photoUrl={player.photoUrl}
+            className={cn("size-8 sm:size-10", selected === player.id && "ring-2 ring-primary")}
+          />
+          <span className="w-full truncate text-center text-[10px] leading-tight sm:text-xs">{player.name}</span>
+        </button>
+      ))}
+    </div>
+  );
+};
+
 interface MasterKeyFormProps {
   error?: string;
   onSave: (key: string) => void;
@@ -312,6 +401,13 @@ const MasterAdminPage = () => {
           <ImportedTable players={overview.importedPlayers} deletingId={deletingPlayerId} onDelete={removeImportedList} />
         )}
       </section>
+
+      {overview.importedPlayers.length > 1 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-muted-foreground">Vennegraf ({overview.friendships.length} vennskap)</h2>
+          <FriendGraph players={overview.importedPlayers} friendships={overview.friendships} />
+        </section>
+      )}
     </main>
   );
 };
