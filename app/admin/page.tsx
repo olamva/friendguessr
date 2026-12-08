@@ -1,7 +1,7 @@
 "use client";
 
 import { LogOut, Monitor, SlidersHorizontal, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { saved, useMasterAdmin } from "@/lib/client";
 import { cn } from "@/lib/utils";
@@ -188,7 +188,7 @@ const ImportedTable = ({ players, deletingId, onDelete }: ImportedTableProps) =>
   </Table>
 );
 
-const layout = (links: number[][], sizes: number[], width: number, height: number) => {
+const layout = (links: number[][], sizes: number[], labels: number[], width: number, height: number) => {
   const pos = sizes.map((_, i) => ({ x: Math.cos((2 * Math.PI * i) / sizes.length), y: Math.sin((2 * Math.PI * i) / sizes.length) }));
   const linked = new Set(links.flatMap(([a, b]) => [`${a}-${b}`, `${b}-${a}`]));
   const push = (i: number, dx: number, dy: number) => [(pos[i].x += dx), (pos[i].y += dy)];
@@ -232,14 +232,15 @@ const layout = (links: number[][], sizes: number[], width: number, height: numbe
     for (let i = 0; i < pos.length; i++)
       for (let j = i + 1; j < pos.length; j++) {
         const [dx, dy] = [pos[j].x - pos[i].x, pos[j].y - pos[i].y];
-        const [ox, oy] = [88 - Math.abs(dx), (sizes[i] + sizes[j]) / 2 + 36 - Math.abs(dy)];
+        const [upper, lower] = dy >= 0 ? [i, j] : [j, i];
+        const [ox, oy] = [88 - Math.abs(dx), (sizes[upper] + sizes[lower]) / 2 + labels[upper] + 10 - Math.abs(dy)];
         if (ox <= 0 || oy <= 0) continue;
         const [sx, sy] = ox < oy ? [(Math.sign(dx) || 1) * ox * 0.5, 0] : [0, (Math.sign(dy) || 1) * oy * 0.5];
         [push(i, -sx, -sy), push(j, sx, sy)];
       }
     pos.forEach((p, i) => {
       p.x = Math.min(Math.max(p.x, 44), width - 44);
-      p.y = Math.min(Math.max(p.y, sizes[i] / 2 + 8), height - sizes[i] / 2 - 36);
+      p.y = Math.min(Math.max(p.y, sizes[i] / 2 + 8), height - sizes[i] / 2 - labels[i] - 10);
     });
   }
   return pos.map((p) => ({ x: (100 * p.x) / width, y: (100 * p.y) / height }));
@@ -256,7 +257,14 @@ const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGraphProps
   const [selected, setSelected] = useState<string>();
   const [hovered, setHovered] = useState<string>();
   const [box, setBox] = useState<{ width: number; height: number }>();
+  const [labels, setLabels] = useState<Record<string, number>>({});
   const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const next = Object.fromEntries(
+      [...panel.current!.querySelectorAll<HTMLElement>("[data-label]")].map((el) => [el.dataset.label!, el.offsetHeight]),
+    );
+    if (JSON.stringify(next) !== JSON.stringify(labels)) setLabels(next);
+  });
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) =>
       setBox({ width: Math.round(entry.contentRect.width), height: Math.round(entry.contentRect.height) }),
@@ -272,12 +280,14 @@ const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGraphProps
   const sorted = players.toSorted((a, b) => a.id.localeCompare(b.id));
   const ids = sorted.map((p) => p.id);
   const bounds = sorted.map(sizeOf);
+  const heights = sorted.map((p) => labels[p.id] ?? 0);
   const pos = useMemo(() => {
     const index = new Map(ids.map((id, i) => [id, i]));
     const links = friendships.map(([a, b]) => [index.get(a)!, index.get(b)!]);
-    const spots = box ? layout(links, bounds, box.width, box.height) : [];
+    const spots = box ? layout(links, bounds, heights, box.width, box.height) : [];
     return new Map(spots.map((spot, i) => [ids[i], spot]));
-  }, [box?.width, box?.height, JSON.stringify([ids, friendships, bounds])]);
+  }, [box?.width, box?.height, JSON.stringify([ids, friendships, bounds, heights])]);
+  const minHeight = box && (2 * 88 * bounds.reduce((sum, size, i) => sum + size + heights[i] + 10, 0)) / box.width;
   const radius = new Map(players.map((p) => [p.id, sizeOf(p) / 2]));
   const ends = (a: string, b: string) => {
     const [p, q] = [pos.get(a), pos.get(b)];
@@ -295,6 +305,7 @@ const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGraphProps
     <div
       ref={panel}
       className="relative aspect-square w-full rounded-lg border bg-card sm:aspect-[4/3]"
+      style={{ minHeight }}
       onClick={() => setSelected(undefined)}
     >
       <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
@@ -320,39 +331,41 @@ const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGraphProps
           />
         ))}
       </svg>
-      {players
-        .filter((player) => pos.has(player.id))
-        .map((player) => {
-          const size = sizeOf(player);
-          return (
-            <button
-              key={player.id}
-              type="button"
-              className={cn(
-                "absolute flex w-20 -translate-x-1/2 flex-col items-center gap-0.5 transition-opacity",
-                selected &&
-                  player.id !== selected &&
-                  (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
-              )}
-              style={{ left: `${pos.get(player.id)?.x}%`, top: `${pos.get(player.id)?.y}%`, marginTop: -size / 2 }}
-              aria-pressed={selected === player.id}
-              onMouseEnter={() => setHovered(player.id)}
-              onMouseLeave={() => setHovered(undefined)}
-              onClick={(e) => [e.stopPropagation(), setSelected(selected === player.id ? undefined : player.id)]}
+      {players.map((player) => {
+        const size = sizeOf(player);
+        return (
+          <button
+            key={player.id}
+            type="button"
+            className={cn(
+              "absolute flex w-20 -translate-x-1/2 flex-col items-center gap-0.5 transition-opacity",
+              !pos.has(player.id) && "invisible",
+              selected &&
+                player.id !== selected &&
+                (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
+            )}
+            style={{ left: `${pos.get(player.id)?.x}%`, top: `${pos.get(player.id)?.y}%`, marginTop: -size / 2 }}
+            aria-pressed={selected === player.id}
+            onMouseEnter={() => setHovered(player.id)}
+            onMouseLeave={() => setHovered(undefined)}
+            onClick={(e) => [e.stopPropagation(), setSelected(selected === player.id ? undefined : player.id)]}
+          >
+            <div className="transition-[width,height]" style={{ width: size, height: size }}>
+              <Person
+                name={player.name}
+                photoUrl={player.photoUrl}
+                className={cn("size-full ring-2", selected === player.id ? "ring-primary" : "ring-card")}
+              />
+            </div>
+            <span
+              data-label={player.id}
+              className="w-full text-center text-balance break-words text-[10px] leading-tight [text-shadow:0_0_3px_var(--card),0_0_3px_var(--card),0_0_3px_var(--card)] sm:text-xs"
             >
-              <div className="transition-[width,height]" style={{ width: size, height: size }}>
-                <Person
-                  name={player.name}
-                  photoUrl={player.photoUrl}
-                  className={cn("size-full ring-2", selected === player.id ? "ring-primary" : "ring-card")}
-                />
-              </div>
-              <span className="w-full text-center text-balance break-words text-[10px] leading-tight [text-shadow:0_0_3px_var(--card),0_0_3px_var(--card),0_0_3px_var(--card)] sm:text-xs">
-                {player.name}
-              </span>
-            </button>
-          );
-        })}
+              {player.name}
+            </span>
+          </button>
+        );
+      })}
       {card && cardPos && (
         <div
           className={cn(
@@ -363,7 +376,7 @@ const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGraphProps
             left: `${cardPos.x}%`,
             ...(cardPos.y > 50
               ? { bottom: `calc(${100 - cardPos.y}% + ${sizeOf(card) / 2 + 6}px)` }
-              : { top: `calc(${cardPos.y}% + ${sizeOf(card) / 2 + 34}px)` }),
+              : { top: `calc(${cardPos.y}% + ${sizeOf(card) / 2 + (labels[card.id] ?? 0) + 8}px)` }),
           }}
         >
           {common ? (
