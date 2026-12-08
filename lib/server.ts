@@ -49,6 +49,7 @@ export const loadRoom = async (code: string) => {
 export const saveRoom = (room: Room) => store.set(keys.room(room.code), JSON.stringify(room));
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const SHARED_SHOWN = 8;
 
 export const createRoom = async (adminKey = crypto.randomUUID()): Promise<Room> => {
   let code = "";
@@ -285,15 +286,18 @@ export const masterOverview = async (): Promise<MasterOverview> => {
     ([a, b]) => !friendsOf.get(a)!.has(b) && [...friendsOf.get(a)!].some((id) => !friendsOf.has(id) && friendsOf.get(b)!.has(id)),
   );
 
+  const reach = new Map<string, number>();
+  for (const friends of friendsOf.values()) for (const id of friends) reach.set(id, (reach.get(id) ?? 0) + 1);
   const shared = pairs
-    .map(([a, b]): [string, string, string[]] => [
-      a,
-      b,
-      [...friendsOf.get(a)!.intersection(friendsOf.get(b)!)]
-        .map((id) => people.get(id)?.name ?? id)
-        .sort((x, y) => x.localeCompare(y, "nb")),
-    ])
-    .filter(([, , names]) => names.length);
+    .map(([a, b]): MasterOverview["shared"][number] => {
+      const common = [...friendsOf.get(a)!.intersection(friendsOf.get(b)!)];
+      const friends = common
+        .map((id) => ({ name: people.get(id)?.name ?? id, photoUrl: people.get(id)?.photoUrl, reach: reach.get(id)! }))
+        .sort((x, y) => x.reach - y.reach || x.name.localeCompare(y.name, "nb"))
+        .slice(0, SHARED_SHOWN);
+      return [a, b, common.length, friends];
+    })
+    .filter(([, , total]) => total);
 
   return { authRequired: !!masterKey(), games, importedPlayers, friendships, mutuals, shared };
 };

@@ -1,8 +1,8 @@
 "use client";
 
-import { Maximize, Minus, Plus } from "lucide-react";
+import { Maximize, Minus, Plus, Sparkles } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import type { MasterImportedPlayer } from "@/lib/types";
+import type { MasterImportedPlayer, MasterOverview } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Person } from "@/components/game";
 import { Button } from "@/components/ui/button";
@@ -72,7 +72,7 @@ interface FriendGraphProps {
   players: MasterImportedPlayer[];
   friendships: [string, string, number][];
   mutuals: [string, string][];
-  shared: [string, string, string[]][];
+  shared: MasterOverview["shared"];
 }
 
 export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGraphProps) => {
@@ -263,8 +263,8 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
   const first = delays.current.size === 0;
   players.forEach((p, i) => delays.current.has(p.id) || delays.current.set(p.id, first ? i * 45 : 0));
   const card = !dragging ? players.find((p) => p.id === hovered?.id) : undefined;
-  const common =
-    card && selected !== card.id ? shared.find(([a, b]) => [a, b].includes(card.id) && [a, b].includes(selected!))?.[2] : undefined;
+  const common = card && selected !== card.id ? shared.find(([a, b]) => [a, b].includes(card.id) && [a, b].includes(selected!)) : undefined;
+  const partner = players.find((p) => p.id === selected);
 
   return (
     <div
@@ -355,7 +355,7 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
                 {card?.id === player.id && (
                   <div
                     className={cn(
-                      "pointer-events-none absolute w-48 animate-in rounded-lg border bg-popover p-3 text-xs text-popover-foreground shadow-md duration-150 fade-in zoom-in-95",
+                      "pointer-events-none absolute w-64 animate-in rounded-xl border bg-popover/95 p-3 text-xs text-popover-foreground shadow-xl shadow-black/40 backdrop-blur-md duration-150 fade-in zoom-in-95",
                       hovered!.below ? "top-full mt-2" : "bottom-full mb-2",
                       hovered!.flip ? "right-1/2" : "left-1/2",
                     )}
@@ -364,30 +364,62 @@ export const FriendGraph = ({ players, friendships, mutuals, shared }: FriendGra
                       transformOrigin: `${hovered!.below ? "top" : "bottom"} ${hovered!.flip ? "right" : "left"}`,
                     }}
                   >
-                    {common ? (
+                    {common && partner ? (
                       <>
-                        <p className="mb-1.5 text-sm font-medium">
-                          {common.length} felles {common.length === 1 ? "venn" : "venner"}
-                        </p>
-                        <ul className="space-y-0.5">
-                          {common.slice(0, 12).map((name, i) => (
-                            <li key={i}>{name}</li>
+                        <div className="flex items-center gap-3">
+                          <div className="flex shrink-0 -space-x-3">
+                            {[card, partner].map((p) => (
+                              <Person key={p.id} name={p.name} photoUrl={p.photoUrl} className="size-9 ring-2 ring-popover" />
+                            ))}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold tabular-nums">
+                              {common[2]} felles {common[2] === 1 ? "venn" : "venner"}
+                            </p>
+                            <p className="truncate text-muted-foreground">Sjeldneste først</p>
+                          </div>
+                        </div>
+                        <ul className="mt-3 flex flex-col gap-1.5">
+                          {common[3].map((friend, i) => (
+                            <li key={i} className="flex items-center gap-2">
+                              <Person name={friend.name} photoUrl={friend.photoUrl} className="size-6 shrink-0 text-[10px]" />
+                              <span className="min-w-0 flex-1 truncate">{friend.name}</span>
+                              {friend.reach === 2 ? (
+                                <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                                  <Sparkles className="size-3" />
+                                  Bare dere
+                                </span>
+                              ) : (
+                                <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{friend.reach} kjenner</span>
+                              )}
+                            </li>
                           ))}
                         </ul>
-                        {common.length > 12 && <p className="mt-1 text-muted-foreground">og {common.length - 12} til</p>}
+                        {common[2] > common[3].length && (
+                          <p className="mt-2 border-t pt-2 text-muted-foreground">og {common[2] - common[3].length} til</p>
+                        )}
                       </>
                     ) : (
                       <>
-                        <p className="mb-1.5 text-sm font-medium">{card.name}</p>
-                        <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 tabular-nums">
-                          <dt className="text-muted-foreground">Venner</dt>
-                          <dd className="text-right">{card.friendCount}</dd>
-                          <dt className="text-muted-foreground">Familie</dt>
-                          <dd className="text-right">{card.familyCount}</dd>
-                          <dt className="text-muted-foreground">Koblinger</dt>
-                          <dd className="text-right">{count(friendships, card.id)}</dd>
-                          <dt className="text-muted-foreground">Felles venn med</dt>
-                          <dd className="text-right">{count(mutuals, card.id)}</dd>
+                        <div className="flex items-center gap-3">
+                          <Person name={card.name} photoUrl={card.photoUrl} className="size-10 shrink-0" />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold">{card.name}</p>
+                            <p className="text-muted-foreground tabular-nums">
+                              {card.friendCount} venner · {card.familyCount} familie
+                            </p>
+                          </div>
+                        </div>
+                        <dl className="mt-3 grid grid-cols-2 gap-2">
+                          {[
+                            ["Venner i grafen", count(friendships, card.id)],
+                            ["Felles venn med", count(mutuals, card.id)],
+                          ].map(([label, value]) => (
+                            <div key={label} className="flex flex-col-reverse rounded-lg bg-muted/60 px-2.5 py-2">
+                              <dt className="text-[11px] text-muted-foreground">{label}</dt>
+                              <dd className="text-lg leading-tight font-semibold tabular-nums">{value}</dd>
+                            </div>
+                          ))}
                         </dl>
                       </>
                     )}
