@@ -13,17 +13,13 @@ import { Card, CardContent } from "@/components/ui/card";
 interface WaitingProps {
   visual: React.ReactNode;
   title: string;
-  text?: string;
   children?: React.ReactNode;
 }
 
-const Waiting = ({ visual, title, text, children }: WaitingProps) => (
+const Waiting = ({ visual, title, children }: WaitingProps) => (
   <div className="flex flex-1 animate-in flex-col items-center justify-center gap-10 text-center fade-in">
     {visual}
-    <div className="flex flex-col gap-2">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      {text && <p className="text-muted-foreground">{text}</p>}
-    </div>
+    <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
     {children}
   </div>
 );

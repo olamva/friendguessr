@@ -7,7 +7,7 @@ import { cn } from "cn";
 import { post, saved } from "@/lib/client";
 import { Or } from "@/components/game";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const Home = () => {
   const router = useRouter();
@@ -53,7 +53,6 @@ const Home = () => {
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <CardTitle className="text-xl">Bli med i et rom</CardTitle>
-          <CardDescription id="room-code-hint">Romkoden har 4 bokstaver</CardDescription>
         </CardHeader>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={(e) => [e.preventDefault(), join(code)]}>
@@ -81,7 +80,7 @@ const Home = () => {
                 ref={input}
                 aria-label="Romkode"
                 aria-invalid={!!error}
-                aria-describedby={error ? "room-code-error" : "room-code-hint"}
+                aria-describedby={error ? "room-code-error" : undefined}
                 className="absolute inset-0 cursor-text text-base opacity-0"
                 value={code}
                 autoFocus
