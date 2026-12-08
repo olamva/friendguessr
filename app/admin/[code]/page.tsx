@@ -27,7 +27,6 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -78,8 +77,7 @@ const RemoveButton = ({ room, id, disabled, onRemove }: RemoveButtonProps) => {
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t.removeNow(name)}</AlertDialogTitle>
-          <AlertDialogDescription>{t.removeConnected(name)}</AlertDialogDescription>
+          <AlertDialogTitle>{t.removeNow(name)}</AlertDialogTitle>{" "}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel size="lg" className="h-11">
