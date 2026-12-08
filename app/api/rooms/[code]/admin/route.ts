@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { profileId } from "@/lib/facebook";
-import { buildTiebreak, buildTurns, scoreboard, tiebreakWinner, tiedGroup } from "@/lib/game";
-import { adminRoom, currentVotes, fail, fillPhotos, keys, loadData, saveRoom, view, wakeMac } from "@/lib/server";
+import { buildTiebreak, buildTurns, scoreboard, tiebreakWinner, tiedGroup, unplayed } from "@/lib/game";
+import { adminRoom, currentVotes, fail, fillPhotos, keys, loadData, readyPlayers, saveRoom, view, wakeMac } from "@/lib/server";
 import { store } from "@/lib/store";
 import type { Room } from "@/lib/types";
 
@@ -12,6 +12,7 @@ interface Body {
   id?: string;
   voterId?: string;
   choice?: string | null;
+  keepPlayers?: boolean;
 }
 
 const startTiebreakOrFinish = async (room: Room) => {
@@ -25,14 +26,19 @@ const startTiebreakOrFinish = async (room: Room) => {
 
 const addTurns = async (room: Room) => {
   const [imports, data] = await Promise.all([store.hgetall(keys.imports(room.code)), loadData(room)]);
-  const pending = room.players.filter((p) => !imports[p.id] && !data[p.id]);
+  const ready = readyPlayers(room, imports, data);
+  const pending = room.players.filter((p) => !ready.includes(p));
   if (room.phase === "lobby" && pending.length)
     throw new Error(
       `Importer vennelistene først. Kjør skraperkommandoen fra storskjermen. Ikke importert: ${pending.map((p) => p.name).join(", ")}.`,
     );
-  const ready = room.players.filter((p) => !pending.includes(p));
+  const speakers = unplayed(
+    ready.map((p) => p.id),
+    room.turns,
+  );
+  if (!speakers.length) throw new Error("Alle har vært på scenen. Vis sluttresultatet.");
   room.current = room.turns.length;
-  room.turns.push(...buildTurns(ready, data, room.turns, undefined, room.usedMysteries));
+  room.turns.push(...buildTurns(ready, data, room.turns, undefined, room.usedMysteries, speakers));
 };
 
 const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> = {
@@ -102,11 +108,18 @@ const actions: Record<string, (room: Room, body: Body) => Promise<void> | void> 
     return startTiebreakOrFinish(room);
   },
   end: (room) => void (room.phase = "finished"),
-  newGame: async (room) => {
+  newGame: async (room, { keepPlayers }) => {
     if (room.phase !== "finished") throw new Error("Avslutt spillet først.");
-    await Promise.all([store.hdel(keys.joins(room.code)), store.hdel(keys.claims(room.code))]);
+    if (!keepPlayers) await Promise.all([store.hdel(keys.joins(room.code)), store.hdel(keys.claims(room.code))]);
     const usedMysteries = [...(room.usedMysteries ?? []), ...room.turns.map((t) => t.mystery.id)];
-    Object.assign(room, { phase: "lobby", players: [], turns: [], current: 0, tiebreakPoints: {}, usedMysteries });
+    Object.assign(room, {
+      phase: "lobby",
+      players: keepPlayers ? room.players : [],
+      turns: [],
+      current: 0,
+      tiebreakPoints: {},
+      usedMysteries,
+    });
   },
 };
 

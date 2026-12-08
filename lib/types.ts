@@ -54,6 +54,7 @@ export interface RoomView {
   phase: Phase;
   players: (Player & { importStatus: ImportStatus })[];
   claimed: string[];
+  more: boolean;
   scraperRunning: boolean;
   friendsVersion: number;
   hostOnline: boolean;

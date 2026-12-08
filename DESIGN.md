@@ -47,7 +47,7 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 ## Matchmaking
 
-- The server makes turns in batches. One batch gives each player at least one turn on stage. When a batch is used up and the admin continues, the server makes a new batch. A player who joins during a batch goes on stage in the next batch.
+- At the start, the server makes turns that give each player at least one turn on stage. A player who joins during the game gets a turn with a partner who already played, after the planned turns.
 - Shuffle the players and pair them. Avoid pairs that played together before.
 - With an odd count, one player talks twice with a new partner. The player with the fewest extra turns gets the next extra turn.
 - In each turn, pick the real friend from the two players. Balance it so each player is the real friend about half of the time.
@@ -57,9 +57,9 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 
 1. **Intro** — The screen and the phones show the two players who present now. The photo stays hidden. The admin shows the photo.
 2. **Vote** — The admin shows the photo. This also opens the vote. The screen shows the two players and the photo of the mystery person. The name stays hidden until the reveal. The players talk. All players not on stage vote on their phones. A voter selects a player, then confirms. The server keeps the first confirmed vote and rejects each later vote. The phone hides the choice until the voter shows it. The screen shows no vote count.
-3. **Manual votes** — The admin page shows how many voters did not vote yet. The admin opens the list to vote for them. A manual vote replaces the phone vote of that voter. Two minutes after the vote opens, the screen shows the voters who did not vote yet in the bottom-left corner.
+3. **Manual votes** — The admin page lists the voters who did not vote yet. The admin taps the pencil next to a voter to vote for them. A manual vote replaces the phone vote of that voter. Two minutes after the vote opens, the screen shows the voters who did not vote yet in the bottom-left corner.
 4. **Reveal** — The admin closes the vote. The screen shows the real friend, the vote split and the points.
-5. **Podium** — The screen and the phones show the top 3 players on a podium. The admin picks "Fortsett" for the next turn or "Vis sluttresultat" to finish.
+5. **Podium** — The screen and the phones show the top 3 players on a podium. The admin picks "Fortsett" for the next turn or "Vis sluttresultat" to finish. When each player has been on stage, "Vis sluttresultat" is the only choice.
 
 ## Scoring
 
@@ -69,7 +69,7 @@ A candidate for a turn is a friend of the real player who passes all of these ch
 ## Final result
 
 - After "Vis sluttresultat", the screen and the phones show the podium and the full leaderboard.
-- "Nye spillere" starts a new game with no players. To play on with the same players, pick "Fortsett" instead of "Vis sluttresultat".
+- "Spill igjen" starts a new game with the same players. "Nye spillere" starts a new game with no players.
 
 ## Tiebreaker
 

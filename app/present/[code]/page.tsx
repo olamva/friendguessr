@@ -190,7 +190,7 @@ const Turn = ({ room }: ViewProps) => {
       {speaker(turn.speakers[1])}
       {!revealed && late && missing.length > 0 && (
         <div className="fixed bottom-12 left-12 flex max-w-[50vw] animate-in flex-wrap items-center gap-x-6 gap-y-3 text-[1.875em] text-muted-foreground fade-in">
-          <Hourglass className="size-[1em]" />
+          <Hourglass className="hourglass size-[1em]" />
           {missing.map((id) => (
             <PlayerName key={id} room={room} id={id} />
           ))}

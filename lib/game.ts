@@ -76,7 +76,16 @@ const newTurn = (tiebreak: boolean, speakers: string[], ownerId: string, mystery
 
 const pairKey = (a: string, b: string) => [a, b].sort().join("|");
 
-export const buildTurns = (players: Player[], data: DataMap, history: Turn[], rand: Rand = Math.random, exclude: string[] = []): Turn[] => {
+export const unplayed = (ids: string[], turns: Turn[]) => ids.filter((id) => !turns.some((t) => !t.tiebreak && t.speakers.includes(id)));
+
+export const buildTurns = (
+  players: Player[],
+  data: DataMap,
+  history: Turn[],
+  rand: Rand = Math.random,
+  exclude: string[] = [],
+  speakers = players.map((p) => p.id),
+): Turn[] => {
   if (players.length < 3) throw new Error("Legg til minst tre spillere.");
   const played = history.filter((t) => !t.tiebreak);
   const pastPairs = new Set(played.map((t) => pairKey(t.speakers[0], t.speakers[1])));
@@ -109,14 +118,11 @@ export const buildTurns = (players: Player[], data: DataMap, history: Turn[], ra
   let best: Turn[] | undefined;
   let bestRepeats = Infinity;
   for (let attempt = 0; attempt < 200 && bestRepeats > 0; attempt++) {
-    const order = shuffle(
-      players.map((p) => p.id),
-      rand,
-    );
+    const order = shuffle(speakers, rand);
     const pairs: string[][] = [];
     for (let i = 0; i + 1 < order.length; i += 2) pairs.push([order[i], order[i + 1]]);
     if (order.length % 2) {
-      const rest = order.slice(0, -1);
+      const rest = players.map((p) => p.id).filter((id) => id !== order.at(-1));
       const fewest = Math.min(...rest.map((id) => talks[id] ?? 0));
       pairs.push([
         order[order.length - 1],

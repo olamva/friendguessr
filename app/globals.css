@@ -145,11 +145,26 @@
   animation: ballot-box 2s ease-out 0.2s both;
 }
 
+@keyframes hourglass {
+  0%,
+  70% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(180deg);
+  }
+}
+
+.hourglass {
+  animation: hourglass 2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hop,
   .hop-shadow,
   .ballot,
-  .ballot-box {
+  .ballot-box,
+  .hourglass {
     animation: none;
   }
   .ballot {

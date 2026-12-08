@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTurns, buildTiebreak, pickMystery, places, publicTurn, scoreboard, tiebreakWinner, tiedGroup } from "./game";
+import { buildTiebreak, buildTurns, pickMystery, places, publicTurn, scoreboard, tiebreakWinner, tiedGroup, unplayed } from "./game";
 import type { Friend, FriendData, Player, Turn } from "./types";
 
 const player = (id: string, name: string): Player => ({ id, name, profileUrl: `https://www.facebook.com/${id}` });
@@ -59,6 +59,13 @@ describe("buildTurns", () => {
     expect(new Set(turns.flatMap((t) => t.speakers))).toEqual(new Set(players.map((p) => p.id)));
     for (const t of turns) expect(t.speakers).toContain(t.ownerId);
     expect(new Set(turns.map((t) => t.mystery.id)).size).toBe(3);
+  });
+
+  it("gives a late player one turn with a partner who already played", () => {
+    const first = buildTurns(players.slice(0, 4), all, []);
+    const late = buildTurns(players, all, first, Math.random, [], unplayed(["ola", "kari", "per", "liv", "tor"], first));
+    expect(late).toHaveLength(1);
+    expect(late[0].speakers).toContain("tor");
   });
 
   it("avoids pairs that played before", () => {

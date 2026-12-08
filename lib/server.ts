@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { places, publicTurn, rank, scoreboard, tiedGroup } from "./game";
+import { places, publicTurn, rank, scoreboard, tiedGroup, unplayed } from "./game";
 import { store } from "./store";
 import type {
   Friend,
@@ -68,6 +68,9 @@ export const loadData = async (room: Room): Promise<Record<string, FriendData | 
     ),
   );
 
+export const readyPlayers = (room: Room, imports: Record<string, string>, data: Record<string, FriendData | undefined>) =>
+  room.players.filter((p) => imports[p.id] || data[p.id]);
+
 export const fillPhotos = async (room: Room) => {
   if (room.players.every((p) => p.photoUrl)) return;
   const mine = JSON.parse((await store.get(keys.me())) ?? "[]") as Friend[];
@@ -127,6 +130,12 @@ export const view = async (room: Room): Promise<RoomView> => {
         (imports[p.id] as ImportStatus) ?? (data[p.id] ? "imported" : beating && scraper?.current === p.id ? "importing" : "pending"),
     })),
     claimed: Object.keys(claims),
+    more:
+      room.current < room.turns.length - 1 ||
+      unplayed(
+        readyPlayers(room, imports, data).map((p) => p.id),
+        room.turns,
+      ).length > 0,
     scraperRunning,
     friendsVersion: me?.length ?? 0,
     hostOnline: !!(globalThis as { roomHosts?: Map<string, number> }).roomHosts?.get(room.code),

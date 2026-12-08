@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Loader2, Monitor, RotateCw, Trash2 } from "lucide-react";
+import { Check, Loader2, Monitor, Pencil, RotateCw, Trash2 } from "lucide-react";
 import { use, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
@@ -167,7 +167,7 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
   const voters = voterIds(room);
   const counts = voteCounts(turn.votes);
   const [manual, setManual] = useState<Record<string, string>>({});
-  const [overrides, setOverrides] = useState(false);
+  const [editing, setEditing] = useState<string>();
   const setVote = (voterId: string, choice: string | null) =>
     act("setVote", { voterId, choice }).then((ok) => ok && setManual((m) => ({ ...m, [voterId]: choice ?? "" })));
   const waiting = voters.filter((id) => !room.voted.includes(id) || id in manual);
@@ -212,23 +212,15 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
             </span>
           </div>
           <Progress value={voters.length ? (room.voted.length / voters.length) * 100 : 0} />
-          {waiting.length > 0 && (
-            <Button
-              variant="ghost"
-              size="lg"
-              className="h-11 self-start px-2 text-muted-foreground"
-              onClick={() => setOverrides((v) => !v)}
-            >
-              Venter på {waiting.length}
-              <ChevronDown className={cn("transition-transform", overrides && "rotate-180")} />
-            </Button>
-          )}
-          {overrides &&
-            waiting.map((id) => (
-              <div key={id} className="flex min-h-12 items-center gap-3">
-                <span className="min-w-0 flex-1 truncate text-base font-medium">
-                  <PlayerName room={room} id={id} />
-                </span>
+          {waiting.length > 0 && <h3 className="pt-2 text-sm text-muted-foreground">Venter på</h3>}
+          {waiting.map((id) => (
+            <div key={id} className="flex min-h-12 items-center gap-3">
+              <PlayerName room={room} id={id} className="min-w-0 flex-1 text-base font-medium" />
+              {editing !== id && !manual[id] ? (
+                <Button variant="ghost" size="icon-xl" aria-label={`Stem for ${nameOf(room, id)}`} onClick={() => setEditing(id)}>
+                  <Pencil />
+                </Button>
+              ) : (
                 <ToggleGroup
                   variant="outline"
                   spacing={0}
@@ -246,8 +238,9 @@ const TurnControls = ({ room, act, busy }: ViewProps) => {
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
-              </div>
-            ))}
+              )}
+            </div>
+          ))}
         </section>
       )}
       <Dock>
@@ -360,12 +353,14 @@ const AdminPage = ({ params }: AdminPageProps) => {
         <>
           <Podium room={room} className="pt-4 text-lg" />
           <Dock>
-            <Button variant="secondary" size="xl" onClick={() => act("finish")} disabled={busy}>
+            <Button variant={room.more ? "secondary" : "default"} size="xl" onClick={() => act("finish")} disabled={busy}>
               Vis sluttresultat
             </Button>
-            <Button size="xl" onClick={() => act("continue")} disabled={busy}>
-              Fortsett
-            </Button>
+            {room.more && (
+              <Button size="xl" onClick={() => act("continue")} disabled={busy}>
+                Fortsett
+              </Button>
+            )}
           </Dock>
         </>
       )}
@@ -374,8 +369,11 @@ const AdminPage = ({ params }: AdminPageProps) => {
           <Podium room={room} className="pt-4 text-lg" />
           <Board room={room} className="text-lg" />
           <Dock>
-            <Button size="xl" onClick={() => act("newGame")} disabled={busy}>
+            <Button variant="secondary" size="xl" onClick={() => act("newGame", { keepPlayers: false })} disabled={busy}>
               Nye spillere
+            </Button>
+            <Button size="xl" onClick={() => act("newGame", { keepPlayers: true })} disabled={busy}>
+              Spill igjen
             </Button>
           </Dock>
         </>
