@@ -184,7 +184,7 @@ const Turn = ({ room }: ViewProps) => {
     );
   };
   return (
-    <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-16">
+    <div className="grid flex-1 animate-in grid-cols-[1fr_auto_1fr] items-center gap-16 duration-500 fade-in slide-in-from-bottom-4">
       {speaker(turn.speakers[0], "translate-x-68")}
       <div key={turn.id} className={cn("flex flex-col items-center gap-8", intro && "invisible")}>
         <Person
@@ -193,7 +193,9 @@ const Turn = ({ room }: ViewProps) => {
           photoUrl={fullPhoto(turn.mystery.photoUrl)}
           className={cn("size-120 [&_[data-slot=avatar-fallback]]:text-[6em]", turn.mystery.photoUrl && "photo-reveal")}
         />
-        <h1 className="min-h-[1lh] max-w-120 text-center text-[3.75em] font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>
+        <div className="relative h-[1lh] w-full text-[3.75em]">
+          <h1 className="absolute inset-x-0 top-0 text-center font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>
+        </div>
       </div>
       {speaker(turn.speakers[1], "-translate-x-68")}
       {!revealed && late && missing.length > 0 && (
