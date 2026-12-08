@@ -238,14 +238,13 @@ const Vote = ({ room, voterId }: PlayerViewProps) => {
   const [locked, setLocked] = useState(false);
   const [shown, setShown] = useState(false);
   const [error, setError] = useState<string>();
-  const [pending, setPending] = useState(false);
 
   const confirm = async () => {
-    setPending(true);
+    setLocked(true);
+    setChoice(selected!);
     const result = await castVote(room.code, turn.id, voterId, selected!, t);
-    if (result.ok) [result.choice && setChoice(result.choice), setLocked(true)];
-    else setError(result.error);
-    setPending(false);
+    if (result.ok) setChoice(result.choice ?? null);
+    else [setLocked(false), setChoice(null), setError(result.error)];
   };
 
   if (locked || choice || room.voted.includes(voterId))
@@ -295,14 +294,13 @@ const Vote = ({ room, voterId }: PlayerViewProps) => {
             variant={selected === id ? "secondary" : "outline"}
             className={cn("h-20 justify-between rounded-xl px-5 text-xl", selected === id && "ring-2 ring-ring")}
             aria-pressed={selected === id}
-            disabled={pending}
             onClick={() => [setSelected(id), setError(undefined)]}
           >
             <PlayerName room={room} id={id} />
             {selected === id && <Check className="size-6" />}
           </Button>
         ))}
-        <Button className="h-20 rounded-xl text-xl" disabled={!selected || pending} onClick={confirm}>
+        <Button className="h-20 rounded-xl text-xl" disabled={!selected} onClick={confirm}>
           {t.vote}
         </Button>
         <p role="alert" className="min-h-5 text-center text-sm text-destructive">

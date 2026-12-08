@@ -89,22 +89,30 @@ const ManualVotes = ({ room, act, playerId }: ManualVotesProps) => {
   const voters = voterIds(room);
   const [manual, setManual] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<string>();
-  const setVote = (voterId: string, pick: string | null) =>
-    act("setVote", { voterId, choice: pick }).then((ok) => ok && setManual((m) => ({ ...m, [voterId]: pick ?? "" })));
+  const [flight, setFlight] = useState<Record<string, string>>({});
+  const setVote = (voterId: string, pick: string | null) => {
+    setFlight((f) => ({ ...f, [voterId]: pick ?? "" }));
+    act("setVote", { voterId, choice: pick }).then((ok) => [
+      ok && setManual((m) => ({ ...m, [voterId]: pick ?? "" })),
+      setFlight((f) => Object.fromEntries(Object.entries(f).filter(([id]) => id !== voterId))),
+    ]);
+  };
+  const picks = { ...manual, ...flight };
+  const voted = voters.filter((id) => (id in flight ? !!flight[id] : room.voted.includes(id)));
   const others = voters.filter((id) => id !== playerId);
   const groups = [
-    [t.waitingFor, others.filter((id) => !room.voted.includes(id))],
-    [t.votedByYou, others.filter((id) => room.voted.includes(id) && id in manual)],
+    [t.waitingFor, others.filter((id) => !voted.includes(id))],
+    [t.votedByYou, others.filter((id) => voted.includes(id) && id in picks)],
   ] as const;
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between">
         <span className="text-muted-foreground">{t.votesHeading}</span>
         <span className="text-2xl font-bold tabular-nums">
-          {room.voted.length} / {voters.length}
+          {voted.length} / {voters.length}
         </span>
       </div>
-      <Progress value={voters.length ? (room.voted.length / voters.length) * 100 : 0} />
+      <Progress value={voters.length ? (voted.length / voters.length) * 100 : 0} />
       <MissingVoters room={room} className="min-h-10 gap-x-3 pt-1 text-lg" />
       <Collapsible>
         <CollapsibleTrigger render={<Button variant="outline" size="lg" className="h-11 w-full justify-between px-4 text-base" />}>
@@ -123,7 +131,7 @@ const ManualVotes = ({ room, act, playerId }: ManualVotesProps) => {
             ...ids.map((id) => (
               <div key={id} className="flex min-h-12 items-center gap-3">
                 <PlayerName room={room} id={id} className="min-w-0 flex-1 text-base font-medium" />
-                {manual[id] && <span className="truncate text-muted-foreground">{nameOf(room, manual[id])}</span>}
+                {picks[id] && <span className="truncate text-muted-foreground">{nameOf(room, picks[id])}</span>}
                 <Popover open={editing === id} onOpenChange={(open) => setEditing(open ? id : undefined)}>
                   <PopoverTrigger render={<Button variant="ghost" size="icon-xl" aria-label={t.voteFor(nameOf(room, id))} />}>
                     <Pencil />
@@ -132,7 +140,7 @@ const ManualVotes = ({ room, act, playerId }: ManualVotesProps) => {
                     <ToggleGroup
                       variant="outline"
                       spacing={0}
-                      value={manual[id] ? [manual[id]] : []}
+                      value={picks[id] ? [picks[id]] : []}
                       onValueChange={(v) => [setVote(id, v[0] ?? null), setEditing(undefined)]}
                     >
                       {turn.speakers.map((speaker) => (
