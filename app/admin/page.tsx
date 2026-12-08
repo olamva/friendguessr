@@ -482,9 +482,7 @@ const MasterAdminPage = () => {
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium text-muted-foreground">
-            Importerte vennelister ({overview.importedPlayers.length}){showGraph && ` · ${overview.friendships.length} vennskap`}
-          </h2>
+          <h2 className="text-sm font-medium text-muted-foreground">Importerte vennelister ({overview.importedPlayers.length})</h2>
           {canGraph && (
             <ToggleGroup
               variant="outline"
