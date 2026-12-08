@@ -235,14 +235,18 @@ interface FriendGraphProps {
 
 const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
   const [selected, setSelected] = useState<string>();
+  const [hovered, setHovered] = useState<string>();
   const [scaleBy, setScaleBy] = useState<"links" | "friends">("links");
   const ids = players.map((p) => p.id).sort();
   const key = JSON.stringify([ids, friendships]);
   const pos = useMemo(() => layout(ids, friendships), [key]);
   const touches = (pairs: [string, string][], id: string) => pairs.some((pair) => pair.includes(selected!) && pair.includes(id));
-  const weight = (p: MasterImportedPlayer) =>
-    scaleBy === "links" ? friendships.filter((pair) => pair.includes(p.id)).length : p.friendCount;
+  const count = (pairs: [string, string][], id: string) => pairs.filter((pair) => pair.includes(id)).length;
+  const weight = (p: MasterImportedPlayer) => (scaleBy === "links" ? count(friendships, p.id) : p.friendCount);
   const maxWeight = Math.max(1, ...players.map(weight));
+  const sizeOf = (p: MasterImportedPlayer) => 24 + 32 * Math.sqrt(weight(p) / maxWeight);
+  const card = players.find((p) => p.id === (hovered ?? selected));
+  const cardPos = card && pos.get(card.id);
   return (
     <div className="flex flex-col gap-2">
       <ToggleGroup
@@ -289,7 +293,7 @@ const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
           ))}
         </svg>
         {players.map((player) => {
-          const size = 24 + 32 * Math.sqrt(weight(player) / maxWeight);
+          const size = sizeOf(player);
           return (
             <button
               key={player.id}
@@ -302,6 +306,8 @@ const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
               )}
               style={{ left: `${pos.get(player.id)?.x}%`, top: `${pos.get(player.id)?.y}%` }}
               aria-pressed={selected === player.id}
+              onMouseEnter={() => setHovered(player.id)}
+              onMouseLeave={() => setHovered(undefined)}
               onClick={(e) => [e.stopPropagation(), setSelected(selected === player.id ? undefined : player.id)]}
             >
               <div className="transition-[width,height]" style={{ width: size, height: size }}>
@@ -315,6 +321,32 @@ const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
             </button>
           );
         })}
+        {card && cardPos && (
+          <div
+            className={cn(
+              "pointer-events-none absolute z-10 w-48 rounded-lg border bg-popover p-3 text-xs text-popover-foreground shadow-md",
+              cardPos.x > 50 && "-translate-x-full",
+            )}
+            style={{
+              left: `${cardPos.x}%`,
+              ...(cardPos.y > 50
+                ? { bottom: `calc(${100 - cardPos.y}% + ${sizeOf(card) / 2 + 6}px)` }
+                : { top: `calc(${cardPos.y}% + ${sizeOf(card) / 2 + 20}px)` }),
+            }}
+          >
+            <p className="mb-1.5 truncate text-sm font-medium">{card.name}</p>
+            <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 tabular-nums">
+              <dt className="text-muted-foreground">Venner</dt>
+              <dd className="text-right">{card.friendCount}</dd>
+              <dt className="text-muted-foreground">Familie</dt>
+              <dd className="text-right">{card.familyCount}</dd>
+              <dt className="text-muted-foreground">Koblinger</dt>
+              <dd className="text-right">{count(friendships, card.id)}</dd>
+              <dt className="text-muted-foreground">Felles venn med</dt>
+              <dd className="text-right">{count(mutuals, card.id)}</dd>
+            </dl>
+          </div>
+        )}
       </div>
     </div>
   );
