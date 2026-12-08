@@ -275,7 +275,6 @@ export const masterOverview = async (): Promise<MasterOverview> => {
   for (const [id, friends] of friendsOf) for (const friend of friends) friendsOf.get(friend)?.add(id);
   const pairs = [...friendsOf.keys()].flatMap((a) => [...friendsOf.keys()].filter((b) => a < b).map((b): [string, string] => [a, b]));
   const friendships = pairs.filter(([a, b]) => friendsOf.get(a)!.has(b));
-  const mutuals = pairs.filter(([a, b]) => !friendsOf.get(a)!.has(b) && [...friendsOf.get(a)!].some((id) => friendsOf.get(b)!.has(id)));
 
-  return { authRequired: !!masterKey(), games, importedPlayers, friendships, mutuals };
+  return { authRequired: !!masterKey(), games, importedPlayers, friendships };
 };

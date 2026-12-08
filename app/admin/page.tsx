@@ -238,22 +238,21 @@ const layout = (ids: string[], edges: [string, string][]) => {
 interface FriendGraphProps {
   players: MasterImportedPlayer[];
   friendships: [string, string][];
-  mutuals: [string, string][];
 }
 
-const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
+const FriendGraph = ({ players, friendships }: FriendGraphProps) => {
   const [selected, setSelected] = useState<string>();
   const [hovered, setHovered] = useState<string>();
   const [scaleBy, setScaleBy] = useState<"links" | "friends">("links");
   const ids = players.map((p) => p.id).sort();
   const key = JSON.stringify([ids, friendships]);
   const pos = useMemo(() => layout(ids, friendships), [key]);
-  const touches = (pairs: [string, string][], id: string) => pairs.some((pair) => pair.includes(selected!) && pair.includes(id));
-  const count = (pairs: [string, string][], id: string) => pairs.filter((pair) => pair.includes(id)).length;
-  const weight = (p: MasterImportedPlayer) => (scaleBy === "links" ? count(friendships, p.id) : p.friendCount);
+  const touches = (id: string) => friendships.some((pair) => pair.includes(selected!) && pair.includes(id));
+  const count = (id: string) => friendships.filter((pair) => pair.includes(id)).length;
+  const weight = (p: MasterImportedPlayer) => (scaleBy === "links" ? count(p.id) : p.friendCount);
   const maxWeight = Math.max(1, ...players.map(weight));
   const sizeOf = (p: MasterImportedPlayer) => 24 + 32 * Math.sqrt(weight(p) / maxWeight);
-  const card = players.find((p) => p.id === (hovered ?? selected));
+  const card = players.find((p) => p.id === hovered);
   const cardPos = card && pos.get(card.id);
   return (
     <div className="flex flex-col gap-2">
@@ -270,21 +269,6 @@ const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
       </ToggleGroup>
       <div className="relative aspect-square w-full rounded-lg border bg-card sm:aspect-[4/3]" onClick={() => setSelected(undefined)}>
         <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-          {mutuals.map(([a, b]) => (
-            <line
-              key={`${a}-${b}`}
-              x1={pos.get(a)?.x}
-              y1={pos.get(a)?.y}
-              x2={pos.get(b)?.x}
-              y2={pos.get(b)?.y}
-              vectorEffect="non-scaling-stroke"
-              strokeDasharray="4 4"
-              className={cn(
-                "stroke-muted-foreground/25 transition-opacity",
-                selected && (a === selected || b === selected ? "stroke-muted-foreground/70" : "opacity-0"),
-              )}
-            />
-          ))}
           {friendships.map(([a, b]) => (
             <line
               key={`${a}-${b}`}
@@ -308,9 +292,7 @@ const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
               type="button"
               className={cn(
                 "absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 transition-opacity",
-                selected &&
-                  player.id !== selected &&
-                  (touches(friendships, player.id) ? "" : touches(mutuals, player.id) ? "opacity-60" : "opacity-20"),
+                selected && player.id !== selected && !touches(player.id) && "opacity-20",
               )}
               style={{ left: `${pos.get(player.id)?.x}%`, top: `${pos.get(player.id)?.y}%` }}
               aria-pressed={selected === player.id}
@@ -349,9 +331,7 @@ const FriendGraph = ({ players, friendships, mutuals }: FriendGraphProps) => {
               <dt className="text-muted-foreground">Familie</dt>
               <dd className="text-right">{card.familyCount}</dd>
               <dt className="text-muted-foreground">Koblinger</dt>
-              <dd className="text-right">{count(friendships, card.id)}</dd>
-              <dt className="text-muted-foreground">Felles venn med</dt>
-              <dd className="text-right">{count(mutuals, card.id)}</dd>
+              <dd className="text-right">{count(card.id)}</dd>
             </dl>
           </div>
         )}
@@ -500,7 +480,7 @@ const MasterAdminPage = () => {
         {overview.importedPlayers.length === 0 ? (
           <p className="text-sm text-muted-foreground">Ingen importerte vennelister.</p>
         ) : showGraph ? (
-          <FriendGraph players={overview.importedPlayers} friendships={overview.friendships} mutuals={overview.mutuals} />
+          <FriendGraph players={overview.importedPlayers} friendships={overview.friendships} />
         ) : (
           <ImportedTable players={overview.importedPlayers} deletingId={deletingPlayerId} onDelete={removeImportedList} />
         )}
