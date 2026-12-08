@@ -1,5 +1,5 @@
 [Unit]
-Description=Check origin/main for Who Do You Know every minute
+Description=Check origin/main for FriendGuessr every minute
 
 [Timer]
 OnBootSec=1min

@@ -102,7 +102,7 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
         </CardContent>
       </Card>
       <section className="flex min-w-0 flex-col gap-16">
-        <h1 className="text-[4.5em] font-semibold tracking-tight">Hvem kjenner du?</h1>
+        <h1 className="text-[4.5em] font-semibold tracking-tight">VenneGuessr</h1>
         {count ? (
           <div className="flex flex-col gap-12">
             {rows.map((row, r) => (

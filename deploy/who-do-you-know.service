@@ -1,5 +1,5 @@
 [Unit]
-Description=Who Do You Know game
+Description=FriendGuessr game
 After=network.target
 
 [Service]

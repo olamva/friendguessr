@@ -1,4 +1,4 @@
-# Who Do You Know?
+# FriendGuessr
 
 A party game. Two players argue that they know a mystery person. Only one of them is a Facebook friend of that person. Everyone else votes. See [DESIGN.md](DESIGN.md) for the rules.
 
@@ -19,7 +19,7 @@ Run `pnpm scrape` only from the main checkout. The Facebook session in `.fb-prof
 
 ## Production
 
-Production runs at https://vennegjett.ola-vassbotn.no on the Oracle Always Free VM `minecraft` (`ssh ubuntu@82.70.43.201`), next to the Minecraft server.
+Production runs at https://venneguessr.ola-vassbotn.no on the Oracle Always Free VM `minecraft` (`ssh ubuntu@82.70.43.201`), next to the Minecraft server.
 
 - The unit `who-do-you-know` runs `node server.ts` (Next.js and the room WebSocket) on `127.0.0.1:3100` as the user `who-do-you-know` from `/opt/who-do-you-know`.
 - Caddy serves the domain with HTTPS. The site block is in `cloud-init.yaml` of the `minecraft-server` repository.
@@ -43,7 +43,7 @@ Do these steps on your own laptop, not on the server.
 2. Open the app on your phone and click **Lag rom** to open the admin page. Click **Spill med** to play in the same view. Open the app on the big screen, enter the room code, and click **TV-visning**.
 3. Run the scrape command that the admin page shows, from the main checkout on your Mac. It loads all saved friend lists into the player search, then imports each player who joins or who you add. Keep it running while players join.
 
-On production, the command includes `--url https://vennegjett.ola-vassbotn.no`. Without `--url` or `APP_URL`, the scraper sends to `http://localhost:3000`.
+On production, the command includes `--url https://venneguessr.ola-vassbotn.no`. Without `--url` or `APP_URL`, the scraper sends to `http://localhost:3000`.
 
 On production, the VM starts the scraper on your Mac when a room is created and when a player joins. The VM connects with SSH over Tailscale to the host in `MAC_SSH`. The key of the VM can only run `launchctl kickstart` for the launchd job `com.olavassbotn.who-do-you-know.scraper`. The job runs `pnpm scrape pending` in the main checkout. It imports each waiting player in all open rooms, then stops. No process of the app runs on the Mac between imports. Facebook never sees the VM.
 
