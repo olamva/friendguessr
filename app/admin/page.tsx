@@ -385,6 +385,7 @@ const MasterAdminPage = () => {
   const [attempt, setAttempt] = useState(0);
   const [deletingCode, setDeletingCode] = useState<string>();
   const [deletingPlayerId, setDeletingPlayerId] = useState<string>();
+  const [view, setView] = useState<"table" | "graph">("table");
 
   useEffect(() => {
     const fromLink = location.hash.slice(1);
@@ -444,6 +445,9 @@ const MasterAdminPage = () => {
   if (error?.status === 403) return <MasterKeyForm error={attempt > 0 || masterKey ? error.message : undefined} onSave={submitKey} />;
   if (!overview) return <main className="grid min-h-dvh place-items-center text-muted-foreground">{error?.message ?? "…"}</main>;
 
+  const canGraph = overview.importedPlayers.length > 1;
+  const showGraph = canGraph && view === "graph";
+
   return (
     <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-8 px-4 py-6">
       <header className="flex items-center justify-between gap-2">
@@ -467,20 +471,32 @@ const MasterAdminPage = () => {
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-muted-foreground">Importerte vennelister ({overview.importedPlayers.length})</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-medium text-muted-foreground">
+            Importerte vennelister ({overview.importedPlayers.length}){showGraph && ` · ${overview.friendships.length} vennskap`}
+          </h2>
+          {canGraph && (
+            <ToggleGroup
+              variant="outline"
+              size="sm"
+              spacing={0}
+              value={[view]}
+              onValueChange={(v) => v[0] && setView(v[0] as typeof view)}
+              aria-label="Visning"
+            >
+              <ToggleGroupItem value="table">Tabell</ToggleGroupItem>
+              <ToggleGroupItem value="graph">Graf</ToggleGroupItem>
+            </ToggleGroup>
+          )}
+        </div>
         {overview.importedPlayers.length === 0 ? (
           <p className="text-sm text-muted-foreground">Ingen importerte vennelister.</p>
+        ) : showGraph ? (
+          <FriendGraph players={overview.importedPlayers} friendships={overview.friendships} mutuals={overview.mutuals} />
         ) : (
           <ImportedTable players={overview.importedPlayers} deletingId={deletingPlayerId} onDelete={removeImportedList} />
         )}
       </section>
-
-      {overview.importedPlayers.length > 1 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-muted-foreground">Vennegraf ({overview.friendships.length} vennskap)</h2>
-          <FriendGraph players={overview.importedPlayers} friendships={overview.friendships} mutuals={overview.mutuals} />
-        </section>
-      )}
     </main>
   );
 };
