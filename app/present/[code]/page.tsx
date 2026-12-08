@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Hourglass, Smartphone } from "lucide-react";
+import { Copy, Hourglass, Smartphone, Vote } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +9,6 @@ import { nameOf, saved, scrapeCommand, useAdminKey, useFriends, useRoom, useScra
 import type { RoomView } from "@/lib/types";
 import { Board, Hop, Person, PlayerName, Podium, Presenters, Qr, voteCounts } from "@/components/game";
 import { AvatarGroup } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -161,20 +160,20 @@ const Turn = ({ room }: ViewProps) => {
     const player = room.players.find((p) => p.id === id);
     const owner = revealed && id === turn.ownerId;
     return (
-      <Card key={id} className={cn("transition-opacity duration-500", revealed && !owner && "opacity-50")}>
-        <CardContent className="flex min-h-80 flex-col items-center justify-center gap-6 text-center">
-          <Person name={player?.name} photoUrl={player?.photoUrl} className="size-36 [&_[data-slot=avatar-fallback]]:text-[2.25em]" />
-          <span className="max-w-full truncate text-[3.75em] font-semibold tracking-tight">{nameOf(room, id)}</span>
-          <div className={cn("flex flex-col items-center gap-4", !revealed && "invisible")}>
-            <span className="text-[1.875em] text-muted-foreground tabular-nums">
-              {counts[id] ?? 0} {counts[id] === 1 ? "stemme" : "stemmer"}
-            </span>
-            <Badge className={cn("h-11 gap-2 bg-good px-5 text-[1.5em] text-black", !owner && "invisible")}>
-              <Check className="size-6" strokeWidth={3} /> Ekte venn
-            </Badge>
-          </div>
-        </CardContent>
-      </Card>
+      <div key={id} className={cn("flex flex-col gap-6 transition-opacity duration-500", revealed && !owner && "opacity-50")}>
+        <Card className={cn("transition-colors duration-500", owner && "bg-good text-black ring-good")}>
+          <CardContent className="flex min-h-80 flex-col items-center justify-center gap-6 text-center">
+            <Person name={player?.name} photoUrl={player?.photoUrl} className="size-36 [&_[data-slot=avatar-fallback]]:text-[2.25em]" />
+            <span className="max-w-full truncate text-[3.75em] font-semibold tracking-tight">{nameOf(room, id)}</span>
+          </CardContent>
+        </Card>
+        <span
+          className={cn("flex items-center justify-center gap-[0.4em] text-[2.25em] font-semibold tabular-nums", !revealed && "invisible")}
+          aria-label={`${counts[id] ?? 0} stemmer`}
+        >
+          <Vote className="size-[1em]" /> {counts[id] ?? 0}
+        </span>
+      </div>
     );
   };
   return (

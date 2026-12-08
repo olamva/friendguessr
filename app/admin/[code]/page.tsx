@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Eye, EyeOff, Loader2, Mic, Monitor, Pencil, RotateCw, Shuffle, Trash2 } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, Loader2, Mic, Monitor, Pencil, RotateCw, Shuffle, Trash2, Vote } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -305,19 +305,23 @@ const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps
           {turn.speakers.map((id) => {
             const owner = turn.status === "revealed" && id === turn.ownerId;
             return (
-              <div
-                key={id}
-                className={cn(
-                  "flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border bg-card p-3 text-center",
-                  owner && "text-good",
-                )}
-              >
-                <span className="text-lg font-bold text-foreground">
+              <div key={id} className="flex flex-col gap-2">
+                <div
+                  className={cn(
+                    "flex min-h-16 items-center justify-center rounded-xl border bg-card p-3 text-center text-lg font-bold transition-colors duration-500",
+                    owner && "border-good bg-good text-black",
+                  )}
+                >
                   <PlayerName room={room} id={id} />
-                </span>
-                <span className={cn("flex items-center gap-1 text-2xl font-black tabular-nums", turn.status !== "revealed" && "invisible")}>
-                  {counts[id] ?? 0}
-                  {owner && <Check className="size-5" strokeWidth={3} />}
+                </div>
+                <span
+                  className={cn(
+                    "flex items-center justify-center gap-1.5 text-xl font-black tabular-nums",
+                    turn.status !== "revealed" && "invisible",
+                  )}
+                  aria-label={`${counts[id] ?? 0} stemmer`}
+                >
+                  <Vote className="size-5" /> {counts[id] ?? 0}
                 </span>
               </div>
             );
