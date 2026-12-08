@@ -40,7 +40,7 @@ const HostPanel = ({ room, origin, adminKey }: HostPanelProps) => {
   const stopped = useScraperStopped(room, friends);
   if (room.hostOnline && !stopped) return null;
   return (
-    <Card className="fixed right-12 bottom-12 w-96">
+    <Card className="w-full max-w-120 md:fixed md:right-12 md:bottom-12 md:w-96">
       <CardContent className="flex flex-col gap-4">
         {stopped && (
           <div className="flex items-center gap-2 rounded-md bg-muted py-1 pr-1 pl-3 font-mono text-[0.75em]">
@@ -89,8 +89,8 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
   const perRow = Math.ceil(count / Math.ceil(count / layout.max));
   const rows = Array.from({ length: Math.ceil(count / perRow) }, (_, r) => room.players.slice(r * perRow, (r + 1) * perRow));
   return (
-    <div className="grid flex-1 grid-cols-[auto_1fr] items-center gap-24">
-      <Card className="w-120 text-[length:inherit]">
+    <div className="flex flex-1 flex-col items-center justify-center gap-12 md:grid md:grid-cols-[auto_1fr] md:gap-24">
+      <Card className="w-full max-w-120 text-[length:inherit] md:w-120">
         <CardContent className="flex flex-col items-center gap-6">
           {origin ? <Qr url={`${origin}/play/${room.code}`} className="size-100" /> : <div className="size-100" />}
           <div className={cn("flex w-full flex-col items-center gap-1 @container", !origin && "invisible")}>
@@ -104,12 +104,12 @@ const Lobby = ({ room, adminKey }: LobbyProps) => {
           </div>
         </CardContent>
       </Card>
-      <section className="flex min-w-0 flex-col gap-16">
-        <h1 className="text-[4.5em] font-semibold tracking-tight">{t.name}</h1>
+      <section className="contents md:flex md:min-w-0 md:flex-col md:gap-16">
+        <h1 className="-order-1 text-[4.5em] font-semibold tracking-tight md:order-none">{t.name}</h1>
         {count ? (
-          <div className="flex flex-col gap-12">
+          <div className="flex flex-wrap justify-center gap-x-4 gap-y-12 md:flex-col md:flex-nowrap md:gap-12">
             {rows.map((row, r) => (
-              <div key={r} className="flex gap-4">
+              <div key={r} className="contents md:flex md:gap-4">
                 {row.map((p, i) => (
                   <div
                     key={p.id}
@@ -169,7 +169,7 @@ const Turn = ({ room }: ViewProps) => {
           <Card className={cn("transition-colors duration-200", owner && "bg-good text-black")}>
             <CardContent className="flex min-h-80 flex-col items-center justify-center gap-6 text-center">
               <Person name={player?.name} photoUrl={player?.photoUrl} className="size-36 [&_[data-slot=avatar-fallback]]:text-[2.25em]" />
-              <span className="max-w-full truncate text-[3.75em] font-semibold tracking-tight">{nameOf(room, id)}</span>
+              <span className="max-w-full truncate text-[2.5em] font-semibold tracking-tight md:text-[3.75em]">{nameOf(room, id)}</span>
             </CardContent>
           </Card>
           <span
@@ -186,21 +186,26 @@ const Turn = ({ room }: ViewProps) => {
     );
   };
   return (
-    <div className="grid flex-1 animate-in grid-cols-[1fr_auto_1fr] items-center gap-16 duration-500 fade-in slide-in-from-bottom-4">
-      {speaker(turn.speakers[0], "translate-x-68")}
-      <div key={turn.id} className={cn("flex flex-col items-center gap-8", intro && "invisible")}>
+    <div className="grid flex-1 animate-in grid-cols-2 content-center items-center gap-16 duration-500 fade-in slide-in-from-bottom-4 md:grid-cols-[1fr_auto_1fr]">
+      {speaker(turn.speakers[0], "md:translate-x-68")}
+      <div
+        key={turn.id}
+        className={cn("col-span-2 -order-1 flex flex-col items-center gap-8 md:order-none md:col-span-1", intro && "invisible")}
+      >
         <Person
           key={turn.mystery.photoUrl}
           name={turn.mystery.name}
           photoUrl={fullPhoto(turn.mystery.photoUrl)}
           className={cn("size-120 [&_[data-slot=avatar-fallback]]:text-[6em]", turn.mystery.photoUrl && "photo-reveal")}
         />
-        <div className="relative h-[1lh] w-full text-[3.75em]">
-          <h1 className="absolute inset-x-0 top-0 text-center font-semibold tracking-tight text-balance">{turn.mystery.name}</h1>
+        <div className="relative w-full text-[3.75em] md:h-[1lh]">
+          <h1 className="inset-x-0 top-0 text-center font-semibold tracking-tight text-balance md:absolute">{turn.mystery.name}</h1>
         </div>
       </div>
-      {speaker(turn.speakers[1], "-translate-x-68")}
-      {!revealed && late && <MissingVoters room={room} className="fixed bottom-12 left-12 max-w-[50vw] text-[1.875em]" />}
+      {speaker(turn.speakers[1], "md:-translate-x-68")}
+      {!revealed && late && (
+        <MissingVoters room={room} className="fixed inset-x-12 bottom-12 text-[1.875em] md:right-auto md:max-w-[50vw]" />
+      )}
     </div>
   );
 };
@@ -244,7 +249,7 @@ const PresentPage = ({ params }: PresentPageProps) => {
         </div>
       )}
       {room.phase === "finished" && (
-        <div className="flex flex-1 items-center justify-center gap-24">
+        <div className="flex flex-1 flex-col items-center justify-center gap-24 md:flex-row">
           <Podium room={room} className="w-full max-w-200 text-[2.5em]" />
           <div className="w-full max-w-160" style={{ fontSize: `min(2em, ${28 / room.ranking.length}dvh)` }}>
             <Board room={room} className="[&_td]:px-4 [&_td]:py-[0.3em]" />
