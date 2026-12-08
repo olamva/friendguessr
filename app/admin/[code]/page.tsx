@@ -38,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -338,29 +339,31 @@ const TurnControls = ({ room, act, busy, playerId }: TurnControlsProps) => {
             ...ids.map((id) => (
               <div key={id} className="flex min-h-12 items-center gap-3">
                 <PlayerName room={room} id={id} className="min-w-0 flex-1 text-base font-medium" />
-                {editing !== id && !manual[id] ? (
-                  <Button variant="ghost" size="icon-xl" aria-label={`Stem for ${nameOf(room, id)}`} onClick={() => setEditing(id)}>
+                {manual[id] && <span className="truncate text-muted-foreground">{nameOf(room, manual[id])}</span>}
+                <Popover open={editing === id} onOpenChange={(open) => setEditing(open ? id : undefined)}>
+                  <PopoverTrigger render={<Button variant="ghost" size="icon-xl" aria-label={`Stem for ${nameOf(room, id)}`} />}>
                     <Pencil />
-                  </Button>
-                ) : (
-                  <ToggleGroup
-                    variant="outline"
-                    spacing={0}
-                    value={manual[id] ? [manual[id]] : []}
-                    onValueChange={(v) => setVote(id, v[0] ?? null)}
-                  >
-                    {turn.speakers.map((speaker) => (
-                      <ToggleGroupItem
-                        key={speaker}
-                        value={speaker}
-                        aria-label={`${nameOf(room, id)} stemmer på ${nameOf(room, speaker)}`}
-                        className="h-11 max-w-28 min-w-20 truncate px-3 text-base"
-                      >
-                        {nameOf(room, speaker)}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                )}
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-auto">
+                    <ToggleGroup
+                      variant="outline"
+                      spacing={0}
+                      value={manual[id] ? [manual[id]] : []}
+                      onValueChange={(v) => [setVote(id, v[0] ?? null), setEditing(undefined)]}
+                    >
+                      {turn.speakers.map((speaker) => (
+                        <ToggleGroupItem
+                          key={speaker}
+                          value={speaker}
+                          aria-label={`${nameOf(room, id)} stemmer på ${nameOf(room, speaker)}`}
+                          className="h-11 max-w-28 min-w-20 truncate px-3 text-base"
+                        >
+                          {nameOf(room, speaker)}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </PopoverContent>
+                </Popover>
               </div>
             )),
           ])}
