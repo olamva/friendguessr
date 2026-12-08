@@ -150,7 +150,9 @@ const Lobby = ({ room, act, busy, adminKey, playerId, onSelfRemoved }: LobbyProp
                   <PlayerName room={room} id={p.id} />
                 </TableCell>
                 <TableCell>
-                  <ImportBadge status={p.importStatus} onRetry={() => act("retryImport", { id: p.id })} />
+                  <div className="flex justify-center">
+                    <ImportBadge status={p.importStatus} onRetry={() => act("retryImport", { id: p.id })} />
+                  </div>
                 </TableCell>
                 <TableCell className="w-12 p-0">
                   <Button
