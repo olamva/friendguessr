@@ -129,12 +129,7 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
       {heading && <JoinHeading room={room} />}
       <div className={cn("flex flex-col gap-4", heading && "flex-col-reverse")}>
         {(open || people.length > 0) && (
-          <div
-            className={cn(
-              "flex flex-col overflow-hidden rounded-xl border border-input bg-card transition-colors has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50",
-              heading && "flex-col-reverse",
-            )}
-          >
+          <div className={cn("flex flex-col overflow-hidden rounded-xl border border-input bg-card", heading && "flex-col-reverse")}>
             {open && (
               <InputGroup className="h-14 shrink-0 rounded-none border-0 has-[[data-slot=input-group-control]:focus-visible]:ring-0 dark:bg-transparent">
                 <InputGroupAddon className="pl-4">
