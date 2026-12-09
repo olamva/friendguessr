@@ -137,9 +137,35 @@ interface QrProps {
 }
 
 export const Qr = ({ url, className }: QrProps) => {
-  const [src, setSrc] = useState<string>();
-  useEffect(() => void QRCode.toDataURL(url, { margin: 2, width: 640 }).then(setSrc), [url]);
-  return src ? <img src={src} alt={url} className={cn("rounded-lg bg-white", className)} /> : null;
+  const { size: n, data } = QRCode.create(url, { errorCorrectionLevel: "Q" }).modules;
+  const logo = Math.round(n * 0.12) * 2 + 1;
+  const hole = (n - logo) / 2;
+  const eyes = [
+    [0, 0],
+    [n - 7, 0],
+    [0, n - 7],
+  ];
+  const inEye = (x: number, y: number) => eyes.some(([ex, ey]) => x >= ex && x < ex + 7 && y >= ey && y < ey + 7);
+  const inHole = (x: number, y: number) => x >= hole && x < hole + logo && y >= hole && y < hole + logo;
+  const dots = Array.from(data, (on, i) => [i % n, Math.floor(i / n), on] as const)
+    .filter(([x, y, on]) => on && !inEye(x, y) && !inHole(x, y))
+    .map(([x, y]) => `M${x + 0.08},${y + 0.5}a.42.42 0 1 0 .84 0a.42.42 0 1 0-.84 0`)
+    .join("");
+  return (
+    <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} role="img" aria-label={url} className={cn("rounded-lg bg-white", className)}>
+      <path d={dots} fill="#12101c" />
+      {eyes.map(([x, y]) => (
+        <g key={`${x}-${y}`} fill="#12101c">
+          <path
+            d={`M${x + 2},${y}h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zm0 1a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1z`}
+            fillRule="evenodd"
+          />
+          <rect x={x + 2} y={y + 2} width={3} height={3} rx={1} />
+        </g>
+      ))}
+      <image href="/icon.svg" x={hole + 0.3} y={hole + 0.3} width={logo - 0.6} height={logo - 0.6} />
+    </svg>
+  );
 };
 
 interface CastButtonProps {
