@@ -138,7 +138,7 @@ const HoverCard = ({ player: card, partner, common, place, friendships, mutuals 
               [t.friendsInGraph, friendships],
               [t.mutualFriendWith, mutuals],
             ].map(([label, value]) => (
-              <div key={label} className="flex flex-col rounded-lg bg-muted/60 px-2.5 py-2">
+              <div key={label} className="flex flex-col justify-between rounded-lg bg-muted/60 px-2.5 py-2">
                 <dt className="text-[11px] text-muted-foreground">{label}</dt>
                 <dd className="text-lg leading-tight font-semibold tabular-nums">{value}</dd>
               </div>
