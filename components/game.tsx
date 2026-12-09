@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Cast, Hourglass, Loader2, SearchX, SlidersHorizontal, X } from "lucide-react";
 import QRCode from "qrcode";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "cn";
 import { nameOf, saved, voterIds } from "@/lib/client";
@@ -147,20 +147,33 @@ export const Qr = ({ url, className }: QrProps) => {
   ];
   const inEye = (x: number, y: number) => eyes.some(([ex, ey]) => x >= ex && x < ex + 7 && y >= ey && y < ey + 7);
   const inHole = (x: number, y: number) => x >= hole && x < hole + logo && y >= hole && y < hole + logo;
-  const dots = Array.from(data, (on, i) => [i % n, Math.floor(i / n), on] as const)
-    .filter(([x, y, on]) => on && !inEye(x, y) && !inHole(x, y))
-    .map(([x, y]) => `M${x + 0.08},${y + 0.5}a.42.42 0 1 0 .84 0a.42.42 0 1 0-.84 0`)
+  const on = (x: number, y: number) => x < n && y < n && !!data[y * n + x] && !inEye(x, y) && !inHole(x, y);
+  const blobs = Array.from(data, (_, i) => [i % n, Math.floor(i / n)])
+    .filter(([x, y]) => on(x, y))
+    .map(
+      ([x, y]) =>
+        `M${x + 0.05},${y + 0.5}a.45.45 0 1 1 .9 0a.45.45 0 1 1-.9 0` +
+        (on(x + 1, y) ? `M${x + 0.5},${y + 0.05}h1v.9h-1z` : "") +
+        (on(x, y + 1) ? `M${x + 0.05},${y + 0.5}h.9v1h-.9z` : "") +
+        (on(x + 1, y) && on(x, y + 1) && on(x + 1, y + 1) ? `M${x + 0.5},${y + 0.5}h1v1h-1z` : ""),
+    )
     .join("");
+  const gradient = `qr${useId().replace(/\W/g, "")}`;
   return (
     <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} role="img" aria-label={url} className={cn("shrink-0 rounded-lg bg-white", className)}>
-      <path d={dots} fill="#12101c" />
-      {eyes.map(([x, y]) => (
-        <g key={`${x}-${y}`} fill="#12101c">
+      <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#1f6fd6" />
+        <stop offset="1" stopColor="#c2338a" />
+      </linearGradient>
+      <path d={blobs} fill={`url(#${gradient})`} />
+      {eyes.map(([x, y], i) => (
+        <g key={`${x}-${y}`}>
           <path
             d={`M${x + 2},${y}h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zm0 1a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1z`}
+            fill={`url(#${gradient})`}
             fillRule="evenodd"
           />
-          <rect x={x + 2} y={y + 2} width={3} height={3} rx={1} />
+          <circle cx={x + 3.5} cy={y + 3.5} r={1.5} fill={["#1f7ae0", "#d6409a", "#c98a00"][i]} />
         </g>
       ))}
       <image href="/icon.svg" x={hole + 0.3} y={hole + 0.3} width={logo - 0.6} height={logo - 0.6} />
