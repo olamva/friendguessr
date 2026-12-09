@@ -12,14 +12,15 @@ import { Button } from "@/components/ui/button";
 
 interface PlayHeaderProps {
   room: RoomView;
+  joined: boolean;
 }
 
-const PlayHeader = ({ room }: PlayHeaderProps) => {
+const PlayHeader = ({ room, joined }: PlayHeaderProps) => {
   const t = useT();
   return (
     <header className="flex h-12 items-center gap-2">
       <span className="flex-1 font-mono text-lg font-semibold tracking-widest text-muted-foreground">
-        {room.phase === "lobby" && room.code}
+        {room.phase === "lobby" && !joined && room.code}
       </span>
       <Button
         variant="ghost"
@@ -52,7 +53,7 @@ const PlayPage = ({ params }: PlayPageProps) => {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <PlayHeader room={room} />
+      <PlayHeader room={room} joined={!!playerId} />
       {error && <p className="text-center text-sm text-destructive">{error}</p>}
       {!playerId && room.phase === "finished" ? (
         <div className="flex flex-col gap-6 pt-6">

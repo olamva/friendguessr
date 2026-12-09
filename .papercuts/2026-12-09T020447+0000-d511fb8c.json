@@ -1,0 +1,11 @@
+{
+  "id": "d511fb8c",
+  "ts": "2026-12-09T02:04:47+00:00",
+  "text": "watch_pull_request rejects number alone; it needs url or repository+number although its schema shows number as standalone",
+  "tags": [],
+  "who": "agent",
+  "model": "claude-opus-5-5",
+  "session": "8b4798a1",
+  "where": "/Users/olavassbotn/.t3/worktrees/friendguessr/t3-63110f3c-88d41c28c063bdac",
+  "branch": "t3/hide-player-room-code"
+}
