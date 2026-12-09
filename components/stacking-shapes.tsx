@@ -255,7 +255,8 @@ export const StackingShapes = ({ broken = false }: StackingShapesProps) => {
     let rubble: Body[] = [];
     collapse.current = () => {
       if (phase === "broken") return;
-      rubble = fall(world());
+      const bodies = world();
+      rubble = fall([...bodies, ...kinds.filter((k) => !bodies.some((b) => b.kind === k)).map((k) => body(k, rand(-3, 3), FLOOR + S))]);
       stack = [];
       air = [];
       sway = swayV = 0;
