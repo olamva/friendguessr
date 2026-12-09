@@ -152,7 +152,7 @@ export const Qr = ({ url, className }: QrProps) => {
     .map(([x, y]) => `M${x + 0.08},${y + 0.5}a.42.42 0 1 0 .84 0a.42.42 0 1 0-.84 0`)
     .join("");
   return (
-    <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} role="img" aria-label={url} className={cn("rounded-lg bg-white", className)}>
+    <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} role="img" aria-label={url} className={cn("shrink-0 rounded-lg bg-white", className)}>
       <path d={dots} fill="#12101c" />
       {eyes.map(([x, y]) => (
         <g key={`${x}-${y}`} fill="#12101c">
