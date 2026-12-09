@@ -24,6 +24,9 @@ const kinds = [
     sym: Math.PI / 2,
     below: S / 2,
     above: S / 2,
+    half: S / 2,
+    lie: 0,
+    shelf: true,
     draw: (ctx: CanvasRenderingContext2D) => {
       ctx.beginPath();
       ctx.roundRect(-S / 2, -S / 2, S, S, 7);
@@ -35,6 +38,9 @@ const kinds = [
     sym: Math.PI / 2,
     below: S / 2,
     above: S / 2,
+    half: S / 2,
+    lie: 0,
+    round: true,
     draw: (ctx: CanvasRenderingContext2D) => {
       ctx.beginPath();
       ctx.arc(0, 0, S / 2, 0, 2 * Math.PI);
@@ -46,8 +52,9 @@ const kinds = [
     sym: Math.PI / 2,
     below: S * 0.6,
     above: S * 0.6,
+    half: S * 0.6 * Math.SQRT1_2,
     lie: Math.PI / 4,
-    flat: S * 0.6 * Math.SQRT1_2,
+    shelf: true,
     draw: (ctx: CanvasRenderingContext2D) => polygon(ctx, S * 0.6, [-90, 0, 90, 180]),
   },
   {
@@ -55,6 +62,8 @@ const kinds = [
     sym: (2 * Math.PI) / 3,
     below: S * 0.31,
     above: S * 0.62,
+    half: S * 0.31 * Math.sqrt(3),
+    lie: 0,
     draw: (ctx: CanvasRenderingContext2D) => polygon(ctx, S * 0.62, [-90, 30, 150]),
   },
 ];
@@ -73,9 +82,12 @@ interface Body {
   wv: number;
   land: number;
   rest?: number;
+  to?: number;
   gray?: number;
   done?: boolean;
 }
+
+const bottom = (k: Body["kind"]) => (k.lie ? k.half : k.below);
 
 interface Speck {
   x: number;
@@ -208,21 +220,36 @@ export const StackingShapes = ({ broken = false }: StackingShapesProps) => {
     };
 
     const fall = (bodies: Body[]) => {
-      const piles: { x: number; top: number }[] = [];
-      return [...bodies]
-        .sort((p, q) => p.y - q.y)
-        .map((b): Body => {
-          const x = rand(-W / 2 + S * 0.7, W / 2 - S * 0.7);
-          const under = piles.filter((p) => Math.abs(p.x - x) < S * 0.8);
-          const [below, above, lie] = "flat" in b.kind ? [b.kind.flat!, b.kind.flat!, b.kind.lie!] : [b.kind.below, b.kind.above, 0];
-          const rest = Math.max(0, ...under.map((p) => p.top)) + below;
-          piles.push({ x, top: rest + above });
-          const turn = lie + Math.round(rand(-2, 2)) * b.kind.sym + (under.length ? rand(-0.35, 0.35) : 0);
-          if (reduced) return { ...b, x, y: rest, a: turn, rest, gray: 1, done: true };
-          const vy = rand(120, 260);
-          const time = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(b.y - rest, 0))) / G;
-          return { ...b, vx: (x - b.x) / time, vy, va: (turn - b.a) / time, rest, gray: 0 };
-        });
+      const pick = (bs: Body[]) => bs[Math.floor(Math.random() * bs.length)];
+      const base = pick(bodies.filter((b) => "shelf" in b.kind));
+      const top = pick(bodies.filter((b) => b !== base && !("round" in b.kind)));
+      const ball = bodies.find((b) => "round" in b.kind)!;
+      const side = sign();
+      const roll = rand(8, 16);
+      const shift = rand(-0.5, 0.5) * base.kind.half;
+      const middle = bodies.filter((b) => b !== top && b !== ball).sort(() => Math.random() - 0.5);
+      const row = side < 0 ? [ball, ...middle] : [...middle, ball];
+      const extent = (b: Body) => (b === base ? Math.abs(shift) + Math.max(base.kind.half, top.kind.half) : b.kind.half);
+      const gaps = row.slice(1).map((b, i) => rand(3, 8) + (b === ball || row[i] === ball ? roll : 0));
+      const width = row.reduce((w, b) => w + 2 * extent(b), 0) + gaps.reduce((w, g) => w + g, 0);
+      let edge = -W / 2 + 4 + rand(0, W - 8 - width);
+      const spots = new Map(
+        row.map((b, i) => {
+          const x = edge + extent(b);
+          edge += 2 * extent(b) + (gaps[i] ?? 0);
+          return [b, { x, rest: bottom(b.kind), time: rand(0.35, 0.6) }];
+        }),
+      );
+      const under = spots.get(base)!;
+      spots.set(top, { x: under.x + shift, rest: 2 * base.kind.half + bottom(top.kind), time: under.time + rand(0.32, 0.42) });
+      return bodies.map((b): Body => {
+        const { x, rest, time } = spots.get(b)!;
+        const turn = b.kind.lie + Math.round(rand(-2, 2)) * b.kind.sym;
+        if (reduced) return { ...b, x, y: rest, a: turn, rest, to: x, gray: 1, done: true };
+        const vx = (x - (b === ball ? side * roll : 0) - b.x) / time;
+        const vy = ((G * time * time) / 2 - (b.y - rest)) / time;
+        return { ...b, vx, vy, va: (turn - b.a) / time, rest, to: x, gray: 0 };
+      });
     };
 
     let rubble: Body[] = [];
@@ -239,6 +266,13 @@ export const StackingShapes = ({ broken = false }: StackingShapesProps) => {
     const settle = (b: Body, dt: number) => {
       b.gray = Math.min(1, b.gray! + dt * 1.5);
       if (b.done) return;
+      if (!b.vy && b.y <= b.rest!) {
+        const d = b.to! - b.x;
+        const step = Math.sign(d) * Math.min(Math.abs(d), Math.sqrt(600 * Math.abs(d)) * dt);
+        b.x += step;
+        b.done = step === d;
+        return;
+      }
       b.vy -= G * dt;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
@@ -250,7 +284,7 @@ export const StackingShapes = ({ broken = false }: StackingShapesProps) => {
         const max = rand(0.25, 0.45);
         specks.push({
           x: b.x + side * rand(2, S / 2),
-          y: b.rest! - S / 2,
+          y: b.rest! - bottom(b.kind),
           vx: side * rand(40, 150),
           vy: rand(60, 200),
           life: max,
@@ -259,7 +293,8 @@ export const StackingShapes = ({ broken = false }: StackingShapesProps) => {
           color: `${GRAY}1)`,
         });
       }
-      Object.assign(b, { y: b.rest, vx: 0, vy: 0, va: 0, done: true });
+      const { lie, sym } = b.kind;
+      Object.assign(b, { y: b.rest, vx: 0, vy: b.vy < -300 ? -b.vy * 0.25 : 0, a: lie + Math.round((b.a - lie) / sym) * sym, va: 0 });
     };
 
     const update = (dt: number) => {
