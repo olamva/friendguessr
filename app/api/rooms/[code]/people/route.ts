@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { searchByName, sortFriendSuggestions, SUGGESTION_PAGE } from "@/lib/facebook";
+import { searchFriends, SUGGESTION_PAGE } from "@/lib/facebook";
 import { dictOf } from "@/lib/i18n";
 import { fail, keys, loadRoom } from "@/lib/server";
 import { store } from "@/lib/store";
@@ -14,7 +14,5 @@ export const GET = async (req: Request, { params }: RouteContext<"/api/rooms/[co
   const [peopleRaw, imported] = await Promise.all([store.get(keys.me()), store.scan("friends:player:")]);
   const people = JSON.parse(peopleRaw ?? "[]") as Friend[];
   const importedIds = new Set(imported.map(({ key }) => key.slice("friends:player:".length)));
-  return NextResponse.json(
-    query.length < 2 ? [] : searchByName(sortFriendSuggestions(people, importedIds), query).slice(offset, offset + SUGGESTION_PAGE),
-  );
+  return NextResponse.json(query.length < 2 ? [] : searchFriends(people, importedIds, query).slice(offset, offset + SUGGESTION_PAGE));
 };

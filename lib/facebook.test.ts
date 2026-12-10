@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nameMatches, parseProfileLinks, profileId, profilePage, searchByName, withoutPages } from "./facebook";
+import { nameMatches, parseProfileLinks, profileId, profilePage, searchByName, searchFriends, withoutPages } from "./facebook";
 
 describe("profileId", () => {
   it.each([
@@ -43,6 +43,18 @@ describe("searchByName", () => {
         "ola",
       ).map((p) => p.name),
     ).toEqual(["Ola Munthe Vassbotn", "Ola Hansen", "Olav Berg", "Per Olaussen", "Nicolai Skjerven"]);
+  });
+});
+
+describe("searchFriends", () => {
+  it("ranks friends with an imported list before better name matches, and ranks by match quality inside each group", () => {
+    const friends = ["Ola Hansen", "Per Olaussen", "Olav Berg", "Ola Dahl"].map((name) => ({ id: name, name }));
+    expect(searchFriends(friends, new Set(["Per Olaussen", "Olav Berg"]), "ola").map((f) => f.name)).toEqual([
+      "Olav Berg",
+      "Per Olaussen",
+      "Ola Dahl",
+      "Ola Hansen",
+    ]);
   });
 });
 
