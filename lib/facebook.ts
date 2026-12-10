@@ -79,8 +79,13 @@ const matchRank = (name: string, query: string) =>
 export const searchByName = <T extends { name: string }>(people: T[], query: string) =>
   people.filter((p) => nameMatches(p.name, query)).sort((a, b) => matchRank(a.name, query) - matchRank(b.name, query));
 
+const importedFirst = (importedIds: Set<string>) => (a: Friend, b: Friend) => Number(importedIds.has(b.id)) - Number(importedIds.has(a.id));
+
 export const sortFriendSuggestions = (friends: Friend[], importedIds: Set<string>) =>
-  [...friends].sort((a, b) => Number(importedIds.has(b.id)) - Number(importedIds.has(a.id)) || a.name.localeCompare(b.name, "nb"));
+  [...friends].sort((a, b) => importedFirst(importedIds)(a, b) || a.name.localeCompare(b.name, "nb"));
+
+export const searchFriends = (friends: Friend[], importedIds: Set<string>, query: string) =>
+  searchByName(sortFriendSuggestions(friends, importedIds), query).sort(importedFirst(importedIds));
 
 const isName = (text: string) => text.length > 1 && !/\d|mutual|friends?$|followers?$/i.test(text);
 
