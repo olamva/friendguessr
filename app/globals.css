@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant phone (@media (pointer: coarse) and ((max-width: 639px) or (max-height: 639px)));
 
 :root {
   color-scheme: dark;

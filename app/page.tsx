@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
+const isPhone = () => matchMedia("(pointer: coarse) and ((max-width: 639px) or (max-height: 639px))").matches;
+
 const Home = () => {
   const t = useT();
   const router = useRouter();
@@ -21,7 +23,7 @@ const Home = () => {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string>();
   const [page, setPage] = useState("play");
-  useEffect(() => setPage(saved.get("homePage") ?? "play"), []);
+  useEffect(() => setPage((!isPhone() && saved.get("homePage")) || "play"), []);
 
   const join = async (target: string, page = "play") => {
     setChecking(true);
@@ -66,7 +68,7 @@ const Home = () => {
     const room = await post<{ code: string; adminKey: string }>("/api/rooms", {}).catch(() => undefined);
     if (!room) return setCreating(false);
     saved.set(`admin:${room.code}`, room.adminKey);
-    router.push(`/present/${room.code}`);
+    router.push(`/${isPhone() ? "admin" : "present"}/${room.code}`);
   };
 
   return (
@@ -85,6 +87,7 @@ const Home = () => {
             value={[page]}
             onValueChange={(v) => v[0] && [setPage(v[0]), saved.set("homePage", v[0]), input.current?.focus()]}
             aria-label={t.view}
+            className="phone:hidden"
           >
             <ToggleGroupItem value="play" className="h-9 px-4">
               <Smartphone /> {t.phone}
