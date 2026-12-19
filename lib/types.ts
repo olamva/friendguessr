@@ -63,6 +63,7 @@ export interface RoomView extends Standing {
   phase: Phase;
   players: (Player & { importStatus: ImportStatus })[];
   claimed: string[];
+  online: string[];
   more: boolean;
   scraperRunning: boolean;
   friendsVersion: number;

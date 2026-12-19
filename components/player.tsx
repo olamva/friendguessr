@@ -109,7 +109,7 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
   const matches = found?.query === search ? found.people : [];
   const people = searchByName(
     [
-      ...(query ? room.players : free),
+      ...(query ? room.players.filter((p) => !room.online.includes(p.id)) : free),
       ...matches.filter((f) => !room.players.some((p) => p.id === f.id)).map((f) => ({ ...f, profileUrl: profileUrlOf(f.id) })),
     ],
     query,

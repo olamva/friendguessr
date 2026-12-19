@@ -157,6 +157,9 @@ export const view = async (room: Room): Promise<RoomView> => {
             : "pending"),
     })),
     claimed: Object.keys(claims),
+    online: Object.keys(claims).filter((id) =>
+      (globalThis as { roomDevices?: Map<string, Map<string, number>> }).roomDevices?.get(room.code)?.has(claims[id]),
+    ),
     more:
       room.current < room.turns.length - 1 ||
       unplayed(

@@ -17,6 +17,15 @@ const rooms = new Map<string, Set<WebSocket>>();
 const admins = new Set<WebSocket>();
 const hosts = ((globalThis as { roomHosts?: Map<string, number> }).roomHosts ??= new Map());
 const scrapers = ((globalThis as { roomScrapers?: Map<string, Set<{ current?: string; at: number }>> }).roomScrapers ??= new Map());
+const devices = ((globalThis as { roomDevices?: Map<string, Map<string, number>> }).roomDevices ??= new Map());
+const deviceCount = (code: string, device: string, delta: number) => {
+  const counts = devices.get(code) ?? devices.set(code, new Map()).get(code)!;
+  const count = (counts.get(device) ?? 0) + delta;
+  if (count > 0) counts.set(device, count);
+  else counts.delete(device);
+  if (!counts.size) devices.delete(code);
+  push(code);
+};
 const pending = new Set<string>();
 let adminPending = false;
 const langs = new WeakMap<WebSocket, Lang>();
@@ -101,13 +110,15 @@ server.on("upgrade", (req, socket, head) => {
       ws.on("close", () => admins.delete(ws));
     });
   }
-  const code = req.url?.match(/^\/api\/rooms\/(\w+)\/ws$/)?.[1]?.toUpperCase();
+  const code = req.url?.match(/^\/api\/rooms\/(\w+)\/ws(\?|$)/)?.[1]?.toUpperCase();
   if (!code) return upgrade(req, socket, head);
+  const device = new URL(req.url!, "http://localhost").searchParams.get("device");
   wss.handleUpgrade(req, socket, head, async (ws) => {
     track(ws);
     langs.set(ws, lang);
     const sockets = rooms.get(code) ?? new Set();
     rooms.set(code, sockets.add(ws));
+    if (device) deviceCount(code, device, 1);
     let host = false;
     let authenticating = false;
     let scraper: { current?: string; at: number } | undefined;
@@ -154,6 +165,7 @@ server.on("upgrade", (req, socket, head) => {
     ws.on("close", () => {
       sockets.delete(ws);
       if (!sockets.size) rooms.delete(code);
+      if (device) deviceCount(code, device, -1);
       if (host) hostCount(code, -1);
       if (scraper) {
         const set = scrapers.get(code);

@@ -40,7 +40,7 @@ export const useRoom = (code: string, adminKey?: string | null) => {
   useEffect(
     () =>
       socket(
-        `/api/rooms/${code}/ws`,
+        `/api/rooms/${code}/ws?device=${deviceId()}`,
         adminKey ?? undefined,
         (body) => (body.error ? setMissing(true) : [setMissing(false), setRoom(body as unknown as RoomView), setError(undefined)]),
         () => setError(t.lost),
