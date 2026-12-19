@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { places, publicTurn, rank, scoreboard, tiedGroup, unplayed } from "./game";
-import { hasPhoto } from "./facebook";
+import { hasPhoto, stalePhotos } from "./facebook";
 import { dictOf } from "./i18n";
 import { store } from "./store";
 import type {
@@ -149,7 +149,11 @@ export const view = async (room: Room): Promise<RoomView> => {
       photoUrl: [p.photoUrl, photos[p.id], data[p.id]?.photoUrl].find(hasPhoto) ?? p.photoUrl,
       importStatus:
         (imports[p.id] as ImportStatus) ??
-        (data[p.id] ? "imported" : active && [...active].some((s) => s.current === p.id) ? "importing" : "pending"),
+        (data[p.id] && !stalePhotos(data[p.id]!.friends)
+          ? "imported"
+          : active && [...active].some((s) => s.current === p.id)
+            ? "importing"
+            : "pending"),
     })),
     claimed: Object.keys(claims),
     more:
@@ -206,7 +210,7 @@ const collectPeople = (me: Friend[], friendEntries: FriendEntry[], roomEntries: 
     const current = people.get(id);
     people.set(id, {
       name: current?.name ?? name,
-      photoUrl: current?.photoUrl ?? photoUrl,
+      photoUrl: [current?.photoUrl, photoUrl].find(hasPhoto) ?? current?.photoUrl ?? photoUrl,
     });
   };
   for (const f of me) recordPerson(f.id, f.name, f.photoUrl);

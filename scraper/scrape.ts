@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium, type BrowserContext } from "playwright";
 import WebSocket from "ws";
-import { parseProfileLinks, photoExpired, profileId, profilePage, withoutPages, type RawLink } from "../lib/facebook";
+import { parseProfileLinks, photoExpired, profileId, profilePage, stalePhotos, withoutPages, type RawLink } from "../lib/facebook";
 import type { Friend, ImportStatus, RoomView } from "../lib/types";
 
 try {
@@ -120,7 +120,7 @@ const savedPeople = () =>
         : [...withoutPages(data.friends, data.details), ...withoutPages(data.details ? data.family : [])];
     });
 
-const stale = (people: Friend[]) => people.filter((f) => photoExpired(f.photoUrl)).length > people.length / 2;
+const staleMe = () => existsSync(".fb-cache/me.json") && stalePhotos(JSON.parse(readFileSync(".fb-cache/me.json", "utf8")) as Friend[]);
 
 const me = async (target: Target) => {
   await cached(
@@ -129,7 +129,7 @@ const me = async (target: Target) => {
       const { links, ownerId } = await collect(await browser(), "https://www.facebook.com/me/friends");
       return parseProfileLinks(links, ownerId);
     },
-    (data) => !stale(data),
+    (data) => !stalePhotos(data),
   );
   const people = savedPeople().sort((a, b) => Number(photoExpired(b.photoUrl)) - Number(photoExpired(a.photoUrl)));
   const friends = [...new Map(people.map((f) => [f.id, f])).values()];
@@ -191,7 +191,7 @@ const importRoom = async (target: Target) => {
   listen(ws);
   try {
     let imported = false;
-    if (!latest.friendsVersion) {
+    if (!latest.friendsVersion || staleMe()) {
       setCurrent();
       await me(target);
     }
@@ -299,7 +299,7 @@ const importPlayer = async (target: Target, player: RoomView["players"][number],
           ),
         };
       },
-      (data) => data.friends.length > 0 && !!data.details && !stale(data.friends),
+      (data) => data.friends.length > 0 && !!data.details && !stalePhotos(data.friends),
     );
     const friends = withoutPages(scraped.friends, scraped.details);
     const { family } = scraped;

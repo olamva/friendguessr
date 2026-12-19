@@ -93,6 +93,8 @@ export const photoExpired = (url?: string, now = Date.now()) => parseInt(/[?&]oe
 
 export const hasPhoto = (url?: string) => !!url && !url.includes("/t1.30497-1/") && !photoExpired(url);
 
+export const stalePhotos = (people: Friend[]) => people.filter((f) => photoExpired(f.photoUrl)).length > people.length / 2;
+
 export const fullPhoto = (url?: string) => url?.replace(/&ctp=[^&]*/, "");
 
 export const parseProfileLinks = (links: RawLink[], ownerId: string): Friend[] => {

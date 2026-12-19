@@ -2,7 +2,8 @@ import type { EventEmitter } from "node:events";
 import { DatabaseSync } from "node:sqlite";
 import type { Turn } from "./types";
 
-const TTL = 24 * 60 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
+const ttl = (key: string) => (key.startsWith("friends:player:") ? 30 * DAY : DAY);
 
 const db = ((globalThis as { storeDb?: DatabaseSync }).storeDb ??= new DatabaseSync(process.env.STORE_PATH ?? ":memory:"));
 db.exec("CREATE TABLE IF NOT EXISTS kv (key TEXT, field TEXT, value TEXT, expires INTEGER, PRIMARY KEY (key, field))");
@@ -15,7 +16,7 @@ const changed = (key: string) => (globalThis as { roomChanges?: EventEmitter }).
 
 const write = (key: string, field: string, value: string, mode = "REPLACE") => {
   db.prepare("DELETE FROM kv WHERE expires < ?").run(Date.now());
-  const done = db.prepare(`INSERT OR ${mode} INTO kv VALUES (?, ?, ?, ?)`).run(key, field, value, Date.now() + TTL).changes > 0;
+  const done = db.prepare(`INSERT OR ${mode} INTO kv VALUES (?, ?, ?, ?)`).run(key, field, value, Date.now() + ttl(key)).changes > 0;
   changed(key);
   return done;
 };
@@ -42,7 +43,7 @@ export const store = {
       db
         .prepare("SELECT key, value, expires FROM kv WHERE substr(key, 1, ?) = ? AND field = '' AND expires > ?")
         .all(prefix.length, prefix, Date.now()) as { key: string; value: string; expires: number }[]
-    ).map((r) => ({ key: r.key, value: r.value, updatedAt: r.expires - TTL })),
+    ).map((r) => ({ key: r.key, value: r.value, updatedAt: r.expires - ttl(r.key) })),
   delPrefix: async (prefix: string) => {
     db.prepare("DELETE FROM kv WHERE key = ? OR substr(key, 1, ?) = ?").run(prefix, prefix.length + 1, `${prefix}:`);
     (globalThis as { roomChanges?: EventEmitter }).roomChanges?.emit("change", prefix);
