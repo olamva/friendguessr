@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { places, publicTurn, rank, scoreboard, tiedGroup, unplayed } from "./game";
+import { hasPhoto } from "./facebook";
 import { dictOf } from "./i18n";
 import { store } from "./store";
 import type {
@@ -81,11 +82,11 @@ export const readyPlayers = (room: Room, imports: Record<string, string>, data: 
   room.players.filter((p) => imports[p.id] || data[p.id]);
 
 export const fillPhotos = async (room: Room) => {
-  if (room.players.every((p) => p.photoUrl)) return;
+  if (room.players.every((p) => hasPhoto(p.photoUrl))) return;
   const mine = JSON.parse((await store.get(keys.me())) ?? "[]") as Friend[];
   const theirs = Object.values(await loadData(room)).flatMap((data) => data?.friends ?? []);
-  const photos = new Map([...theirs, ...mine].filter((f) => f.photoUrl).map((f) => [f.id, f.photoUrl]));
-  for (const player of room.players) player.photoUrl ??= photos.get(player.id);
+  const photos = new Map([...theirs, ...mine].filter((f) => hasPhoto(f.photoUrl)).map((f) => [f.id, f.photoUrl]));
+  for (const player of room.players) if (!hasPhoto(player.photoUrl)) player.photoUrl = photos.get(player.id) ?? player.photoUrl;
 };
 
 export const sharePhotos = async (room: Room) => {
@@ -145,7 +146,7 @@ export const view = async (room: Room): Promise<RoomView> => {
     phase: room.phase,
     players: room.players.map((p) => ({
       ...p,
-      photoUrl: p.photoUrl ?? photos[p.id] ?? data[p.id]?.photoUrl,
+      photoUrl: [p.photoUrl, photos[p.id], data[p.id]?.photoUrl].find(hasPhoto) ?? p.photoUrl,
       importStatus:
         (imports[p.id] as ImportStatus) ??
         (data[p.id] ? "imported" : active && [...active].some((s) => s.current === p.id) ? "importing" : "pending"),

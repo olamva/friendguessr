@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { nameMatches, parseProfileLinks, profileId, profilePage, searchByName, searchFriends, withoutPages } from "./facebook";
+import {
+  nameMatches,
+  parseProfileLinks,
+  photoExpired,
+  profileId,
+  profilePage,
+  searchByName,
+  searchFriends,
+  withoutPages,
+} from "./facebook";
+
+describe("photoExpired", () => {
+  const url = "https://scontent.fbcdn.net/v/t39.30808-1/1_n.jpg?stp=dst-jpg&_nc_ohc=x&oh=00_A&oe=6B1DB4EC";
+  it.each([
+    [url, "2026-12-12T20:56:11Z", false],
+    [url, "2026-12-12T20:56:13Z", true],
+    ["https://cdn/ola.jpg", "2030-01-01T00:00:00Z", false],
+  ])("reads %s at %s as expired: %s", (photoUrl, at, expected) => {
+    expect(photoExpired(photoUrl, Date.parse(at))).toBe(expected);
+  });
+});
 
 describe("profileId", () => {
   it.each([
