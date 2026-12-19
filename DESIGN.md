@@ -18,7 +18,7 @@ When the browser that created the room opens `/present/CODE`, the screen also sh
 ## Stack
 
 - Next.js (App Router) and TypeScript on one Oracle VM. Use pnpm.
-- A SQLite key-value table (`node:sqlite`) holds all state. Each key expires 24 hours after the last write. Without `STORE_PATH`, the table is in memory.
+- A SQLite key-value table (`node:sqlite`) holds all state. An imported friend list expires 30 days after the last write. Each other key expires 24 hours after the last write. Without `STORE_PATH`, the table is in memory.
 - The `rerolls` table in the same file keeps each rerolled turn with no expiry. Use it to tune the mystery selection.
 - `server.ts` runs Next.js with a WebSocket at `/api/rooms/{code}/ws`. It sends the room state when a client connects and after each write to the room. Clients send actions and votes with HTTP POST. The app must run as one process.
 - A local Playwright script scrapes Facebook on the admin laptop.
@@ -33,7 +33,7 @@ When the browser that created the room opens `/present/CODE`, the screen also sh
 
 The script authenticates with the room admin key in `ROOM_ADMIN_KEY`. Put the value in `.env.local`, which `.gitignore` must contain.
 
-Each friend record is `{ id, name, photoUrl }`. The script stores photo URLs, not image files. Facebook photo URLs expire after some days, so run the import close to game day.
+Each friend record is `{ id, name, photoUrl }`. The script stores photo URLs, not image files. Facebook photo URLs expire after about 4 days. The app treats an expired URL as no photo. When most URLs in a friend list have expired, the room shows the player as pending, and the script loads the list from Facebook again.
 
 ## Candidate filter
 
