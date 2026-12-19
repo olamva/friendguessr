@@ -189,7 +189,7 @@ export const rerollMystery = (
       used,
       rand,
     );
-    if (mystery) return { ...turn, id: crypto.randomUUID(), ownerId, mystery };
+    if (mystery) return { ...turn, ownerId, mystery };
   }
   throw new Error("noOtherMystery" satisfies ErrorKey);
 };
