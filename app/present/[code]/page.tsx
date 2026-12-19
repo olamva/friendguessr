@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { nameOf, saved, scrapeCommand, useAdminKey, useFriends, useRoom, useScraperStopped } from "@/lib/client";
+import { nameOf, saved, scrapeCommand, useAdminKey, useFriends, useRoom, useScraperStopped, useWakeLock } from "@/lib/client";
 import { fullPhoto } from "@/lib/facebook";
 import { useT } from "@/lib/lang";
 import type { RoomView } from "@/lib/types";
@@ -218,6 +218,7 @@ const PresentPage = ({ params }: PresentPageProps) => {
   const { code } = use(params);
   const router = useRouter();
   const { room, error, missing } = useRoom(code);
+  useWakeLock();
   const [adminKey] = useAdminKey(code);
 
   useEffect(() => {

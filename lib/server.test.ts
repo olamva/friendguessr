@@ -328,6 +328,26 @@ describe("claim", () => {
     expect((await view((await loadRoom("CLAM"))!)).claimed).toEqual(["ola"]);
   });
 
+  it("moves a name to a new phone on takeover, but not to a phone with another name", async () => {
+    await track(withHost("MOVE"));
+    expect(await claim("MOVE", "ola", "phone-a")).toBe(true);
+    expect(await claim("MOVE", "kari", "phone-c")).toBe(true);
+    expect(await claim("MOVE", "ola", "phone-c", true)).toBe(false);
+    expect(await claim("MOVE", "ola", "phone-b", true)).toBe(true);
+    expect(await claim("MOVE", "ola", "phone-a")).toBe(false);
+    expect(await claim("MOVE", "ola", "phone-b")).toBe(true);
+  });
+
+  it("lists a claimed player as online only while the claiming phone is connected", async () => {
+    await track(withHost("LIVE"));
+    await claim("LIVE", "ola", "phone-a");
+    await claim("LIVE", "kari", "phone-b");
+    const devices = ((globalThis as { roomDevices?: Map<string, Map<string, number>> }).roomDevices ??= new Map());
+    devices.set("LIVE", new Map([["phone-a", 1]]));
+    expect((await view((await loadRoom("LIVE"))!)).online).toEqual(["ola"]);
+    devices.delete("LIVE");
+  });
+
   it("keeps a phone on its first player", async () => {
     await track(withHost("LOCK"));
     expect(await claim("LOCK", "ola", "phone-a")).toBe(true);
