@@ -108,15 +108,23 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
   const query = search.trim();
   const matches = found?.query === search ? found.people : [];
   const people = searchByName(
-    [...free, ...matches.filter((f) => !room.players.some((p) => p.id === f.id)).map((f) => ({ ...f, profileUrl: profileUrlOf(f.id) }))],
+    [
+      ...(query ? room.players : free),
+      ...matches.filter((f) => !room.players.some((p) => p.id === f.id)).map((f) => ({ ...f, profileUrl: profileUrlOf(f.id) })),
+    ],
     query,
   );
   const notFound = query.length > 1 && found?.query === search && !people.length;
 
-  const join = async (name: string, url: string) => {
+  const join = async (name: string, url: string, takeover = false) => {
     setPending(true);
     try {
-      const { voterId } = await post<{ voterId: string }>(`/api/rooms/${room.code}/join`, { name, profileUrl: url, device: deviceId() });
+      const { voterId } = await post<{ voterId: string }>(`/api/rooms/${room.code}/join`, {
+        name,
+        profileUrl: url,
+        device: deviceId(),
+        takeover,
+      });
       onJoin(voterId);
     } catch (err) {
       setError((err as Error).message);
@@ -163,13 +171,17 @@ export const JoinPicker = ({ room, onJoin, heading = false }: JoinPickerProps) =
                     type="button"
                     className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-base transition-colors hover:bg-muted/60 active:bg-muted disabled:pointer-events-none disabled:opacity-50"
                     disabled={pending}
-                    onClick={() => join(p.name, p.profileUrl)}
+                    onClick={() => join(p.name, p.profileUrl, room.claimed.includes(p.id))}
                   >
                     <span className="flex min-w-0 items-center gap-3 font-medium">
                       <Person name={p.name} photoUrl={p.photoUrl} className="size-8" />
                       <span className="truncate">{p.name}</span>
                     </span>
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                    {room.claimed.includes(p.id) ? (
+                      <span className="shrink-0 text-sm text-muted-foreground">{t.takeOver}</span>
+                    ) : (
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                    )}
                   </button>
                 ))}
               </div>

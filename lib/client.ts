@@ -50,6 +50,20 @@ export const useRoom = (code: string, adminKey?: string | null) => {
   return { room, setRoom, error, missing };
 };
 
+export const useWakeLock = () =>
+  useEffect(() => {
+    let lock: Promise<WakeLockSentinel | void> | undefined;
+    const request = () => {
+      if (document.visibilityState === "visible") lock = navigator.wakeLock?.request("screen").catch(() => {});
+    };
+    request();
+    document.addEventListener("visibilitychange", request);
+    return () => {
+      document.removeEventListener("visibilitychange", request);
+      lock?.then((sentinel) => sentinel?.release());
+    };
+  }, []);
+
 export const useMasterAdmin = (adminKey?: string | null, attempt = 0) => {
   const t = useT();
   const [overview, setOverview] = useState<MasterOverview>();

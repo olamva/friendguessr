@@ -94,9 +94,10 @@ export const sharePhotos = async (room: Room) => {
   await Promise.all(room.players.flatMap((p) => (p.photoUrl ? [store.hset(keys.photos(room.code), p.id, p.photoUrl)] : [])));
 };
 
-export const claim = async (code: string, id: string, device?: string) => {
+export const claim = async (code: string, id: string, device?: string, takeover = false) => {
   const claims = await store.hgetall(keys.claims(code));
   if (!device || Object.entries(claims).some(([other, owner]) => owner === device && other !== id)) return false;
+  if (takeover) return (await store.hset(keys.claims(code), id, device), true);
   return (await store.hsetnx(keys.claims(code), id, device)) || claims[id] === device;
 };
 
