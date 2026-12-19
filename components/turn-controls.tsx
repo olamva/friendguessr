@@ -195,9 +195,10 @@ const TurnDock = ({ room, act, busy, clear }: TurnDockProps) => {
 
 interface MysteryCardProps extends ViewProps {
   preview?: string;
+  onReroll: () => void;
 }
 
-const MysteryCard = ({ room, act, busy, preview }: MysteryCardProps) => {
+const MysteryCard = ({ room, act, busy, preview, onReroll }: MysteryCardProps) => {
   const t = useT();
   const turn = room.turn!;
   const intro = turn.status === "intro";
@@ -209,7 +210,7 @@ const MysteryCard = ({ room, act, busy, preview }: MysteryCardProps) => {
         className="size-36 [&_[data-slot=avatar-fallback]]:text-4xl"
       />
       {intro ? (
-        <Button variant="outline" size="lg" className="h-11" onClick={() => act("reroll")} disabled={busy}>
+        <Button variant="outline" size="lg" className="h-11" onClick={() => act("reroll").then((ok) => ok && onReroll())} disabled={busy}>
           <Shuffle /> {t.changePerson}
         </Button>
       ) : (
@@ -227,6 +228,7 @@ interface TurnControlsProps extends ViewProps {
 export const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnControlsProps) => {
   const turn = room.turn!;
   const [preview, setPreview] = useState<string>();
+  const [rolls, setRolls] = useState(0);
   const intro = turn.status === "intro";
 
   useEffect(() => {
@@ -237,12 +239,12 @@ export const TurnControls = ({ room, act, busy, playerId, adminKey }: TurnContro
         (body: { photoUrl?: string }) => setPreview(body.photoUrl),
         () => {},
       );
-  }, [room.code, adminKey, intro]);
+  }, [room.code, adminKey, intro, rolls]);
 
   return (
     <>
       {playerId ? <PlayerTurn room={room} voterId={playerId} /> : intro && <Presenters room={room} className="pt-4 text-3xl" />}
-      {(intro || !playerId) && <MysteryCard room={room} act={act} busy={busy} preview={preview} />}
+      {(intro || !playerId) && <MysteryCard room={room} act={act} busy={busy} preview={preview} onReroll={() => setRolls((n) => n + 1)} />}
       {!playerId && <Tallies room={room} />}
       {turn.status === "voting" && <ManualVotes room={room} act={act} playerId={playerId} />}
       <TurnDock room={room} act={act} busy={busy} clear={!!playerId && turn.status === "revealed"} />

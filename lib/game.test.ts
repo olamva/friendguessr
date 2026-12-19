@@ -190,9 +190,9 @@ describe("rerollMystery", () => {
   const current: Turn = { ...revealed("ola", {}), status: "intro", mystery: friend("now", "Tor Lund") };
   const history = [{ ...revealed("ola", {}), mystery: friend("old", "Liv Aas") }, current];
 
-  it("picks another friend of the same owner and skips the current and earlier mysteries", () => {
+  it("picks another friend of the same owner in the same turn and skips the current and earlier mysteries", () => {
     const all = { ola: data([friend("now", "Tor Lund"), friend("old", "Liv Aas"), friend("new", "Siv Berg")]) };
-    expect(rerollMystery(current, [ola, kari], all, history)).toMatchObject({ ownerId: "ola", mystery: { id: "new" } });
+    expect(rerollMystery(current, [ola, kari], all, history)).toMatchObject({ id: current.id, ownerId: "ola", mystery: { id: "new" } });
   });
 
   it("moves the mystery to the rival when the owner has no other friend", () => {
