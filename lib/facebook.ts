@@ -89,7 +89,9 @@ export const searchFriends = (friends: Friend[], importedIds: Set<string>, query
 
 const isName = (text: string) => text.length > 1 && !/\d|mutual|friends?$|followers?$/i.test(text);
 
-export const hasPhoto = (url?: string) => !!url && !url.includes("/t1.30497-1/");
+export const photoExpired = (url?: string, now = Date.now()) => parseInt(/[?&]oe=([0-9a-f]+)/i.exec(url ?? "")?.[1] ?? "", 16) * 1000 < now;
+
+export const hasPhoto = (url?: string) => !!url && !url.includes("/t1.30497-1/") && !photoExpired(url);
 
 export const fullPhoto = (url?: string) => url?.replace(/&ctp=[^&]*/, "");
 
